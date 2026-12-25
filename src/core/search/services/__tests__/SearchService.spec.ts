@@ -502,12 +502,12 @@ describe("SearchService", () => {
       "salao de beleza",
       "pet shop",
       "farmacia",
-      "pedreiro pituba",
+      "pedreiro",
       "pizzaiolo",
-      "eletricista amaralina",
+      "eletricista",
       "encanador",
     ]);
-    expect(suggestions).not.toContain("comunidade pituba");
+    expect(suggestions).not.toContain("comunidade");
     expect(suggestions).not.toContain("bicicleta usada");
     expect(suggestions).not.toContain("eventos hoje");
     expect(suggestions).not.toContain("vagas perto de mim");

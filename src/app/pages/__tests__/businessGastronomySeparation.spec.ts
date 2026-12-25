@@ -95,9 +95,9 @@ describe('business and gastronomy public page separation', () => {
     expect(pageSource).not.toContain('communityAliasOverride');
 
     expect(detailSource).toContain('aria-pressed={isFavorite}');
-    expect(detailSource).toContain('{isFavorite ? "Salvo" : "Salvar"}');
+    expect(detailSource).toContain('aria-label="Salvar empresa"');
     expect(detailSource).toContain('aria-pressed={isRecommended}');
-    expect(detailSource).toContain('{isRecommended ? "Recomendado" : "Recomendar"}');
+    expect(detailSource).toContain('{isRecommended ? "Você recomenda" : "Recomendar"}');
     expect(detailSource).toContain('disabled={recommendationLoading}');
     expect(detailSource).toContain('onClick={onToggleRecommendation}');
   });

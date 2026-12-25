@@ -1,0 +1,109 @@
+/*
+ * Os pinos do mapa são casas, com a cor da categoria ([data-subject]).
+ * O MapLibre posiciona o elemento de fora com transform; por isso todo efeito
+ * de tamanho fica no .map-house__body, nunca no elemento de fora.
+ */
+.map-house {
+  --house-size: 2.5rem;
+  position: relative;
+  width: var(--house-size);
+  height: calc(var(--house-size) * 1.12);
+  cursor: pointer;
+}
+/* área de toque de 44 px, mesmo com a casa menor */
+.map-house::before {
+  position: absolute;
+  inset: calc((var(--house-size) - 2.75rem) / 2);
+  content: "";
+}
+.map-house--compact {
+  --house-size: 1.875rem;
+}
+.map-house__body {
+  position: absolute;
+  inset: 0;
+  display: block;
+  transform-origin: 50% 100%;
+  transition: transform 0.18s ease;
+}
+.map-house__shape {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  /* categoria usa a cor da identidade; os outros tipos, a do markerConfig */
+  fill: var(--house-color, hsl(var(--type)));
+  stroke: hsl(var(--territory-surface));
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 1px 3px hsl(222 28% 12% / 0.35));
+}
+.map-house__icon {
+  position: absolute;
+  top: 32%;
+  left: 50%;
+  display: grid;
+  color: hsl(var(--type-on));
+  font: 600 0.8125rem/1 var(--font-sans);
+  transform: translateX(-50%);
+}
+.map-house__icon svg {
+  display: block;
+  width: calc(var(--house-size) * 0.46);
+  height: calc(var(--house-size) * 0.46);
+  fill: none;
+}
+.map-house:hover .map-house__body {
+  transform: scale(1.08);
+}
+.map-house[data-selected="true"] {
+  z-index: 3;
+}
+.map-house[data-selected="true"] .map-house__body {
+  transform: scale(1.35);
+}
+.map-cluster {
+  display: grid;
+  place-items: center;
+  border: 3px solid hsl(var(--territory-surface));
+  border-radius: 50%;
+  background: hsl(var(--territory-brand));
+  box-shadow: 0 1px 4px hsl(222 28% 12% / 0.35);
+  color: hsl(var(--type-on));
+  cursor: pointer;
+  font: 600 0.9375rem/1 var(--font-sans);
+  font-variant-numeric: tabular-nums;
+}
+@media (prefers-reduced-motion: reduce) {
+  .map-house__body {
+    transition: none;
+  }
+}
+@media (forced-colors: active) {
+  .map-house__shape {
+    fill: ButtonFace;
+    stroke: ButtonText;
+  }
+  .map-house__icon {
+    color: ButtonText;
+  }
+}
+
+/* ── Botões de zoom na mesma linguagem dos outros controles ── */
+[data-maplibre-adapter] .maplibregl-ctrl-group {
+  overflow: hidden;
+  border-radius: 1.375rem;
+  background: hsl(var(--territory-surface));
+  box-shadow: 0 0.25rem 1rem hsl(222 28% 12% / 0.16);
+}
+[data-maplibre-adapter] .maplibregl-ctrl-group button {
+  width: 2.75rem;
+  height: 2.75rem;
+}
+[data-maplibre-adapter] .maplibregl-ctrl-group button + button {
+  border-top-color: hsl(var(--territory-border));
+}
+html:not(.light) [data-maplibre-adapter] .maplibregl-ctrl-group .maplibregl-ctrl-icon {
+  filter: invert(1);
+}

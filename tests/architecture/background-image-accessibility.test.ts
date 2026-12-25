@@ -10,8 +10,8 @@ import { describe, expect, it } from "vitest";
  * aria-hidden layer, or informative and must be an <img> / role="img"
  * with a name instead. Photo backgrounds in this repo are all decorative
  * hero dressing; this guard freezes that inventory so a new one cannot
- * land unclassified, and checks the forced-colors fallback for the two
- * heroes whose photo lives in a stylesheet (text over a stripped photo
+ * land unclassified, and checks the forced-colors fallback for the
+ * hero whose photo lives in a stylesheet (text over a stripped photo
  * must fall back to system colors, not on-image white).
  */
 
@@ -34,7 +34,6 @@ const DECORATIVE_INLINE_PHOTO_BACKGROUNDS = [
 // Stylesheet photo backgrounds: header/hero carries the real text, so the
 // photo cannot be aria-hidden away; forced-colors must restyle instead.
 const STYLESHEET_PHOTO_BACKGROUNDS = [
-  "src/modules/business/company/pages/TerritoryBusinessDetail.css",
   "src/modules/business/pages/CriarEmpresaPage.css",
 ];
 

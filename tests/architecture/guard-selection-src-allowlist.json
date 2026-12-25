@@ -3,9 +3,9 @@
   "src/app": 21,
   "src/core": 267,
   "src/resto": 21,
-  "src/modules/business": 84,
+  "src/modules/business": 85,
   "src/modules/mobility": 128,
-  "src/shared": 40
+  "src/shared": 41
  },
  "entries": [
   {
@@ -1277,6 +1277,10 @@
    "reason": "diagnostics-only"
   },
   {
+   "path": "src/modules/business/company/pages/__tests__/TerritoryBusinessDetail.spec.tsx",
+   "reason": "diagnostics-only"
+  },
+  {
    "path": "src/modules/business/education/__tests__/constants.test.ts",
    "reason": "diagnostics-only"
   },
@@ -2422,6 +2426,10 @@
   },
   {
    "path": "src/shared/services/IBGEService.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/shared/taxonomy/businessCategoryIdentity.spec.ts",
    "reason": "diagnostics-only"
   },
   {

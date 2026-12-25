@@ -19,7 +19,6 @@ describe("nearby MVP boundary", () => {
   const platformRegistry = read("src/app/config/platformCapabilityRegistry.ts");
   const hook = read("src/core/nearby/hooks/useNearbyBusinesses.ts");
   const map = read("src/core/nearby/components/NearbyMiniMap.tsx");
-  const quickRoutes = read("src/core/nearby/components/NearbyQuickRoutes.tsx");
   const componentBarrel = read("src/core/nearby/components/index.ts");
   const visualValidator = read("tools/architecture/validate-visual-ssot.ts");
   const territorialLayout = read("src/core/routing/components/TerritorialLayout.tsx");
@@ -93,7 +92,6 @@ describe("nearby MVP boundary", () => {
     expect(map).toContain("navigate(business.canonicalUrl)");
     expect(map).toContain("onMarkerClick={handleMarkerClick}");
     expect(map).toContain("projectBusiness");
-    expect(quickRoutes).toContain("navigate(business.canonicalUrl)");
   });
 
   it("never presents personal distance from a territorial-only center", () => {
@@ -105,8 +103,6 @@ describe("nearby MVP boundary", () => {
     expect(nearbyConfig).toContain("showProximity && Number.isFinite(meters) && meters > 0");
     expect(map).toContain("enabled: showProximity");
     expect(map).toContain("autoAdd: showProximity");
-    expect(quickRoutes).toContain("formatNearbyDistance(business.distanceMeters)");
-    expect(quickRoutes).toContain("formatNearbyTerritoryDistance(business.distanceMeters)");
   });
 
   it("keeps zero-result states explicit instead of hiding Nearby content", () => {
@@ -134,6 +130,7 @@ describe("nearby MVP boundary", () => {
       "src/core/nearby/components/NearbyCard.tsx",
       "src/core/nearby/components/NearbyFilters.tsx",
       "src/core/nearby/components/NearbySection.tsx",
+      "src/core/nearby/components/NearbyQuickRoutes.tsx",
     ]) {
       expect(existsSync(path)).toBe(false);
       expect(visualValidator).not.toContain(path);
@@ -146,13 +143,13 @@ describe("nearby MVP boundary", () => {
   });
 
   it("keeps the active Nearby presentation on the territorial visual SSOT", () => {
-    expect(pageCss).toContain("font-family:var(--font-sans)");
+    // Fonte e cores vêm do escopo da identidade, na raiz da tela.
+    expect(page).toContain("nb-page community-scope");
     expect(pageCss).toContain("hsl(var(--territory-surface))");
     expect(pageCss).toContain("hsl(var(--territory-ink))");
     expect(pageCss).toContain("hsl(var(--territory-muted))");
     expect(pageCss).toContain("hsl(var(--territory-brand))");
-    expect(pageCss).toContain("hsl(var(--territory-border))");
-    expect(pageCss).toContain("hsl(var(--territory-sun))");
+    expect(pageCss).toContain("hsl(var(--on-brand))");
     expect(pageCss).not.toMatch(/--nb-[a-z0-9-]+\s*:/i);
     expect(pageCss).not.toMatch(/(?:#[0-9a-fA-F]{3,8}\b|\brgba?\s*\()/);
     expect(pageCss).not.toContain("font-family:Inter");

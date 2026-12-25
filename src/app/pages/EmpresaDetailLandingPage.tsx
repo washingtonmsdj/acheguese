@@ -295,7 +295,7 @@ export default function EmpresaDetailLandingPage(
 
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-territory-canvas">
+      <div className="community-scope min-h-screen bg-territory-canvas">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 py-8 space-y-6">
           <Skeleton className="h-10 w-32" />
           <Skeleton className="h-64 sm:h-72 w-full rounded-2xl" />
@@ -316,9 +316,9 @@ export default function EmpresaDetailLandingPage(
   // "Empresa nao encontrada"; dado ja carregado vence refetch falho.
   if (isError && !snapshot) {
     return (
-      <div className="min-h-screen bg-territory-canvas flex flex-col items-center justify-center px-4 text-center">
+      <div className="community-scope min-h-screen bg-territory-canvas flex flex-col items-center justify-center px-4 text-center">
         <Store className="h-16 w-16 text-territory-muted/30 mb-4" />
-        <h1 className="text-2xl font-bold text-territory-ink mb-2">Não foi possível carregar a empresa</h1>
+        <h1 className="text-2xl font-semibold text-territory-ink mb-2">Não foi possível carregar a empresa</h1>
         <p className="text-territory-muted mb-6">
           Houve uma falha na consulta. Isso não significa que a empresa não exista.
         </p>
@@ -334,7 +334,7 @@ export default function EmpresaDetailLandingPage(
 
   if (!snapshot || !snapshotBusiness) {
     return (
-      <div className="min-h-screen bg-territory-canvas flex flex-col">
+      <div className="community-scope min-h-screen bg-territory-canvas flex flex-col">
         <nav className="sticky top-0 z-50 bg-territory-surface/95 backdrop-blur-md border-b border-territory-border">
           <div className="max-w-5xl mx-auto px-4 sm:px-6 flex items-center h-14">
             <button
@@ -348,7 +348,7 @@ export default function EmpresaDetailLandingPage(
         </nav>
         <div className="flex-1 flex flex-col items-center justify-center px-4 text-center">
           <Store className="h-16 w-16 text-territory-muted/30 mb-4" />
-          <h1 className="text-2xl font-bold text-territory-ink mb-2">Empresa não encontrada</h1>
+          <h1 className="text-2xl font-semibold text-territory-ink mb-2">Empresa não encontrada</h1>
           <p className="text-territory-muted mb-6">
             A empresa que você procura não existe ou foi removida.
           </p>
@@ -486,6 +486,7 @@ export default function EmpresaDetailLandingPage(
         territoryName={territoryName}
         territoryUrl={territoryUrl}
         businessDirectoryUrl={businessDirectoryUrl}
+        isAuthenticated={Boolean(user)}
         isFavorite={isFavorite}
         favoriteLoading={favoriteLoading}
         isRecommended={isRecommended}

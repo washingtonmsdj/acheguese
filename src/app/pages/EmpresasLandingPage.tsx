@@ -396,8 +396,6 @@ export default function EmpresasLandingPage({
   if (embedded) {
     return (
       <TerritoryBusinessDirectory
-        territoryName={territoryName}
-        resolvedTerritory={resolved}
         businesses={filteredBusinesses}
         categories={categoryCards}
         quickFilters={QUICK_FILTERS}
@@ -410,7 +408,6 @@ export default function EmpresasLandingPage({
         isError={isBusinessesError}
         createHref={createBusinessHref}
         mapHref={moduleUrls.map}
-        nearbyHref={nearbyHref}
         onSearchChange={setSearchQuery}
         onSelectCategory={setActiveCategory}
         onToggleFilter={handleToggleFilter}

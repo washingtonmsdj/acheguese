@@ -1,30 +1,21 @@
 import { EntityStatus } from "@/shared/types/enums";
-import { lazy, Suspense, useMemo, type ComponentType, type FormEvent } from "react";
+import { lazy, Suspense, useMemo, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import {
-  ArrowRight,
-  Home,
-  Info,
-  Map,
-  MapPin,
-  Navigation,
-  Search,
-  Star,
-  Store,
-  UsersRound,
-} from "lucide-react";
+import { Home, Map, Navigation, Search, Star, Store } from "lucide-react";
 
 import { BrandMark, PublicBrandHeader } from "@/app/components/navigation/PublicBrandHeader";
 import type { ResolvedTerritory } from "@/core/routing/hooks/useResolveTerritoryFromUrl";
-import { TerritorialModuleHero, type TerritorialHeroBreadcrumb, type TerritoryModuleNavItem } from "@/app/components/territorial";
+import { TerritorialModuleHero, type TerritoryModuleNavItem } from "@/app/components/territorial";
 import { useBusinessList } from "@/modules/business/hooks/useBusinessList";
 import { useBusinessUrls } from "@/modules/business/hooks/useBusinessUrls";
 import { getBusinessUrl, normalizeRealBusinessEntry } from "@/app/features/business-landing/utils";
+import { BusinessTile } from "@/core/business/components/BusinessTile";
 import { getBusinessCategoryLabel } from "@/shared/taxonomy/businessCategories";
 import { mapEntityProjection } from "@/core/maps/services/MapEntityProjectionService";
 import type { MapMarker } from "@/core/maps/types/core";
 import { getTerritoryHeroImage } from "@/shared/constants/territoryHeroAssets";
 
+import "@/core/community-feed/styles/communityIdentity.css";
 import "./TerritoryPortalPage.css";
 
 const TerritoryMap = lazy(
@@ -156,47 +147,33 @@ export default function TerritoryPortalPage({
     {
       id: "home",
       label: "Visão geral",
-      description: "Sobre o território",
       href: urls.home,
       icon: Home,
     },
     {
       id: "map",
       label: "Mapa",
-      description: "Explorar o território",
       href: urls.map,
       icon: Map,
     },
     {
       id: "business",
       label: "Empresas",
-      description: "Comércio e negócios",
       href: urls.business,
       icon: Store,
     },
     {
       id: "nearby",
       label: "Perto de mim",
-      description: "Ver o que está perto",
       href: urls.nearby,
       icon: Navigation,
     },
     {
       id: "search",
-      label: "Busca",
-      description: "Procurar no território",
+      label: "Buscar",
       href: urls.search,
       icon: Search,
     },
-  ];
-
-  const heroBreadcrumbs: readonly TerritorialHeroBreadcrumb[] = [
-    { label: scopeLabel, icon: Home },
-    ...(territoryName === scopeLabel ? [] : [{ label: territoryName }]),
-    ...(activeView === "business" ? [{ label: "Empresas" }] : []),
-    ...(activeView === "nearby" ? [{ label: "Perto de mim" }] : []),
-    ...(activeView === "map" ? [{ label: "Mapa" }] : []),
-    ...(activeView === "search" ? [{ label: "Busca" }] : []),
   ];
 
   const heroTitle = {
@@ -204,26 +181,17 @@ export default function TerritoryPortalPage({
     business: "Empresas",
     nearby: "Perto de mim",
     map: "Mapa",
-    search: "Busca",
+    search: "Buscar",
   }[activeView];
   const heroDescription = activeView === "business"
-    ? "Comércio, serviços e negócios locais, em um só lugar."
+    ? "Comércio e serviços de quem é daqui."
     : activeView === "nearby"
-      ? "Encontre comércios, serviços e lugares próximos de você."
+      ? "O que tem na sua volta, do mais perto para o mais longe."
       : activeView === "map"
-        ? "Explore ruas, lugares e pontos importantes do território."
+        ? "Cada casinha é um lugar. Toque para conhecer."
         : activeView === "search"
-          ? "Encontre empresas, serviços e lugares do território."
+          ? "Empresas, serviços e lugares do território."
           : "Empresas, mapa, busca e o que está perto de você, em um só lugar.";
-  const heroIcon = activeView === "business"
-    ? Store
-    : activeView === "nearby"
-      ? Navigation
-      : activeView === "map"
-        ? Map
-        : activeView === "search"
-          ? Search
-          : undefined;
 
   const handleSearchSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -232,7 +200,7 @@ export default function TerritoryPortalPage({
   };
 
   return (
-    <div className={`pt-page${activeView === "home" ? " pt-page-home" : ""}`}>
+    <div className={`pt-page pt-page-${activeView} community-scope`}>
       {/* Sem <Helmet> aqui de proposito: esta pagina so renderiza
           dentro do TerritorialLayout, onde o TerritorialSEO
           (buildTerritorialMetadata, o SSOT) e o dono unico do head de
@@ -246,14 +214,10 @@ export default function TerritoryPortalPage({
       <main id="pt-content" tabIndex={-1} data-skip-target>
         <TerritorialModuleHero
           territory={territoryName}
+          scopeLabel={scopeLabel}
           module={activeView}
-          activeModule={activeView}
-          eyebrow={undefined}
-          icon={heroIcon}
-          iconPlacement="title"
           title={heroTitle}
           description={heroDescription}
-          breadcrumbs={heroBreadcrumbs}
           backgroundImage={heroImage}
           backgroundImageSrcSet={heroImageSrcSet}
           navItems={moduleNavItems}
@@ -287,61 +251,12 @@ export default function TerritoryPortalPage({
           </section>
         ) : (
           <div className="pt-container pt-home-dashboard">
-            <div className="pt-home-overview">
-              <section className="pt-panel pt-home-map">
-                <PanelHeading
-                  icon={Map}
-                  title="Mapa do território"
-                  description="Explore empresas e pontos úteis dentro do território."
-                  href={urls.map}
-                  label="Abrir mapa"
-                />
-                <div className="pt-map-shell">
-                  <Suspense
-                    fallback={<div className="pt-map-loading">Carregando mapa…</div>}
-                  >
-                    <TerritoryMap
-                      city={null}
-                      resolvedTerritory={resolvedTerritory}
-                      label={territoryName}
-                      markers={businessMapMarkers}
-                      showTerritoryReference
-                    />
-                  </Suspense>
-                </div>
-              </section>
-
-              <aside className="pt-panel pt-home-about">
-                <PanelHeading icon={Info} title="Sobre o território" />
-                <dl>
-                  <div>
-                    <dt><MapPin /> Localização</dt>
-                    <dd>{cityLabel}</dd>
-                  </div>
-                  {memberLabels.length > 0 ? (
-                    <div>
-                      <dt><UsersRound /> Áreas do território</dt>
-                      <dd>{memberLabels.join(", ")}</dd>
-                    </div>
-                  ) : null}
-                </dl>
-              </aside>
-            </div>
-
-            <section className="pt-panel pt-home-businesses">
-              <PanelHeading
-                icon={Store}
-                title="Empresas no território"
-                description="Conheça negócios e serviços disponíveis nesta região."
-                href={urls.business}
-                label="Ver todas as empresas"
-                mobileLabel="Ver todas"
-              />
-
+            <section className="pt-home-businesses">
+              <PanelHeading title="Empresas daqui" href={urls.business} label="Ver todas" />
               {businessesLoading ? (
-                <div className="pt-business-preview-state">Carregando empresas…</div>
+                <div className="pt-business-preview-state" role="status">Carregando empresas…</div>
               ) : businessesError ? (
-                <div className="pt-business-preview-empty">
+                <div className="pt-business-preview-empty" role="alert">
                   Não foi possível carregar empresas agora.
                 </div>
               ) : businessPreview.length > 0 ? (
@@ -351,37 +266,23 @@ export default function TerritoryPortalPage({
                       business,
                       businessUrls.canonical,
                     );
-                    const status =
-                      business.isOpen === null
-                        ? "Horário não informado"
-                        : business.isOpen
-                          ? "Aberto agora"
-                          : "Fechado agora";
-
                     const cardContent = (
                       <>
-                        <div className="pt-business-preview-media">
-                          <span aria-hidden="true"><Store /></span>
-                          {business.logoUrl ? (
-                            <img
-                              src={business.logoUrl}
-                              alt=""
-                              loading="lazy"
-                              onError={(event) => { event.currentTarget.hidden = true; }}
-                            />
-                          ) : null}
-                        </div>
+                        <BusinessTile category={business.category} logoUrl={business.logoUrl} />
                         <div className="pt-business-preview-copy">
-                          <small>{getBusinessCategoryLabel(business.category)}</small>
                           <h3>{business.name}</h3>
-                          <p><MapPin /> {territoryName}</p>
-                          <div>
-                            <span className={business.isOpen ? "is-open" : ""}>{status}</span>
-                            {business.rating > 0 ? (
-                              <b><Star /> {business.rating.toFixed(1).replace(".", ",")}</b>
-                            ) : null}
-                          </div>
+                          <p>
+                            <span>{getBusinessCategoryLabel(business.category)}</span>
+                            {business.isOpen === null ? null : (
+                              <span className={business.isOpen ? "is-open" : undefined}>
+                                {business.isOpen ? "Aberto agora" : "Fechado agora"}
+                              </span>
+                            )}
+                          </p>
                         </div>
+                        {business.rating > 0 ? (
+                          <b><Star aria-hidden="true" /> {business.rating.toFixed(1).replace(".", ",")}</b>
+                        ) : null}
                       </>
                     );
 
@@ -405,29 +306,44 @@ export default function TerritoryPortalPage({
               )}
             </section>
 
-            <div className="pt-home-actions">
-              <section className="pt-panel pt-home-nearby">
-                <Navigation />
-                <div>
-                  <h2>Descubra o que está perto de você</h2>
-                  <p>Informe sua localização para encontrar lugares próximos de verdade.</p>
-                  <Link to={urls.nearby}>Abrir Perto de mim <ArrowRight /></Link>
+            <section className="pt-home-map">
+              <PanelHeading title="No mapa" href={urls.map} label="Abrir mapa" />
+              <div className="pt-home-overview">
+                <div className="pt-map-shell">
+                  <Suspense
+                    fallback={<div className="pt-map-loading">Carregando mapa…</div>}
+                  >
+                    <TerritoryMap
+                      city={null}
+                      resolvedTerritory={resolvedTerritory}
+                      label={territoryName}
+                      markers={businessMapMarkers}
+                      showTerritoryReference
+                    />
+                  </Suspense>
                 </div>
-              </section>
+                <div className="pt-home-about">
+                  <dl>
+                    <div>
+                      <dt>Cidade</dt>
+                      <dd>{cityLabel}</dd>
+                    </div>
+                    {memberLabels.length > 0 ? (
+                      <div>
+                        <dt>Bairros</dt>
+                        <dd>{memberLabels.join(", ")}</dd>
+                      </div>
+                    ) : null}
+                  </dl>
+                </div>
+              </div>
+            </section>
 
-              <section className="pt-panel pt-home-search-cta">
-                <Search />
-                <div>
-                  <h2>O que você procura?</h2>
-                  <p>Busque empresas, serviços e lugares neste território.</p>
-                  <form action={urls.search} onSubmit={handleSearchSubmit}>
-                    <Search />
-                    <input name="q" aria-label="Buscar neste território" placeholder="Buscar neste território..." />
-                    <button type="submit" aria-label="Buscar neste território"><span>Buscar</span><ArrowRight /></button>
-                  </form>
-                </div>
-              </section>
-            </div>
+            <section className="pt-home-nearby">
+              <h2>O que tem na sua volta?</h2>
+              <p>Diga onde você está e veja primeiro o que fica mais perto.</p>
+              <Link to={urls.nearby}><Navigation aria-hidden="true" /> Ver perto de mim</Link>
+            </section>
           </div>
         )}
       </main>
@@ -451,37 +367,11 @@ export default function TerritoryPortalPage({
   );
 }
 
-function PanelHeading({
-  icon: Icon,
-  title,
-  description,
-  href,
-  label,
-  mobileLabel,
-}: {
-  icon: ComponentType<{ className?: string }>;
-  title: string;
-  description?: string;
-  href?: string;
-  label?: string;
-  mobileLabel?: string;
-}) {
+function PanelHeading({ title, href, label }: { title: string; href: string; label: string }) {
   return (
     <div className="pt-panel-heading">
-      <div>
-        <Icon />
-        <span>
-          <h2>{title}</h2>
-          {description ? <p>{description}</p> : null}
-        </span>
-      </div>
-      {href ? (
-        <Link to={href} aria-label={label}>
-          <span className={mobileLabel ? "pt-panel-link-desktop" : undefined}>{label}</span>
-          {mobileLabel ? <span className="pt-panel-link-mobile">{mobileLabel}</span> : null}
-          <ArrowRight aria-hidden="true" />
-        </Link>
-      ) : null}
+      <h2>{title}</h2>
+      <Link to={href} aria-label={`${label}: ${title}`}>{label}</Link>
     </div>
   );
 }

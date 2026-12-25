@@ -33,8 +33,9 @@ export function MapControlsLayout({ children, position, className }: MapControls
 
   return (
     <div
+      data-position={position}
       className={cn(
-        'absolute z-[1000] pointer-events-none',
+        'map-control-slot absolute z-[1000] pointer-events-none',
         positionClass,
         className
       )}

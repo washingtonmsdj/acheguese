@@ -64,7 +64,7 @@ describe("Territory Home ownership", () => {
     expect(hero).not.toContain("TerritoryModuleNavMoreItem");
 
     expect(navigation).toContain(
-      'const ACTIVE_MVP_NAV_IDS = ["business", "nearby", "map", "search"] as const;',
+      'const ACTIVE_MVP_NAV_IDS = ["business", "map", "nearby", "search"] as const;',
     );
     expect(navigation).toContain("href: string;");
     expect(navigation).not.toContain("disabled?:");

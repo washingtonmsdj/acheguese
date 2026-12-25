@@ -86,12 +86,12 @@ function dedupeSearchHistory(terms: readonly string[]): string[] {
 }
 
 const SEARCH_SUGGESTIONS_BY_BUCKET = {
-  communities: ["comunidade pituba"],
+  communities: ["comunidade"],
   businesses: ["restaurantes", "salao de beleza", "pet shop", "farmacia"],
   professionals: [
-    "pedreiro pituba",
+    "pedreiro",
     "pizzaiolo",
-    "eletricista amaralina",
+    "eletricista",
     "encanador",
   ],
   opportunities: ["vagas perto de mim"],

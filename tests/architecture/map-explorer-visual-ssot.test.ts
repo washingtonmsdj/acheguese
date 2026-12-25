@@ -18,19 +18,18 @@ describe("Map explorer visual SSOT", () => {
     );
 
     for (const territoryToken of [
-      "var(--territory-border)",
       "var(--territory-surface)",
       "var(--territory-surface-raised)",
       "var(--territory-ink)",
       "var(--territory-muted)",
       "var(--territory-brand)",
-      "var(--territory-sun)",
+      "var(--territory-raised)",
     ]) {
       expect(explorer).toContain(territoryToken);
     }
 
     expect(explorer).toContain(
-      ".map-selection .map-selection-actions > a { background: hsl(var(--territory-sun)); color: hsl(var(--territory-ink)); }",
+      ".map-selection .map-selection-actions > a { background: hsl(var(--territory-brand)); color: hsl(var(--on-brand)); }",
     );
     expect(explorer).toContain(".map-result-verified { color: hsl(var(--success)); }");
   });

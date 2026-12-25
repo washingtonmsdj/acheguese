@@ -22,6 +22,9 @@ function walk(dir: string): string[] {
 // role="img" torna os filhos presentacionais, então nunca pode
 // envolver controle focável nem duplicar texto adjacente.
 const CLASSIFIED_ROLE_IMG: Record<string, number> = {
+  // Selo "Empresa verificada": informação só no ícone, ao lado do nome.
+  "src/app/features/business-landing/pages/TerritoryBusinessDirectory.tsx": 1,
+  "src/modules/business/company/pages/TerritoryBusinessDetail.tsx": 1,
   // Selo "Morador verificado": informação só no ícone.
   "src/core/community-feed/components/UnifiedPostCard/PostHeader.tsx": 1,
   // Contorno territorial; decorative remove role e nome juntos.

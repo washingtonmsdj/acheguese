@@ -35,9 +35,11 @@ type MiniMapErrorEvent = {
   preventDefault?: () => void;
 };
 
-function resolveCssColorToken(token: string): string {
+// Lê a cor no próprio mapa: a página em volta pode redefinir a marca (a
+// página da empresa usa a cor da categoria).
+function resolveCssColorToken(token: string, scope: Element): string {
   const value = globalThis
-    .getComputedStyle(document.documentElement)
+    .getComputedStyle(scope)
     .getPropertyValue(token)
     .trim();
 
@@ -78,11 +80,11 @@ export function MiniMap({
       const maplibregl = await loadMapLibreRuntime();
       if (disposed || !containerRef.current || mapRef.current) return;
 
-      const resolvedMarkerColor = markerColor ?? resolveCssColorToken('--territory-brand');
-      const resolvedRouteColor = routeColor ?? resolveCssColorToken('--territory-brand-strong');
-      const resolvedRouteStartColor = routeStartColor ?? resolveCssColorToken('--territory-sun');
-      const resolvedRouteEndColor = routeEndColor ?? resolveCssColorToken('--territory-brand');
-      const resolvedOnImageColor = resolveCssColorToken('--territory-action-on-image');
+      const resolvedMarkerColor = markerColor ?? resolveCssColorToken('--territory-brand', containerRef.current);
+      const resolvedRouteColor = routeColor ?? resolveCssColorToken('--territory-brand-strong', containerRef.current);
+      const resolvedRouteStartColor = routeStartColor ?? resolveCssColorToken('--territory-sun', containerRef.current);
+      const resolvedRouteEndColor = routeEndColor ?? resolveCssColorToken('--territory-brand', containerRef.current);
+      const resolvedOnImageColor = resolveCssColorToken('--territory-on-image', containerRef.current);
 
       const map = new maplibregl.Map({
         container: containerRef.current,

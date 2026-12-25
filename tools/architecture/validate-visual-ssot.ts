@@ -133,7 +133,6 @@ const MIGRATED_RUNTIME_FILES = [
   'src/core/nearby/pages/NearbyPage.tsx',
   'src/core/nearby/components/NearbyMiniMap.tsx',
   'src/core/nearby/components/NearbyBusinessCta.tsx',
-  'src/core/nearby/components/NearbyQuickRoutes.tsx',
   'src/core/business/pages/CategoryBusinessPage.tsx',
   'src/app/features/business-landing/utils/landing.constants.ts',
   'src/core/maps/components/v3/MapLibreAdapterRuntime.tsx',

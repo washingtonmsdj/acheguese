@@ -5,6 +5,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type FormEvent,
   type ReactNode,
 } from "react";
 import {
@@ -14,19 +15,15 @@ import {
   useSearchParams,
 } from "react-router-dom";
 import {
-  ArrowRight,
-  Bookmark,
   BriefcaseBusiness,
   CalendarDays,
   ChevronDown,
-  Home,
   Loader2,
-  List as ListIcon,
   Map,
   MapPin,
   MessageSquare,
   Search,
-  SlidersHorizontal,
+  Star,
   Store,
   Tag,
   Users,
@@ -74,6 +71,10 @@ import {
   APP_MODULE_SLUGS,
   buildAppModulePath,
 } from "@/shared/config/moduleSlugs";
+import { BusinessTile } from "@/core/business/components/BusinessTile";
+import { getBusinessCategoryLabel } from "@/shared/taxonomy/businessCategories";
+import "@/core/community-feed/styles/communityIdentity.css";
+import "./BuscaPage.css";
 import { EntityStatus } from "@/shared/types/enums";
 import { cn } from "@/shared/utils/cn";
 
@@ -156,13 +157,6 @@ const FILTER_DEFINITIONS: readonly FilterOption[] = [
   { id: "posts", label: "Posts", icon: MessageSquare, providerBucket: "posts" },
 ];
 
-const PRIMARY_FILTER_IDS: SearchCategory[] = [
-  "all",
-  "businesses",
-  "professionals",
-  "classifieds",
-];
-
 function titleCase(value: string): string {
   const minorWords = new Set(["a", "as", "da", "das", "de", "do", "dos", "e"]);
   return value
@@ -195,7 +189,6 @@ export default function BuscaPage({ embedded = false }: { embedded?: boolean } =
   const [sortOrder, setSortOrder] = useState<"relevance" | "name">(
     "relevance",
   );
-  const [isFilterMenuOpen, setIsFilterMenuOpen] = useState(false);
   const activeSearchProviderBuckets = useMemo(
     () => getActiveSearchProviderBuckets(),
     [],
@@ -469,15 +462,15 @@ export default function BuscaPage({ embedded = false }: { embedded?: boolean } =
       description: string;
       href: string;
       icon: LucideIcon;
-      tone: string;
+      subject: string;
       surface?: ProductModuleKey;
     }> = [
       {
         label: "Empresas",
-        description: "Comércio local cadastrado",
+        description: "Comércio de quem é daqui",
         href: moduleUrls.business,
         icon: Store,
-        tone: "bg-[hsl(var(--category-business)/0.14)] text-category-business",
+        subject: "civic_report",
         surface: "business",
       },
       {
@@ -485,7 +478,7 @@ export default function BuscaPage({ embedded = false }: { embedded?: boolean } =
         description: "Profissionais e soluções",
         href: moduleUrls.services,
         icon: Wrench,
-        tone: "bg-[hsl(var(--category-discussion)/0.14)] text-category-discussion",
+        subject: "pergunta",
         surface: "services",
       },
       {
@@ -493,7 +486,7 @@ export default function BuscaPage({ embedded = false }: { embedded?: boolean } =
         description: "Onde comer por perto",
         href: moduleUrls.gastronomy,
         icon: UtensilsCrossed,
-        tone: "bg-[hsl(var(--category-gastronomy)/0.14)] text-category-gastronomy",
+        subject: "alerta",
         surface: "gastronomy",
       },
       {
@@ -501,15 +494,15 @@ export default function BuscaPage({ embedded = false }: { embedded?: boolean } =
         description: "Comprar, vender e circular",
         href: moduleUrls.classifieds,
         icon: Tag,
-        tone: "bg-[hsl(var(--category-classified)/0.15)] text-category-classified",
+        subject: "desapego",
         surface: "classifieds",
       },
       {
         label: "Eventos",
-        description: "Agenda ainda válida",
+        description: "O que vai acontecer",
         href: moduleUrls.events,
         icon: CalendarDays,
-        tone: "bg-[hsl(var(--category-event)/0.14)] text-category-event",
+        subject: "evento",
         surface: "events",
       },
       {
@@ -517,7 +510,7 @@ export default function BuscaPage({ embedded = false }: { embedded?: boolean } =
         description: "Vagas disponíveis",
         href: moduleUrls.jobs,
         icon: BriefcaseBusiness,
-        tone: "bg-[hsl(var(--category-poll)/0.14)] text-category-poll",
+        subject: "enquete",
         surface: "jobs",
       },
     ];
@@ -526,15 +519,12 @@ export default function BuscaPage({ embedded = false }: { embedded?: boolean } =
     );
   }, [moduleUrls]);
 
-  const handleFilterChange = (filter: SearchCategory) => {
-    setActiveFilter(filter);
+  const handleSearchSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const nextQuery = String(new FormData(event.currentTarget).get("q") ?? "").trim();
+    setQuery(nextQuery);
+    setSearchParams(nextQuery ? { q: nextQuery } : {});
   };
-
-  const handleClearFilters = () => {
-    setActiveFilter("all");
-  };
-
-  const toggleFilterMenu = () => setIsFilterMenuOpen((isOpen) => !isOpen);
   // Embutida no portal territorial, a página do portal já é dona do landmark <main>.
   const ContentElement = embedded ? "div" : "main";
 
@@ -560,144 +550,69 @@ export default function BuscaPage({ embedded = false }: { embedded?: boolean } =
         tabIndex={embedded ? undefined : -1}
         className={
           embedded
-            ? "mx-auto w-[min(100%_-_1.5rem,94rem)] pb-24 pt-5 sm:w-[min(100%_-_3rem,94rem)] lg:pb-10"
-            : "w-full max-w-[58rem] px-5 pb-24 pt-4 sm:px-6 sm:pt-5 lg:px-5 lg:pb-10"
+            ? "busca-page"
+            : "busca-page community-scope w-full max-w-[58rem] px-5 pb-24 pt-4 sm:px-6 sm:pt-5 lg:px-5 lg:pb-10"
         }
       >
         {!embedded ? (
           <header className="relative">
             <div className="pr-0 md:pr-0">
-              <h1 className="font-heading text-[2rem] font-bold leading-[1.08] tracking-[-0.04em] text-territory-ink sm:text-4xl">
+              <h1 className="font-heading text-[2rem] font-semibold leading-[1.1] tracking-[-0.02em] text-territory-ink sm:text-4xl">
                 Busca
               </h1>
               <p className="mt-2 hidden text-[0.9375rem] leading-6 text-territory-muted sm:block sm:text-base">
                 Encontre empresas no seu território.
               </p>
             </div>
-            <button
-              type="button"
-              onClick={toggleFilterMenu}
-              className="absolute right-0 top-0 inline-flex min-h-11 shrink-0 items-center gap-2 rounded-xl border border-territory-border bg-territory-surface px-3 text-sm font-semibold text-territory-ink hover:border-territory-brand/45 md:hidden"
-            >
-              <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
-              Filtros
-              {activeFilter !== "all" ? (
-                <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-territory-sun px-1 text-xs font-bold text-territory-ink">
-                  1
-                </span>
-              ) : null}
-            </button>
           </header>
         ) : null}
 
-        <nav
-          id="search-filter-tabs"
-          className="mt-0 border-b border-territory-border md:mt-2"
-          aria-label="Categorias da busca"
-        >
-          <div className="flex gap-6 overflow-x-auto scrollbar-hide sm:gap-8">
-            {filters.filter((filter) => PRIMARY_FILTER_IDS.includes(filter.id)).map(
-              (filter) => (
+        <form className="busca-field" role="search" onSubmit={handleSearchSubmit}>
+          <Search aria-hidden="true" />
+          <input
+            key={initialQuery}
+            name="q"
+            type="search"
+            defaultValue={initialQuery}
+            placeholder="O que você procura?"
+            aria-label="O que você procura?"
+            enterKeyHint="search"
+          />
+          <button type="submit">Buscar</button>
+        </form>
+
+        {query ? (
+          <div className="busca-filters">
+            <div id="search-filter-tabs" role="group" aria-label="Categorias da busca">
+              {filters.map((filter) => (
                 <button
                   key={filter.id}
                   type="button"
-                  onClick={() => handleFilterChange(filter.id)}
-                  className={cn(
-                    "relative min-h-10 shrink-0 whitespace-nowrap px-0.5 text-sm font-medium text-territory-muted transition-colors after:absolute after:inset-x-0 after:bottom-[-1px] after:h-0.5 after:rounded-full after:bg-transparent hover:text-territory-ink",
-                    activeFilter === filter.id &&
-                      "font-bold text-territory-brand after:bg-territory-brand",
-                  )}
+                  onClick={() => setActiveFilter(filter.id)}
                   aria-pressed={activeFilter === filter.id}
                 >
                   {filter.label}
                 </button>
-              ),
-            )}
-            {isProductModuleEnabled("education") ? (
-              <Link
-                to={moduleUrls.education}
-                className="relative hidden min-h-10 shrink-0 items-center whitespace-nowrap px-0.5 text-sm font-medium text-territory-muted transition-colors hover:text-territory-ink md:inline-flex"
-              >
-                Educação
-              </Link>
-            ) : null}
-          </div>
-        </nav>
-
-        <div className="relative mt-3 flex flex-wrap items-center gap-2 md:mt-3">
-          <button
-            type="button"
-            onClick={toggleFilterMenu}
-            className={cn(
-              "min-h-10 items-center gap-2 rounded-xl border border-territory-border bg-territory-surface px-3 text-sm font-semibold text-territory-ink hover:border-territory-brand/45",
-              embedded ? "inline-flex" : "hidden md:inline-flex",
-            )}
-          >
-            <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
-            Filtros
-          </button>
-          {activeFilter !== "all" ? (
-            <button
-              type="button"
-              onClick={handleClearFilters}
-              className="inline-flex min-h-8 items-center gap-2 rounded-full bg-territory-brand/10 px-3 text-sm font-semibold text-territory-brand hover:bg-territory-brand/15"
-            >
-              {filters.find((filter) => filter.id === activeFilter)?.label}
-              <span aria-hidden="true">×</span>
-            </button>
-          ) : null}
-          <button
-            type="button"
-            onClick={handleClearFilters}
-            className="min-h-8 px-2 text-sm font-semibold text-territory-brand underline decoration-territory-brand/45 underline-offset-4 hover:text-territory-brand-strong"
-          >
-            Limpar
-          </button>
-          <label className="relative ml-auto inline-flex min-h-10 items-center">
-            <span className="sr-only">Ordenar resultados</span>
-            <select
-              value={sortOrder}
-              onChange={(event) =>
-                setSortOrder(event.target.value as "relevance" | "name")
-              }
-              className="hidden h-10 appearance-none rounded-xl border border-territory-border bg-territory-surface py-0 pl-3 pr-9 text-sm font-medium text-territory-ink outline-none hover:border-territory-brand/45 focus:border-territory-brand focus:ring-2 focus:ring-territory-brand/20 md:block"
-            >
-              <option value="relevance">Relevância</option>
-              <option value="name">Nome</option>
-            </select>
-            <ChevronDown
-              className="pointer-events-none absolute right-3 hidden h-4 w-4 text-territory-muted md:block"
-              aria-hidden="true"
-            />
-          </label>
-          {isFilterMenuOpen ? (
-            <div className="absolute left-0 top-12 z-20 w-full max-w-sm rounded-2xl border border-territory-border bg-territory-surface p-4 shadow-territory-highlight">
-              <p className="text-sm font-bold text-territory-ink">Mais filtros</p>
-              <div className="mt-3 flex flex-wrap gap-2">
-                {filters.filter(
-                  (filter) => !PRIMARY_FILTER_IDS.includes(filter.id),
-                ).map((filter) => (
-                  <button
-                    key={filter.id}
-                    type="button"
-                    onClick={() => {
-                      handleFilterChange(filter.id);
-                      setIsFilterMenuOpen(false);
-                    }}
-                    className={cn(
-                      "min-h-10 rounded-xl border px-3 text-sm font-semibold",
-                      activeFilter === filter.id
-                        ? "border-territory-brand bg-territory-brand text-[hsl(var(--territory-canvas))]"
-                        : "border-territory-border bg-territory-raised text-territory-ink hover:border-territory-brand/45",
-                    )}
-                  >
-                    {filter.label}
-                  </button>
-                ))}
-              </div>
+              ))}
+              {isProductModuleEnabled("education") ? (
+                <Link to={moduleUrls.education}>Educação</Link>
+              ) : null}
             </div>
-          ) : null}
-        </div>
+            <label>
+              <span className="sr-only">Ordenar resultados</span>
+              <select
+                value={sortOrder}
+                onChange={(event) =>
+                  setSortOrder(event.target.value as "relevance" | "name")
+                }
+              >
+                <option value="relevance">Mais relevantes</option>
+                <option value="name">Ordem alfabética</option>
+              </select>
+              <ChevronDown aria-hidden="true" />
+            </label>
+          </div>
+        ) : null}
 
         <div className="mt-5 grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] xl:items-start xl:gap-4">
           <section className="min-w-0">
@@ -731,8 +646,6 @@ export default function BuscaPage({ embedded = false }: { embedded?: boolean } =
                 territoryName={territoryName}
                 activeFilter={activeFilter}
                 sortOrder={sortOrder}
-                onSortOrderChange={setSortOrder}
-                mapHref={moduleUrls.map}
                 onBusinessClick={navigateToBusiness}
                 onProfessionalClick={(professional) =>
                   navigate(
@@ -771,7 +684,7 @@ export default function BuscaPage({ embedded = false }: { embedded?: boolean } =
         {query ? (
           <Link
             to={moduleUrls.map}
-            className="fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+4.75rem)] z-30 mx-auto inline-flex min-h-11 w-fit items-center gap-2 rounded-full bg-territory-brand px-4 text-sm font-bold text-[hsl(var(--territory-canvas))] shadow-territory-highlight hover:bg-territory-brand-strong xl:hidden"
+            className="fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+1.25rem)] z-30 mx-auto inline-flex min-h-12 w-fit items-center gap-2 rounded-full bg-territory-brand px-5 font-semibold !text-[hsl(var(--on-brand))] shadow-territory-highlight hover:bg-territory-brand-strong xl:hidden"
           >
             <Map className="h-4 w-4" aria-hidden="true" />
             Ver no mapa
@@ -840,7 +753,7 @@ function ExploreStart({
     description: string;
     href: string;
     icon: LucideIcon;
-    tone: string;
+    subject: string;
   }>;
   suggestions: string[];
   history: string[];
@@ -851,47 +764,32 @@ function ExploreStart({
       <section aria-labelledby="explore-collections-title">
         <TerritorySectionHeading
           id="explore-collections-title"
-          title="Explorar por intenção"
-          description="Escolha o que você precisa resolver por aqui."
+          title="Ir direto"
         />
-        <div className="grid grid-cols-[repeat(auto-fill,minmax(14rem,1fr))] gap-3">
-          {collections.map((collection) => {
-            const Icon = collection.icon;
-            return (
-              <Link
-                key={collection.label}
-                to={collection.href}
-                className="group flex items-center gap-3 rounded-territory border border-territory-border bg-territory-surface p-4 transition-colors hover:border-territory-brand/35 hover:bg-territory-raised"
-              >
-                <span
-                  className={cn(
-                    "flex h-11 w-11 shrink-0 items-center justify-center rounded-xl",
-                    collection.tone,
-                  )}
-                >
-                  <Icon className="h-5 w-5" aria-hidden="true" />
-                </span>
-                <span className="min-w-0">
-                  <span className="block font-semibold text-territory-ink group-hover:text-territory-brand">
-                    {collection.label}
-                  </span>
-                  <span className="mt-1 block text-xs leading-5 text-territory-muted">
-                    {collection.description}
-                  </span>
-                </span>
-              </Link>
-            );
-          })}
+        <div className="busca-shortcuts">
+          {collections.map(({ icon: Icon, ...collection }) => (
+            <Link
+              key={collection.label}
+              to={collection.href}
+              className="community-type"
+              data-subject={collection.subject}
+            >
+              <span aria-hidden="true"><Icon /></span>
+              <span>
+                <strong>{collection.label}</strong>
+                <small>{collection.description}</small>
+              </span>
+            </Link>
+          ))}
         </div>
       </section>
 
       <section className="mt-8" aria-labelledby="explore-suggestions-title">
         <TerritorySectionHeading
           id="explore-suggestions-title"
-          title="Começar com uma busca"
-          description="Escolha uma sugestão para começar."
+          title="Ideias de busca"
         />
-        <TerritorySurface className="p-5 sm:p-6">
+        <div className="busca-ideas">
           {history.length > 0 ? (
             <SuggestionGroup
               title="Buscas recentes"
@@ -900,16 +798,16 @@ function ExploreStart({
             />
           ) : null}
           <SuggestionGroup
-            title={history.length > 0 ? "Sugestões" : "Sugestões para começar"}
+            title={history.length > 0 ? "Sugestões" : null}
             items={suggestions}
             onSelect={onSuggestionClick}
             className={
               history.length > 0
-                ? "mt-5 border-t border-territory-border pt-5"
+                ? "mt-5"
                 : undefined
             }
           />
-        </TerritorySurface>
+        </div>
       </section>
     </>
   );
@@ -921,21 +819,21 @@ function SuggestionGroup({
   onSelect,
   className,
 }: {
-  title: string;
+  title: string | null;
   items: string[];
   onSelect: (item: string) => void;
   className?: string;
 }) {
   return (
     <div className={className}>
-      <h3 className="text-sm font-semibold text-territory-ink">{title}</h3>
-      <div className="mt-3 flex flex-wrap gap-2">
+      {title ? <h3>{title}</h3> : null}
+      <div className="flex flex-wrap gap-2">
         {items.map((item) => (
           <button
             key={item}
             type="button"
             onClick={() => onSelect(item)}
-            className="min-h-11 rounded-xl border border-territory-border bg-territory-raised px-3 text-sm text-territory-ink hover:border-territory-brand/35 hover:text-territory-brand"
+            className="min-h-11 rounded-full bg-territory-raised px-4 text-territory-ink hover:text-territory-brand"
           >
             {item}
           </button>
@@ -982,8 +880,6 @@ function ResultsView({
   territoryName,
   activeFilter,
   sortOrder,
-  onSortOrderChange,
-  mapHref,
   onBusinessClick,
   onProfessionalClick,
   onDocumentClick,
@@ -993,8 +889,6 @@ function ResultsView({
   territoryName: string;
   activeFilter: SearchCategory;
   sortOrder: "relevance" | "name";
-  onSortOrderChange: (value: "relevance" | "name") => void;
-  mapHref: string;
   onBusinessClick: (business: BusinessSearchItem) => void;
   onProfessionalClick: (professional: ProfessionalSearchItem) => void;
   onDocumentClick: (document: SearchDocument) => void;
@@ -1023,72 +917,34 @@ function ResultsView({
   return (
     <div aria-live="polite">
       <header>
-        <h2 className="font-heading text-[1.35rem] font-bold leading-tight tracking-[-0.03em] text-territory-ink sm:text-2xl">
+        <h2 className="text-xl font-semibold leading-tight tracking-[-0.015em] text-territory-ink">
           {resultHeading}
         </h2>
-        <p className="mt-1 text-sm leading-6 text-territory-muted">
-          No {territoryName}
+        <p className="mt-1 text-territory-muted">
+          {results.total} {results.total === 1 ? "resultado" : "resultados"} em {territoryName}
         </p>
       </header>
 
-      <div className="mt-0 flex items-center gap-2 sm:mt-4 md:hidden">
-        <label className="relative min-w-0 flex-1">
-          <span className="sr-only">Ordenar resultados</span>
-          <select
-            value={sortOrder}
-            onChange={(event) =>
-              onSortOrderChange(event.target.value as "relevance" | "name")
-            }
-            className="h-10 w-full appearance-none rounded-xl border border-territory-border bg-territory-surface py-0 pl-3 pr-8 text-xs font-semibold text-territory-ink outline-none focus:border-territory-brand focus:ring-2 focus:ring-territory-brand/20"
-          >
-            <option value="relevance">Ordenar: relevância</option>
-            <option value="name">Ordenar: nome</option>
-          </select>
-          <ChevronDown
-            className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-territory-muted"
-            aria-hidden="true"
-          />
-        </label>
-        <button
-          type="button"
-          className="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-xl bg-territory-brand px-3 text-sm font-semibold text-[hsl(var(--territory-canvas))]"
-          aria-pressed="true"
-        >
-          <ListIcon className="h-4 w-4" aria-hidden="true" />
-          Lista
-        </button>
-        <Link
-          to={mapHref}
-          className="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-xl border border-territory-border bg-territory-surface px-3 text-sm font-semibold text-territory-ink hover:border-territory-brand/45"
-        >
-          <Map className="h-4 w-4" aria-hidden="true" />
-          Mapa
-        </Link>
-      </div>
-
-      <div className="mt-3 space-y-2 sm:mt-4 sm:space-y-3">
+      <div className="busca-results">
         {professionals.map((professional) => (
-          <ProfessionalResultCard
+          <PlaceResultRow
             key={professional.id}
-            professional={professional}
-            featured={professional.id === professionals[0]?.id}
+            place={{ ...professional, neighborhood: professional.neighborhood ?? professional.city }}
+            categoryLabel={professional.category}
+            tileCategory="servicos"
             onClick={() => onProfessionalClick(professional)}
           />
         ))}
         {businesses.map((business) => (
-          <BusinessResultCard
+          <PlaceResultRow
             key={business.id}
-            business={business}
+            place={business}
+            categoryLabel={business.category ? getBusinessCategoryLabel(business.category) : null}
+            tileCategory={business.category}
             onClick={() => onBusinessClick(business)}
           />
         ))}
       </div>
-
-      {professionals.length > 0 || businesses.length > 0 ? (
-        <p className="mt-5 text-sm text-territory-muted">
-          {results.total} resultado{results.total !== 1 ? "s" : ""} neste território
-        </p>
-      ) : null}
 
       {documentSections.length > 0 ? (
         <div className="mt-8 space-y-8">
@@ -1096,7 +952,6 @@ function ResultsView({
             <ResultSection
               key={section.type}
               title={section.title}
-              icon={section.icon}
             >
               {section.documents.map((document) => (
                 <DocumentResultRow
@@ -1123,144 +978,44 @@ function pluralizeSearchTerm(query: string): string {
 
 function ResultSection({
   title,
-  icon,
   children,
 }: {
   title: string;
-  icon: ReactNode;
   children: ReactNode;
 }) {
   return (
     <section>
       <TerritorySectionHeading title={title} className="mb-3" />
       <TerritorySurface className="p-5 sm:p-6">
-        <div className="sr-only">{icon}</div>
         {children}
       </TerritorySurface>
     </section>
   );
 }
 
-function BusinessResultCard({
-  business,
+function PlaceResultRow({
+  place,
+  categoryLabel,
+  tileCategory,
   onClick,
 }: {
-  business: BusinessSearchItem;
+  place: Pick<BusinessSearchItem, "name" | "logo_url" | "neighborhood" | "description" | "rating">;
+  categoryLabel?: string | null;
+  tileCategory?: string | null;
   onClick: () => void;
 }) {
+  const details = [categoryLabel, place.neighborhood].filter(Boolean).join(", ");
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="group relative flex w-full items-start gap-3 rounded-xl border border-territory-border bg-territory-surface p-3 text-left shadow-[0_1px_0_hsl(var(--territory-border)/0.25)] transition-colors hover:border-territory-brand/55 hover:bg-territory-raised sm:gap-4 sm:p-4"
-    >
-      {business.logo_url ? (
-        <img
-          src={business.logo_url}
-          alt=""
-          className="h-[4.5rem] w-[4.5rem] shrink-0 rounded-xl object-cover sm:h-20 sm:w-20"
-        />
-      ) : (
-        <span className="flex h-[4.5rem] w-[4.5rem] shrink-0 items-center justify-center rounded-xl bg-territory-raised text-territory-brand sm:h-20 sm:w-20">
-          <Store className="h-5 w-5" aria-hidden="true" />
-        </span>
-      )}
-      <span className="min-w-0 flex-1 pr-7">
-        <span className="block truncate text-[0.9375rem] font-bold text-territory-ink group-hover:text-territory-brand sm:text-base">
-          {business.name}
-        </span>
-        <span className="mt-0.5 flex items-center gap-1 text-xs text-territory-muted sm:mt-1 sm:text-sm">
-          <span className="truncate">{business.category}</span>
-          {business.neighborhood ? (
-            <>
-              <span>·</span>
-              <MapPin className="h-3 w-3 sm:h-3.5 sm:w-3.5" aria-hidden="true" />
-              <span className="truncate">{business.neighborhood}</span>
-            </>
-          ) : null}
-        </span>
-        <span className="mt-1 block line-clamp-2 text-xs leading-4 text-territory-ink/80 sm:mt-2 sm:text-sm sm:leading-5">
-          {business.description || "Informações e serviços disponíveis por perto."}
-        </span>
-        <span className="mt-2 flex items-center justify-between gap-2 text-xs font-semibold text-territory-muted sm:mt-3 sm:gap-3">
-          <span className="inline-flex min-w-0 items-center gap-1.5 truncate">
-            <Home className="h-3 w-3 shrink-0 sm:h-3.5 sm:w-3.5" aria-hidden="true" />
-            Atende no território
-          </span>
-          <span className="inline-flex shrink-0 items-center gap-1 text-territory-brand">
-            Ver negócio
-            <ArrowRight className="h-3.5 w-3.5 sm:h-4 sm:w-4" aria-hidden="true" />
-          </span>
-        </span>
+    <button type="button" onClick={onClick}>
+      <BusinessTile category={tileCategory} logoUrl={place.logo_url} />
+      <span>
+        <strong>{place.name}</strong>
+        {details ? <small>{details}</small> : null}
+        {place.description ? <small>{place.description}</small> : null}
       </span>
-      <span className="absolute right-3 top-3 text-territory-brand sm:right-4 sm:top-4">
-        <Bookmark className="h-5 w-5" aria-hidden="true" />
-      </span>
-    </button>
-  );
-}
-
-function ProfessionalResultCard({
-  professional,
-  featured = false,
-  onClick,
-}: {
-  professional: ProfessionalSearchItem;
-  featured?: boolean;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={cn(
-        "group relative flex w-full items-start gap-3 rounded-xl border p-3 text-left shadow-[0_1px_0_hsl(var(--territory-border)/0.25)] transition-colors sm:gap-4 sm:p-4",
-        featured
-          ? "border-territory-brand bg-territory-brand/5 shadow-territory-highlight hover:bg-territory-brand/10"
-          : "border-territory-border bg-territory-surface hover:border-territory-brand/55 hover:bg-territory-raised",
-      )}
-    >
-      <div className="h-[4.5rem] w-[4.5rem] shrink-0 overflow-hidden rounded-xl sm:h-20 sm:w-20">
-        <BusinessLogo
-          name={professional.name}
-          logoUrl={professional.logo_url}
-          alt={professional.name}
-          initialsClassName="text-lg"
-        />
-      </div>
-      <span className="min-w-0 flex-1 pr-7">
-        <span className="block truncate text-[0.9375rem] font-bold text-territory-ink group-hover:text-territory-brand sm:text-base">
-          {professional.name}
-        </span>
-        <span className="mt-0.5 flex items-center gap-1 text-xs text-territory-muted sm:mt-1 sm:text-sm">
-          <span className="truncate">{professional.category}</span>
-          {professional.neighborhood || professional.city ? (
-            <>
-              <span>·</span>
-              <MapPin className="h-3 w-3 sm:h-3.5 sm:w-3.5" aria-hidden="true" />
-              <span className="truncate">
-                {professional.neighborhood ?? professional.city}
-              </span>
-            </>
-          ) : null}
-        </span>
-        <span className="mt-1 block overflow-hidden text-ellipsis whitespace-nowrap text-[0.6875rem] leading-4 text-territory-ink/80 sm:mt-2 sm:line-clamp-2 sm:whitespace-normal sm:text-sm sm:leading-5">
-          {professional.description || "Soluções e atendimento para a vizinhança."}
-        </span>
-        <span className="mt-2 flex items-center justify-between gap-2 text-xs font-semibold text-territory-muted sm:mt-3 sm:gap-3">
-          <span className="inline-flex min-w-0 items-center gap-1.5 truncate">
-            <Home className="h-3 w-3 shrink-0 sm:h-3.5 sm:w-3.5" aria-hidden="true" />
-            Atende no território
-          </span>
-          <span className="inline-flex shrink-0 items-center gap-1 text-territory-brand">
-            Ver profissional
-            <ArrowRight className="h-3.5 w-3.5 sm:h-4 sm:w-4" aria-hidden="true" />
-          </span>
-        </span>
-      </span>
-      <span className="absolute right-3 top-3 text-territory-brand sm:right-4 sm:top-4">
-        <Bookmark className="h-5 w-5" aria-hidden="true" />
-      </span>
+      {typeof place.rating === "number" && place.rating > 0 ? (
+        <b><Star aria-hidden="true" /> {place.rating.toFixed(1).replace(".", ",")}</b>
+      ) : null}
     </button>
   );
 }
@@ -1292,31 +1047,25 @@ const DOCUMENT_SECTION_ORDER: GenericSearchDocumentType[] = [
 
 const DOCUMENT_SECTION_CONFIG: Record<
   GenericSearchDocumentType,
-  { title: string; icon: ReactNode }
+  { title: string }
 > = {
   community: {
     title: "Comunidades",
-    icon: <Users className="h-5 w-5" aria-hidden="true" />,
   },
   classified: {
     title: "Classificados",
-    icon: <Tag className="h-5 w-5" aria-hidden="true" />,
   },
   post: {
     title: "Atividade pública",
-    icon: <MessageSquare className="h-5 w-5" aria-hidden="true" />,
   },
   event: {
     title: "Eventos",
-    icon: <CalendarDays className="h-5 w-5" aria-hidden="true" />,
   },
   opportunity: {
     title: "Oportunidades",
-    icon: <BriefcaseBusiness className="h-5 w-5" aria-hidden="true" />,
   },
   coupon: {
     title: "Cupons",
-    icon: <Tag className="h-5 w-5" aria-hidden="true" />,
   },
 };
 

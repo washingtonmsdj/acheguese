@@ -1,4 +1,3 @@
-import { ArrowRight, Store } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
 interface NearbyBusinessCtaProps {
@@ -10,13 +9,12 @@ export function NearbyBusinessCta({ businessUrl }: NearbyBusinessCtaProps) {
 
   return (
     <section className="nb-business-cta">
-      <Store />
       <div>
-        <strong>Seu negócio aparece aqui?</strong>
-        <p>Cadastre sua empresa e seja encontrado por quem está perto.</p>
+        <h2>Seu negócio aparece aqui?</h2>
+        <p>Veja quem já está na lista e cadastre o seu.</p>
       </div>
-      <button type="button" onClick={() => navigate(businessUrl)}>
-        Saiba mais <ArrowRight />
+      <button className="nb-primary" type="button" onClick={() => navigate(businessUrl)}>
+        Ver empresas
       </button>
     </section>
   );

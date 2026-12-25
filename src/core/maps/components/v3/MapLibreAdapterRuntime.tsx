@@ -15,10 +15,11 @@
  */
 import { logger } from '@/shared/utils/logger';
 import React, { useEffect, useRef, useImperativeHandle, forwardRef, useCallback } from 'react';
-import { flushSync } from 'react-dom';
-import { createRoot } from 'react-dom/client';
 import { CATEGORY_CONFIGS } from '@/core/business/config/categoryFilters';
 import * as maplibregl from "maplibre-gl";
+import { getBusinessCategorySubject } from '@/shared/taxonomy/businessCategoryIdentity';
+import '@/core/community-feed/styles/communityIdentity.css';
+import './mapMarkers.css';
 import { useViewportBridge } from './useViewportBridge';
 import { getMarkerConfig } from '../../config/markerConfig';
 import { useRobustGeolocation } from '@/shared/hooks/useRobustGeolocation';
@@ -36,43 +37,25 @@ import type { TerritoryPolygon } from '../../hooks/useTerritoryPolygon';
 import type { MapControlsConfig, UserLocationMarkerConfig } from './controls/types';
 import type { ResolvedTerritory } from '@/core/routing/hooks/useResolveTerritoryFromUrl';
 
-// Icone de categoria do marcador como no SVG. Antes isso usava
-// renderToStaticMarkup de react-dom/server, que arrastava o renderer de
-// servidor (~70 KB) para o bundle do cliente so para desenhar um icone.
-// Render client sincrono num container destacado produz o mesmo SVG com o
-// react-dom que ja esta na pagina; cache por slug evita re-render por marcador.
-const categoryIconSvgCache = new Map<string, SVGSVGElement>();
+const SVG_NS = 'http://www.w3.org/2000/svg';
+/** Uma casa com o telhado em cima e a ponta do pino embaixo. */
+const HOUSE_PATH =
+  'M20 2 38 14.5V34a4 4 0 0 1-4 4h-9.5L20 43.5 15.5 38H6a4 4 0 0 1-4-4V14.5Z';
 
-function categoryIconSvg(
-  slug: string,
-  Icon: React.ComponentType<Record<string, unknown>>,
-): SVGSVGElement | null {
-  const cached = categoryIconSvgCache.get(slug);
-  if (cached) return cached.cloneNode(true) as SVGSVGElement;
-  const host = document.createElement('div');
-  const root = createRoot(host);
-  try {
-    flushSync(() => {
-      root.render(
-        React.createElement(Icon, {
-          size: 18,
-          color: 'currentColor',
-          'aria-hidden': true,
-        }),
-      );
-    });
-    const svg = host.querySelector('svg');
-    if (!svg) return null;
-    categoryIconSvgCache.set(slug, svg);
-    return svg.cloneNode(true) as SVGSVGElement;
-  } finally {
-    root.unmount();
-  }
+function createHouseShape(): SVGSVGElement {
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 40 44.8');
+  svg.setAttribute('class', 'map-house__shape');
+  svg.setAttribute('aria-hidden', 'true');
+  const path = document.createElementNS(SVG_NS, 'path');
+  path.setAttribute('d', HOUSE_PATH);
+  svg.appendChild(path);
+  return svg;
 }
 
-function resolveCssHslToken(variable: string, fallback: string): string {
+function resolveCssHslToken(variable: string, fallback: string, scope?: Element | null): string {
   if (typeof document === 'undefined') return fallback;
-  const value = getComputedStyle(document.documentElement).getPropertyValue(variable).trim();
+  const value = getComputedStyle(scope ?? document.documentElement).getPropertyValue(variable).trim();
   return value ? `hsl(${value})` : fallback;
 }
 import {
@@ -243,6 +226,7 @@ export const MapLibreAdapter = forwardRef<MapLibreAdapterHandle, MapLibreAdapter
     const containerRef = useRef<HTMLDivElement>(null);
     const mapRef = useRef<maplibregl.Map | null>(null);
     // Map<markerId, Marker> para diffing eficiente
+    const iconHostRef = useRef<HTMLDivElement>(null);
     const markersRef = useRef<Map<string, maplibregl.Marker>>(new Map());
     const markerSignaturesRef = useRef<Map<string, string>>(new Map());
     const viewportCallbackRef = useRef(onViewportChange);
@@ -261,26 +245,16 @@ export const MapLibreAdapter = forwardRef<MapLibreAdapterHandle, MapLibreAdapter
     const markerSizing = React.useMemo(() => {
       if (markerPresentation === 'compact') {
         return {
-          marker: 28,
-          markerFont: 10,
-          markerBorder: 1.5,
           clusterSmall: 30,
           clusterMedium: 34,
           clusterLarge: 38,
-          clusterFont: 11,
-          clusterBorder: 2,
         };
       }
 
       return {
-        marker: 36,
-        markerFont: 12,
-        markerBorder: 2,
         clusterSmall: 40,
         clusterMedium: 50,
         clusterLarge: 60,
-        clusterFont: 14,
-        clusterBorder: 3,
       };
     }, [markerPresentation]);
     const clusterRadius = clusterOptions?.radius ?? 60;
@@ -746,6 +720,7 @@ export const MapLibreAdapter = forwardRef<MapLibreAdapterHandle, MapLibreAdapter
         const brandColor = resolveCssHslToken(
           '--territory-brand',
           getMarkerConfig('business').color,
+          containerRef.current,
         );
 
         map.addSource(CIRCLE_SOURCE, {
@@ -948,7 +923,7 @@ export const MapLibreAdapter = forwardRef<MapLibreAdapterHandle, MapLibreAdapter
             safeLat.toFixed(6),
             safeLng.toFixed(6),
             isUserLocation ? 'user' : 'poi',
-            isTerritoryReference ? `${marker.title}|${markerSubtitle ?? ''}` : '',
+            isTerritoryReference ? marker.title : '',
             isCluster ? pointCount : '',
             markerPresentation,
             String(metadata.category ?? ''),
@@ -974,19 +949,16 @@ export const MapLibreAdapter = forwardRef<MapLibreAdapterHandle, MapLibreAdapter
             const point = document.createElement('span');
             point.style.cssText = 'position:absolute;inset:0;display:block;box-sizing:border-box;width:22px;height:22px;border:5px solid hsl(var(--territory-on-image));border-radius:50%;background:hsl(var(--territory-brand));box-shadow:0 2px 8px hsl(var(--territory-image-overlay)/.3);';
             const label = document.createElement('span');
-            label.style.cssText = 'position:absolute;left:50%;bottom:calc(100% + 8px);display:flex;width:max-content;max-width:min(185px,calc(100vw - 2rem));transform:translateX(-50%);flex-direction:column;gap:1px;border:1px solid hsl(var(--territory-border)/.75);border-radius:8px;background:hsl(var(--territory-surface)/.96);padding:5px 8px;box-shadow:0 2px 8px hsl(var(--territory-image-overlay)/.16);font:600 11px/1.2 var(--font-sans);color:hsl(var(--territory-ink));white-space:normal;';
+            label.style.cssText = 'position:absolute;left:50%;bottom:calc(100% + 8px);display:flex;width:max-content;max-width:min(185px,calc(100vw - 2rem));transform:translateX(-50%);flex-direction:column;gap:1px;border-radius:12px;background:hsl(var(--territory-surface));padding:6px 10px;box-shadow:0 2px 8px hsl(var(--territory-image-overlay)/.16);font:500 13px/1.3 var(--font-sans);color:hsl(var(--territory-ink));white-space:normal;';
             const title = document.createElement('span');
             title.textContent = marker.title;
-            const subtitle = document.createElement('small');
-            subtitle.textContent = markerSubtitle ?? 'Referência territorial';
-            subtitle.style.cssText = 'font:500 9px/1.2 var(--font-sans);color:hsl(var(--territory-muted-strong));';
-            label.append(title, subtitle);
+            label.append(title);
             el.append(point, label);
           } else if (isUserLocation) {
             el.style.cssText = 'width:60px;height:60px;display:flex;align-items:center;justify-content:center;position:relative;pointer-events:auto;';
             // ✅ SEGURO - Usa DOM API ao invés de innerHTML
             const svg = createUserLocationSvg(
-              resolveCssHslToken('--territory-brand', getMarkerConfig('user_location').color),
+              resolveCssHslToken('--territory-brand', getMarkerConfig('user_location').color, containerRef.current),
             );
             el.appendChild(svg);
           } else if (isCluster) {
@@ -996,18 +968,10 @@ export const MapLibreAdapter = forwardRef<MapLibreAdapterHandle, MapLibreAdapter
               : pointCount < 50
                 ? markerSizing.clusterMedium
                 : markerSizing.clusterLarge;
-            el.style.cssText = [
-              `width:${size}px`, `height:${size}px`,
-              'display:flex', 'align-items:center', 'justify-content:center',
-              'border-radius:50%',
-              'background:hsl(var(--territory-brand))',
-              `border:${markerSizing.clusterBorder}px solid hsl(var(--territory-on-image))`,
-              'box-shadow:0 2px 12px hsl(var(--territory-image-overlay)/.4)',
-              'cursor:pointer',
-              'font-weight:bold',
-              'color:hsl(var(--territory-on-image))',
-              `font-size:${markerSizing.clusterFont}px`,
-            ].join(';');
+            el.className = 'map-cluster community-type';
+            el.style.width = `${size}px`;
+            el.style.height = `${size}px`;
+            el.title = `${pointCount} lugares. Toque para aproximar.`;
             el.textContent = String(pointCount);
 
             // Ao clicar no cluster, dar zoom
@@ -1028,33 +992,27 @@ export const MapLibreAdapter = forwardRef<MapLibreAdapterHandle, MapLibreAdapter
             // Usa SSOT: getMarkerConfig de markerConfig.ts
             const markerType = marker.type === 'cluster' ? 'business' : marker.type;
             const cfg = getMarkerConfig(markerType);
-            el.style.cssText = [
-              `width:${markerSizing.marker}px`, `height:${markerSizing.marker}px`,
-              'display:flex', 'align-items:center', 'justify-content:center',
-              'border-radius:50% 50% 50% 0', 'transform:rotate(-45deg)',
-              `background:${cfg.color}`,
-              `border:${markerSizing.markerBorder}px solid hsl(var(--territory-on-image))`,
-              'box-shadow:0 2px 8px hsl(var(--territory-image-overlay)/.35)',
-              'cursor:pointer',
-            ].join(';');
-            const inner = document.createElement('span');
-            inner.style.cssText = `transform:rotate(45deg);font-size:${markerSizing.markerFont}px;line-height:1;font-weight:800;color:hsl(var(--territory-on-image));font-family:var(--font-sans);`;
-            inner.textContent = cfg.abbr;
             const category = typeof metadata.category === 'string'
               ? Object.values(CATEGORY_CONFIGS).find((config) => config.slug === metadata.category)
               : undefined;
-            if (category) {
-              el.style.background = 'hsl(var(--territory-brand))';
-              inner.style.transform = 'none';
-              inner.textContent = '';
-              const svg = categoryIconSvg(
-                category.slug,
-                category.icon as React.ComponentType<Record<string, unknown>>,
-              );
-              if (svg) inner.appendChild(svg);
-            }
-            if (metadata.selected === true) el.style.boxShadow = '0 0 0 4px hsl(var(--territory-sun)),0 3px 12px hsl(var(--territory-image-overlay)/.4)';
-            el.appendChild(inner);
+            el.className = `map-house community-type${markerPresentation === 'compact' ? ' map-house--compact' : ''}`;
+            if (category) el.dataset.subject = getBusinessCategorySubject(category.slug);
+            else el.style.setProperty('--house-color', cfg.color);
+            if (metadata.selected === true) el.dataset.selected = 'true';
+            el.title = marker.title;
+
+            const body = document.createElement('span');
+            body.className = 'map-house__body';
+            const icon = document.createElement('span');
+            icon.className = 'map-house__icon';
+            // O ícone é clonado do que o próprio React já desenhou (iconHostRef).
+            const iconSvg = category
+              ? iconHostRef.current?.querySelector(`[data-category-icon="${category.slug}"] svg`)
+              : null;
+            if (iconSvg) icon.appendChild(iconSvg.cloneNode(true));
+            else icon.textContent = cfg.abbr;
+            body.append(createHouseShape(), icon);
+            el.appendChild(body);
           }
 
           if (onMarkerClick && !isUserLocation && !isCluster) {
@@ -1063,7 +1021,7 @@ export const MapLibreAdapter = forwardRef<MapLibreAdapterHandle, MapLibreAdapter
 
           const m = new maplibregl.Marker({
             element: el,
-            anchor: isUserLocation || isCluster || isTerritoryReference ? 'center' : 'bottom-left',
+            anchor: isUserLocation || isCluster || isTerritoryReference ? 'center' : 'bottom',
           }).setLngLat([safeLng, safeLat]).addTo(map);
 
           current.set(marker.id, m);
@@ -1077,6 +1035,13 @@ export const MapLibreAdapter = forwardRef<MapLibreAdapterHandle, MapLibreAdapter
 
     return (
       <div style={{ position: 'relative', width: '100%', height: '100%' }}>
+        <div ref={iconHostRef} hidden aria-hidden="true">
+          {Object.values(CATEGORY_CONFIGS).map((config) => (
+            <span key={config.slug} data-category-icon={config.slug}>
+              <config.icon />
+            </span>
+          ))}
+        </div>
         <div
           ref={containerRef}
           className={className}

@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
-import { AlertTriangle, ArrowRight, Bookmark, ChevronDown, Compass, GraduationCap, HeartPulse, LocateFixed, Map, MapPin, MoreHorizontal, Navigation, Search, ShoppingCart, SlidersHorizontal, Star, Store, UtensilsCrossed, Wrench, X, type LucideIcon } from "lucide-react";
+import { ArrowRight, ChevronDown, LocateFixed, MapPin, Navigation, Search, Star, X } from "lucide-react";
 import { useTerritorialContextOptional } from "@/core/routing/components/TerritorialLayout";
 import { useLocationContext } from "@/core/location/hooks/useLocationContext";
 import { useResolvedUserLocation } from "@/core/location/hooks/useResolvedUserLocation";
@@ -14,9 +14,10 @@ import {
   getBusinessCategoryLabel,
   type BusinessCategory,
 } from "@/shared/taxonomy/businessCategories";
+import { BusinessTile } from "@/core/business/components/BusinessTile";
+import { getBusinessCategorySubject } from "@/shared/taxonomy/businessCategoryIdentity";
 import { NearbyMiniMap } from "../components";
 import { NearbyBusinessCta } from "../components/NearbyBusinessCta";
-import { NearbyQuickRoutes } from "../components/NearbyQuickRoutes";
 import {
   compareNearbyDistance,
   formatNearbyDistance,
@@ -31,11 +32,11 @@ import {
   NEARBY_DEFAULT_RADIUS_KM,
   NEARBY_MIN_ADDRESS_QUERY_LENGTH,
   NEARBY_QUERY_LIMIT,
-  NEARBY_QUICK_RADIUS_OPTION_COUNT,
   NEARBY_RADIUS_OPTIONS_KM,
   NEARBY_REFERENCE_STORAGE_KEY,
   NEARBY_VISIBLE_RESULTS_LIMIT,
 } from "../config/nearbyConfig";
+import "@/core/community-feed/styles/communityIdentity.css";
 import "./NearbyPage.css";
 
 interface NearbyPageProps { providerIds: readonly NearbyProviderId[]; }
@@ -58,45 +59,31 @@ function persistNearbyReference(reference: NearbyReference): void {
 type SortMode = "distance" | "name" | "rating";
 type NearbyCategoryFilter = "all" | BusinessCategory;
 
-const CATEGORY_ICONS: Record<BusinessCategory, LucideIcon> = {
-  restaurante: UtensilsCrossed,
-  mercado: ShoppingCart,
-  farmacia: HeartPulse,
-  saude: HeartPulse,
-  educacao: GraduationCap,
-  servicos: Wrench,
-  lazer: Compass,
-  outros: MoreHorizontal,
-};
-
-const CATEGORY_OPTIONS = [
-  { value: "all" as const, label: "Todos", icon: Compass },
-  ...BUSINESS_CATEGORY_OPTIONS.map((option) => ({
-    ...option,
-    icon: CATEGORY_ICONS[option.value],
-  })),
+const SORT_OPTIONS: readonly { value: SortMode; label: string }[] = [
+  { value: "distance", label: "Mais próximos" },
+  { value: "rating", label: "Melhor avaliados" },
+  { value: "name", label: "Ordem alfabética" },
 ];
 
-function formatCategory(value: string): string {
-  return getBusinessCategoryLabel(value);
-}
-
-function NearbyBusinessCard({ business, precise }: { business: NearbyBusiness; precise: boolean }) {
+function NearbyBusinessRow({ business, precise }: { business: NearbyBusiness; precise: boolean }) {
   const navigate = useNavigate();
+  const distance = precise ? formatNearbyDistance(business.distanceMeters) : formatNearbyTerritoryDistance(business.distanceMeters);
   return (
-    <button className="nb-business-card" type="button" onClick={() => navigate(business.canonicalUrl)}>
-      <span className="nb-business-media">
-        {business.logo ? <img src={business.logo} alt="" loading="lazy" /> : <Store />}
-        {business.verified ? <b>Verificada</b> : null}
-      </span>
-      <span className="nb-business-copy">
-        <small>{business.category ? formatCategory(business.category) : "Empresa local"}</small>
-        <strong>{business.name}</strong>
-        <span className="nb-business-distance"><MapPin /> {precise ? formatNearbyDistance(business.distanceMeters) : formatNearbyTerritoryDistance(business.distanceMeters)}</span>
-        <span className="nb-business-status">Horário não informado</span>
-        <span className="nb-business-footer">{business.rating > 0 ? <em><Star /> {business.rating.toFixed(1)}</em> : <em className="nb-rating-empty">Sem avaliações</em>}<span className="nb-save-button" aria-label={`Salvar ${business.name}`} title="Salvar"><Bookmark /></span></span>
-      </span>
-    </button>
+    <li>
+      <button className="nb-row" type="button" onClick={() => navigate(business.canonicalUrl)}>
+        <BusinessTile category={business.category} logoUrl={business.logo} />
+        <span className="nb-row-copy">
+          <strong>{business.name}</strong>
+          <span>
+            {business.category ? getBusinessCategoryLabel(business.category) : "Empresa local"}
+            {business.rating > 0 ? (
+              <b><Star aria-hidden="true" /> {business.rating.toFixed(1).replace(".", ",")}</b>
+            ) : null}
+          </span>
+        </span>
+        <span className="nb-row-distance">{distance}</span>
+      </button>
+    </li>
   );
 }
 
@@ -113,7 +100,6 @@ export default function NearbyPage({ providerIds }: NearbyPageProps) {
   const [locationEditorOpen, setLocationEditorOpen] = useState(false);
   const [activeCategory, setActiveCategory] = useState<NearbyCategoryFilter>("all");
   const [sortMode, setSortMode] = useState<SortMode>("distance");
-  const [filtersOpen, setFiltersOpen] = useState(false);
   const resolved = useMemo<ResolvedTerritory | null>(
     () =>
       territorialContext?.resolved ??
@@ -178,49 +164,149 @@ export default function NearbyPage({ providerIds }: NearbyPageProps) {
   const isLoading = gpsLoading || addressLoading || businessesLoading;
   const handleRadiusChange = useCallback((value: number) => setRadiusKm(value), []);
 
-  if (providerIds.length === 0) return <div className="nb-page"><section className="nb-empty-state"><Compass /><h2>Perto de mim indisponível agora</h2><p>Continue explorando as empresas deste território.</p><button type="button" onClick={() => navigate(businessUrl)}>Ver empresas <ArrowRight /></button></section></div>;
+  const searchAddress = (event: FormEvent) => {
+    event.preventDefault();
+    if (hasValidAddressInput) setAddressRequest(`${addressInput.trim()}, ${locationName}`);
+  };
+  const searchByGps = () => {
+    setAddressInput("");
+    setAddressRequest("");
+    void resolveLocation();
+  };
+  const hasFilters = activeCategory !== "all" || query.trim() !== "";
+
+  if (providerIds.length === 0) {
+    return (
+      <div className="nb-page community-scope">
+        <section className="nb-no-results">
+          <strong>Perto de mim indisponível agora</strong>
+          <p>Continue explorando as empresas deste território.</p>
+          <button className="nb-primary" type="button" onClick={() => navigate(businessUrl)}>Ver empresas</button>
+        </section>
+      </div>
+    );
+  }
+
+  const showLocationForm = !isGoodForProximity || locationEditorOpen;
 
   return (
-    <div className={`nb-page${isGoodForProximity ? "" : " nb-page--awaiting-location"}`}>
-      <div className="nb-container">
-        <section className={`nb-location-strip${isGoodForProximity ? " nb-location-strip--resolved" : ""}`}>
-          {!isGoodForProximity ? <><div className="nb-location-prompt"><strong>Onde você quer buscar?</strong><small>Informe um endereço ou use sua localização atual.</small></div><form className="nb-address-picker" onSubmit={(event) => { event.preventDefault(); const nextAddress = addressInput.trim(); if (hasValidAddressInput) setAddressRequest(`${nextAddress}, ${locationName}`); }}><label htmlFor="nb-address"><MapPin /><input id="nb-address" value={addressInput} onChange={(event) => setAddressInput(event.target.value)} placeholder="Digite seu endereço ou CEP" /></label><button type="submit" disabled={!hasValidAddressInput || addressLoading}>{addressLoading ? "Buscando…" : "Usar endereço"}</button></form></> : <div className="nb-location-summary"><span><MapPin /></span><div><small>Buscando perto de:</small><strong>{proximityLocationName}</strong><p>{savedReference?.type === "gps" ? "GPS ativado" : "Endereço definido"}</p></div><button className="nb-edit-location" type="button" onClick={() => { setAddressInput(""); setAddressRequest(""); setLocationEditorOpen(true); }}>Editar</button></div>}
-          {!isGoodForProximity && (addressError || gpsUnavailable) ? <p className="nb-location-error">{addressError ? "Endereço não encontrado. Revise e tente novamente." : "GPS indisponível. Digite um endereço para continuar."}</p> : null}
-          {isGoodForProximity ? <div className="nb-radius-control"><LocateFixed /><label htmlFor="nb-radius">Raio de busca<small>Mostrando resultados em até {radiusKm} km.</small></label><div><select id="nb-radius" value={radiusKm} onChange={(event) => handleRadiusChange(Number(event.target.value))}>{NEARBY_RADIUS_OPTIONS_KM.map((radius) => <option key={radius} value={radius}>{radius} km</option>)}</select><ChevronDown /></div></div> : null}
-          {isGoodForProximity ? <div className="nb-radius-quick">{NEARBY_RADIUS_OPTIONS_KM.slice(0, NEARBY_QUICK_RADIUS_OPTION_COUNT).map((radius) => <button className={radiusKm === radius ? "is-active" : ""} type="button" key={radius} onClick={() => setRadiusKm(radius)}>{formatNearbyDistance(radius * 1000)}</button>)}</div> : null}
-          {!isGoodForProximity && locationStatus !== "resolving" ? <button className="nb-gps-button" type="button" onClick={() => { setAddressInput(""); setAddressRequest(""); void resolveLocation(); }}><Navigation /> Usar GPS</button> : null}
-        </section>
-
-        {locationEditorOpen ? <div className="nb-location-overlay" role="presentation" onClick={() => setLocationEditorOpen(false)}><section className="nb-location-sheet" role="dialog" aria-modal="true" aria-labelledby="nb-location-editor-title" onClick={(event) => event.stopPropagation()}><span className="nb-sheet-handle" /><header><div><h2 id="nb-location-editor-title">Alterar localização</h2><p>Digite um novo endereço ou use o GPS.</p></div><button type="button" aria-label="Fechar" onClick={() => setLocationEditorOpen(false)}><X /></button></header><form className="nb-address-picker" onSubmit={(event) => { event.preventDefault(); const nextAddress = addressInput.trim(); if (hasValidAddressInput) setAddressRequest(`${nextAddress}, ${locationName}`); }}><label htmlFor="nb-new-address"><MapPin /><input id="nb-new-address" value={addressInput} onChange={(event) => setAddressInput(event.target.value)} placeholder="Digite um novo endereço ou CEP" /></label><button type="submit" disabled={!hasValidAddressInput || addressLoading}>{addressLoading ? "Buscando…" : "Usar endereço"}</button></form>{addressError ? <p className="nb-location-error">Endereço não encontrado. Revise e tente novamente.</p> : null}<button className="nb-sheet-gps" type="button" disabled={gpsLoading} onClick={() => { setAddressInput(""); setAddressRequest(""); void resolveLocation(); }}><Navigation />{gpsLoading ? "Obtendo localização…" : "Usar GPS"}</button></section></div> : null}
-
-        {isGoodForProximity ? <section className="nb-filter-panel" aria-label="Filtros de proximidade">
-          <div className="nb-search-row"><label><Search /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar por perto..." /></label><div className="nb-sort-control"><SlidersHorizontal /><select aria-label="Ordenar resultados" value={sortMode} onChange={(event) => setSortMode(event.target.value as SortMode)}><option value="distance">Mais próximos</option><option value="rating">Melhor avaliados</option><option value="name">Ordem alfabética</option></select><ChevronDown /></div><button className="nb-filter-trigger" type="button" aria-label="Abrir filtros" onClick={() => setFiltersOpen(true)}><SlidersHorizontal /></button></div>
-          <div className="nb-filter-chips">{CATEGORY_OPTIONS.map(({ value, label, icon: Icon }) => <button className={activeCategory === value ? "is-active" : ""} type="button" key={value} onClick={() => setActiveCategory(value)}><Icon />{label}</button>)}<button type="button" onClick={() => setFiltersOpen(true)}><MoreHorizontal />Mais</button></div>
-        </section> : null}
-
-        {filtersOpen ? <div className="nb-filter-overlay" role="presentation" onClick={() => setFiltersOpen(false)}><section className="nb-filter-sheet" role="dialog" aria-modal="true" aria-labelledby="nb-filter-title" onClick={(event) => event.stopPropagation()}><span className="nb-sheet-handle" /><header><h2 id="nb-filter-title">Filtros</h2><button type="button" aria-label="Fechar filtros" onClick={() => setFiltersOpen(false)}><X /></button></header><div className="nb-sheet-group"><h3>Categorias</h3><div>{CATEGORY_OPTIONS.map(({ value, label }) => <button className={activeCategory === value ? "is-active" : ""} type="button" key={value} onClick={() => setActiveCategory(value)}>{label}</button>)}</div></div><div className="nb-sheet-group"><h3>Ordenar por</h3><div>{([['distance','Mais próximos'],['rating','Melhor avaliação'],['name','Nome (A → Z)']] as const).map(([value,label]) => <button className={sortMode === value ? "is-active" : ""} type="button" key={value} onClick={() => setSortMode(value)}>{label}</button>)}</div></div><button className="nb-apply-filters" type="button" onClick={() => setFiltersOpen(false)}>Aplicar filtros</button><button className="nb-clear-filters" type="button" onClick={() => { setActiveCategory("all"); setSortMode("distance"); }}>Limpar filtros</button></section></div> : null}
-
-        {isError ? <section className="nb-error"><AlertTriangle /><div><strong>Não foi possível carregar os resultados.</strong><p>Você ainda pode explorar a lista completa de empresas.</p></div><button type="button" onClick={() => navigate(businessUrl)}>Ver empresas</button></section> : null}
-        <div className="nb-layout">
-          <main className="nb-results">
-            <header className="nb-section-heading"><div><Navigation /><span><h2>{isGoodForProximity ? "Mais próximos de você" : "Defina sua localização"}</h2><p>{!isGoodForProximity ? "Digite um endereço ou use o GPS para começar." : isLoading ? "Buscando estabelecimentos..." : `${filteredBusinesses.length} resultado${filteredBusinesses.length === 1 ? "" : "s"} em até ${formatNearbyDistance(radiusKm * 1000)}`}</p></span></div>{isGoodForProximity ? <><button type="button" onClick={() => navigate(businessUrl)}>Ver todos <ArrowRight /></button><div className="nb-mobile-sort"><span className="nb-sort-label">Ordenar por</span><select aria-label="Ordenar por" value={sortMode} onChange={(event) => setSortMode(event.target.value as SortMode)}><option value="distance">Mais próximos</option><option value="rating">Melhor avaliação</option><option value="name">Nome (A → Z)</option></select><ChevronDown /></div></> : null}</header>
-            {!isGoodForProximity ? <div className="nb-no-results"><MapPin /><strong>Onde você quer buscar?</strong><p>Informe um endereço ou ative o GPS para calcular distâncias reais.</p></div> : isLoading ? <div className="nb-loading"><LocateFixed /><span>Localizando o que está perto de você…</span></div> : visibleBusinesses.length ? <div className="nb-business-grid">{visibleBusinesses.map((business) => <NearbyBusinessCard key={business.id} business={business} precise />)}</div> : <div className="nb-no-results"><Search /><strong>Nenhum resultado neste recorte</strong><p>Amplie o raio ou remova os filtros para ver mais opções.</p></div>}
-          </main>
-          <aside className="nb-sidebar">
-            {isGoodForProximity ? <section className="nb-map-card"><header className="nb-section-heading"><div><Map /><span><h2>Mapa da região</h2><p>{`Raio de ${radiusKm} km`}</p></span></div><button type="button" aria-label="Abrir mapa completo" title="Abrir mapa completo" onClick={() => navigate(mapUrl)}><span className="nb-map-cta-desktop">Mapa completo</span><span className="nb-map-cta-mobile">Expandir mapa</span><ArrowRight aria-hidden="true" /></button></header><NearbyMiniMap userLocation={spatialCenter} businesses={visibleBusinesses} radiusKm={radiusKm} showProximity /></section> : null}
-            {isGoodForProximity ? <section className="nb-mobile-radius" aria-label="Raio de busca"><strong>Raio de busca</strong><div>{NEARBY_RADIUS_OPTIONS_KM.slice(0, NEARBY_QUICK_RADIUS_OPTION_COUNT).map((radius) => <button className={radiusKm === radius ? "is-active" : ""} type="button" key={radius} onClick={() => setRadiusKm(radius)}>{formatNearbyDistance(radius * 1000)}</button>)}</div></section> : null}
-            {visibleBusinesses.length ? (
-              <NearbyQuickRoutes
-                businesses={visibleBusinesses}
-                precise={isGoodForProximity}
-              />
-            ) : null}
+    <div className="nb-page community-scope">
+      {showLocationForm ? (
+        <section className="nb-locate" aria-labelledby="nb-locate-title">
+          <header>
+            <h2 id="nb-locate-title">Onde você quer buscar?</h2>
             {isGoodForProximity ? (
-              <NearbyBusinessCta businessUrl={businessUrl} />
+              <button type="button" aria-label="Fechar" onClick={() => setLocationEditorOpen(false)}><X aria-hidden="true" /></button>
             ) : null}
-          </aside>
-        </div>
-      </div>
+          </header>
+          <p>Informe um endereço ou ative o GPS para calcular distâncias reais.</p>
+          <button className="nb-primary" type="button" disabled={gpsLoading} onClick={searchByGps}>
+            <LocateFixed aria-hidden="true" /> {gpsLoading ? "Procurando você…" : "Usar minha localização"}
+          </button>
+          <form className="nb-address" onSubmit={searchAddress}>
+            <label htmlFor="nb-address">
+              <MapPin aria-hidden="true" />
+              <input
+                id="nb-address"
+                value={addressInput}
+                onChange={(event) => setAddressInput(event.target.value)}
+                placeholder="Ou digite rua ou CEP"
+                aria-label="Seu endereço ou CEP"
+                autoComplete="street-address"
+              />
+            </label>
+            <button type="submit" disabled={!hasValidAddressInput || addressLoading}>
+              {addressLoading ? "Buscando…" : "Buscar"}
+            </button>
+          </form>
+          {addressError || gpsUnavailable ? (
+            <p className="nb-location-error" role="alert">
+              {addressError ? "Endereço não encontrado. Revise e tente novamente." : "GPS indisponível. Digite um endereço para continuar."}
+            </p>
+          ) : null}
+        </section>
+      ) : (
+        <button className="nb-place" type="button" onClick={() => { setAddressInput(""); setAddressRequest(""); setLocationEditorOpen(true); }}>
+          <span aria-hidden="true">{savedReference?.type === "gps" ? <Navigation /> : <MapPin />}</span>
+          <span><small>Buscando perto de</small><strong>{proximityLocationName}</strong></span>
+          <b>Mudar</b>
+        </button>
+      )}
+
+      {isGoodForProximity ? (
+        <>
+          <label className="nb-search">
+            <Search aria-hidden="true" />
+            <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar por perto" aria-label="Buscar por perto" />
+          </label>
+          <div className="nb-chips" role="group" aria-label="Categorias">
+            {BUSINESS_CATEGORY_OPTIONS.map(({ value, label }) => (
+              <button
+                className="community-type"
+                data-subject={getBusinessCategorySubject(value)}
+                type="button"
+                key={value}
+                aria-pressed={activeCategory === value}
+                onClick={() => setActiveCategory(activeCategory === value ? "all" : value)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
+          <div className="nb-layout">
+            <section className="nb-results" aria-labelledby="nb-results-title">
+              <header className="nb-heading">
+                <h2 id="nb-results-title" aria-live="polite">
+                  {isLoading ? "Procurando…" : `${filteredBusinesses.length} ${filteredBusinesses.length === 1 ? "lugar" : "lugares"}`}
+                </h2>
+                <label className="nb-select">
+                  <span className="sr-only">Raio de busca</span>
+                  <select value={radiusKm} onChange={(event) => handleRadiusChange(Number(event.target.value))}>
+                    {NEARBY_RADIUS_OPTIONS_KM.map((radius) => (
+                      <option key={radius} value={radius}>até {formatNearbyDistance(radius * 1000)}</option>
+                    ))}
+                  </select>
+                  <ChevronDown aria-hidden="true" />
+                </label>
+                <label className="nb-select">
+                  <span className="sr-only">Ordenar por</span>
+                  <select value={sortMode} onChange={(event) => setSortMode(event.target.value as SortMode)}>
+                    {SORT_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+                  </select>
+                  <ChevronDown aria-hidden="true" />
+                </label>
+              </header>
+              {isError ? (
+                <div className="nb-no-results" role="alert">
+                  <strong>Não foi possível carregar os resultados.</strong>
+                  <p>Você ainda pode explorar a lista completa de empresas.</p>
+                  <button type="button" onClick={() => navigate(businessUrl)}>Ver empresas</button>
+                </div>
+              ) : isLoading ? (
+                <div className="nb-no-results" role="status"><p>Procurando o que está perto de você…</p></div>
+              ) : visibleBusinesses.length ? (
+                <ul className="nb-list">
+                  {visibleBusinesses.map((business) => <NearbyBusinessRow key={business.id} business={business} precise={isGoodForProximity} />)}
+                </ul>
+              ) : (
+                <div className="nb-no-results">
+                  <strong>Nenhum resultado neste recorte</strong>
+                  <p>Amplie o raio ou remova os filtros para ver mais opções.</p>
+                  {hasFilters ? <button type="button" onClick={() => { setActiveCategory("all"); setQuery(""); }}>Remover filtros</button> : null}
+                </div>
+              )}
+            </section>
+            <aside className="nb-map" aria-label="Mapa da região">
+              <NearbyMiniMap userLocation={spatialCenter} businesses={visibleBusinesses} radiusKm={radiusKm} showProximity />
+              <button type="button" aria-label="Abrir mapa completo" title="Abrir mapa completo" onClick={() => navigate(mapUrl)}>
+                Abrir mapa <ArrowRight aria-hidden="true" />
+              </button>
+            </aside>
+          </div>
+          <NearbyBusinessCta businessUrl={businessUrl} />
+        </>
+      ) : null}
     </div>
   );
 }

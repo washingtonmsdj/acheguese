@@ -1,0 +1,207 @@
+/* Busca do território: um campo grande e o resultado em linhas limpas. */
+.busca-page {
+  width: min(100% - 2rem, 80rem);
+  margin-inline: auto;
+  padding-block: 1rem 2.5rem;
+}
+.busca-page.community-scope {
+  width: 100%;
+}
+.busca-field {
+  display: flex;
+  max-width: 40rem;
+  min-height: 3.25rem;
+  align-items: center;
+  gap: 0.625rem;
+  border-radius: 999px;
+  background: hsl(var(--territory-raised));
+  padding: 0 0.25rem 0 1rem;
+}
+.busca-field:focus-within {
+  box-shadow: 0 0 0 2px hsl(var(--territory-focus));
+}
+.busca-field svg {
+  width: 1.25rem;
+  height: 1.25rem;
+  flex: none;
+  color: hsl(var(--territory-muted));
+}
+.busca-field input {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: hsl(var(--territory-ink));
+  font-size: 1rem;
+}
+.busca-field input::placeholder {
+  color: hsl(var(--territory-muted));
+  opacity: 1;
+}
+.busca-field button {
+  min-height: 2.75rem;
+  flex: none;
+  border-radius: 999px;
+  background: hsl(var(--territory-brand));
+  padding: 0 1.25rem;
+  color: hsl(var(--on-brand));
+  font-weight: 600;
+}
+
+.busca-filters {
+  display: grid;
+  margin-top: 0.75rem;
+}
+.busca-filters > div {
+  display: flex;
+  gap: 0.5rem;
+  margin-inline: -1rem;
+  padding: 0.25rem 1rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.busca-filters :is(button, a) {
+  display: inline-flex;
+  min-height: 2.75rem;
+  flex: none;
+  align-items: center;
+  border: 1px solid hsl(var(--territory-border));
+  border-radius: 999px;
+  padding: 0 1rem;
+  font-size: 0.9375rem;
+  font-weight: 500;
+}
+.busca-filters button[aria-pressed="true"] {
+  border-color: hsl(var(--territory-ink));
+  background: hsl(var(--territory-ink));
+  color: hsl(var(--territory-canvas));
+}
+.busca-filters label {
+  margin: 0;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+}
+.busca-filters select {
+  min-height: 2.75rem;
+  appearance: none;
+  background: transparent;
+  padding: 0 1.5rem 0 0;
+  color: hsl(var(--territory-muted-strong));
+  font-size: 0.9375rem;
+  font-weight: 500;
+}
+.busca-filters label svg {
+  position: absolute;
+  right: 0.125rem;
+  width: 1rem;
+  height: 1rem;
+  pointer-events: none;
+}
+
+.busca-shortcuts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+.busca-shortcuts > a {
+  display: grid;
+  gap: 0.75rem;
+  border-radius: 1.5rem;
+  background: hsl(var(--type-soft));
+  padding: 1rem;
+}
+.busca-shortcuts > a > span:first-child {
+  color: hsl(var(--type));
+}
+.busca-shortcuts svg {
+  width: 1.625rem;
+  height: 1.625rem;
+}
+.busca-shortcuts strong {
+  display: block;
+  color: hsl(var(--territory-ink));
+  font-size: 1.0625rem;
+  font-weight: 600;
+}
+.busca-shortcuts small {
+  color: hsl(var(--territory-muted-strong));
+  font-size: 0.875rem;
+  line-height: 1.4;
+}
+.busca-ideas h3 {
+  margin-bottom: 0.625rem;
+  color: hsl(var(--territory-muted));
+}
+
+.busca-results {
+  margin-top: 0.5rem;
+}
+.busca-results > button {
+  display: flex;
+  justify-content: flex-start;
+  width: 100%;
+  min-height: 5.25rem;
+  align-items: center;
+  gap: 0.875rem;
+  text-align: left;
+}
+.busca-results > button > span:nth-child(2) {
+  min-width: 0;
+  flex: 1;
+  line-height: 1.4;
+}
+.busca-results strong {
+  display: block;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.busca-results button:hover strong {
+  color: hsl(var(--territory-brand));
+}
+.busca-results small {
+  display: block;
+  overflow: hidden;
+  color: hsl(var(--territory-muted));
+  font-size: 0.9375rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.busca-results b {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-weight: 600;
+}
+.busca-results b svg {
+  width: 1rem;
+  height: 1rem;
+  fill: hsl(var(--pt-star, 36 95% 44%));
+  color: hsl(var(--pt-star, 36 95% 44%));
+}
+
+@media (min-width: 761px) {
+  .busca-page {
+    width: min(100% - 3rem, 80rem);
+    padding-top: 1.5rem;
+  }
+  .busca-filters {
+    grid-template-columns: 1fr auto;
+    align-items: center;
+  }
+  .busca-filters > div {
+    margin-inline: 0;
+    padding-inline: 0;
+  }
+  .busca-shortcuts {
+    grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
+  }
+}
+@media (forced-colors: active) {
+  .busca-field,
+  .busca-shortcuts > a {
+    border: 1px solid ButtonText;
+  }
+}

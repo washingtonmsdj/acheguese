@@ -1,46 +1,48 @@
-import { useEffect, useRef, useState, type ComponentType, type MouseEvent, type ReactNode } from "react";
+import { useEffect, useState, type MouseEvent, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import {
-  Accessibility,
-  ArrowRight,
-  BadgeDollarSign,
+  ArrowLeft,
+  BadgeCheck,
   Camera,
-  ChevronDown,
-  ChevronLeft,
-  ChevronRight,
-  Clock3,
-  CreditCard,
-  ExternalLink,
   Facebook,
   Globe2,
   Heart,
-  Home,
-  Info,
   Instagram,
+  LogIn,
   MapPin,
-  Menu,
   MessageCircle,
-  MoreHorizontal,
   Navigation,
-  PackageCheck,
   Phone,
   Search,
   Share2,
-  ShoppingBag,
   Star,
-  Store,
   ThumbsUp,
-  Utensils,
 } from "lucide-react";
-import { AUTH_PATHS } from "@/core/auth/constants/authFlow";
+
+import { AUTH_PATHS, buildLoginPath } from "@/core/auth/constants/authFlow";
+import { BusinessTile } from "@/core/business/components/BusinessTile";
+import { getFacilityLabel } from "@/core/business/constants/facilities";
+import { getPaymentMethodLabel } from "@/core/business/constants/paymentMethods";
+import { getServiceModeLabel } from "@/core/business/constants/serviceModes";
+import type { PublicSnapshotInstitutional } from "@/core/business/types/publicSnapshots";
+import { resolveDetailSectionState } from "@/core/business/utils/detailSectionState";
 import { getPhysicalBusinessCoordinates } from "@/core/business/utils/physicalBusinessCoordinates";
 import { getPublicOpenStatusLabel } from "@/core/business/utils/publicOpenStatus";
-import { resolveDetailSectionState } from "@/core/business/utils/detailSectionState";
 import { LazyMiniMap } from "@/core/maps/components/LazyMiniMap";
-import type { PublicSnapshotInstitutional } from "@/core/business/types/publicSnapshots";
+import { ACCOUNT_PATHS } from "@/core/routing/config/account";
+import { BusinessPhotoViewer } from "@/modules/business/company/components/BusinessPhotoViewer";
+import { BusinessWeekHours } from "@/modules/business/company/components/BusinessWeekHours";
+import type {
+  BusinessExtended,
+  NearbyBusiness,
+  OpenStatus,
+  Product,
+} from "@/modules/business/company/sections/types";
+import { AchegueMark } from "@/shared/components/branding/AchegueMark";
+import { scrollBehavior } from "@/shared/components/motion/reducedMotion";
 import { SafeLink } from "@/shared/components/security/SafeLink";
-import { formatBrl } from "@/shared/utils/currency";
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/shared/components/ui/dialog";
+import { getBusinessCategoryLabel } from "@/shared/taxonomy/businessCategories";
+import { getBusinessCategorySubject } from "@/shared/taxonomy/businessCategoryIdentity";
 import {
   buildFacebookUrl,
   buildInstagramUrl,
@@ -48,14 +50,9 @@ import {
   buildWebsiteUrl,
   buildWhatsAppUrl,
 } from "@/shared/utils/contactLinks";
-import type {
-  BusinessExtended,
-  NearbyBusiness,
-  OpenStatus,
-  Product,
-} from "@/modules/business/company/sections/types";
-import { scrollBehavior } from "@/shared/components/motion/reducedMotion";
+import { formatBrl } from "@/shared/utils/currency";
 
+import "@/core/community-feed/styles/communityIdentity.css";
 import "./TerritoryBusinessDetail.css";
 
 interface TerritoryBusinessDetailProps {
@@ -71,6 +68,7 @@ interface TerritoryBusinessDetailProps {
   territoryName: string;
   territoryUrl: string;
   businessDirectoryUrl: string;
+  isAuthenticated: boolean;
   isFavorite: boolean;
   favoriteLoading: boolean;
   isRecommended: boolean;
@@ -82,47 +80,66 @@ interface TerritoryBusinessDetailProps {
   onMessage?: () => void;
 }
 
-function BrandMark() {
-  return (
-    <span className="bd-brand-mark" aria-hidden="true">
-      <i /><i /><i /><i />
-    </span>
-  );
+const SECTIONS = [
+  { id: "visao-geral", label: "Sobre" },
+  { id: "produtos", label: "Produtos" },
+  { id: "fotos", label: "Fotos" },
+  { id: "informacoes", label: "Horários" },
+  { id: "localizacao", label: "Onde fica" },
+  { id: "avaliacoes", label: "Recomendações" },
+] as const;
+type SectionId = (typeof SECTIONS)[number]["id"];
+
+const isSectionId = (value: string): value is SectionId =>
+  SECTIONS.some((section) => section.id === value);
+
+function readActiveSection(): SectionId {
+  const hash = typeof window === "undefined" ? "" : window.location.hash.slice(1);
+  return isSectionId(hash) ? hash : "visao-geral";
 }
 
-function SectionTitle({
-  icon: Icon,
-  children,
-  action,
+const formatScore = (value: number) => value.toFixed(1).replace(".", ",");
+const sentenceCase = (value: string) =>
+  value.charAt(0).toLocaleUpperCase("pt-BR") + value.slice(1);
+const uniqueLabels = (values: readonly string[]) => {
+  const seen = new Set<string>();
+  return values.flatMap((value) => {
+    const label = sentenceCase(value.trim());
+    const key = label.toLocaleLowerCase("pt-BR");
+    if (!label || seen.has(key)) return [];
+    seen.add(key);
+    return [label];
+  });
+};
+
+function LoadError({
+  title,
+  detail,
+  onRetry,
 }: {
-  icon: ComponentType<{ className?: string }>;
-  children: string;
-  action?: ReactNode;
+  title: string;
+  detail: string;
+  onRetry?: () => void;
 }) {
   return (
-    <div className="bd-section-title">
-      <div><Icon /><h2>{children}</h2></div>
-      {action}
+    <div className="bd-error" role="alert">
+      <strong>{title}</strong>
+      <span>{detail}</span>
+      {onRetry ? (
+        <button type="button" onClick={onRetry}>Tentar novamente</button>
+      ) : null}
     </div>
   );
 }
 
-const formatPrice = formatBrl;
-
-function humanizeLabel(value: string) {
-  return value
-    .replace(/[_-]+/g, " ")
-    .replace(/\b\w/g, (letter) => letter.toUpperCase());
-}
-
-const DETAIL_SECTION_IDS = ["visao-geral", "produtos", "avaliacoes", "fotos", "localizacao", "informacoes"] as const;
-type DetailSectionId = (typeof DETAIL_SECTION_IDS)[number];
-
-function readActiveSection(): DetailSectionId {
-  const hash = typeof window === "undefined" ? "" : window.location.hash.slice(1);
-  return DETAIL_SECTION_IDS.includes(hash as DetailSectionId)
-    ? hash as DetailSectionId
-    : "visao-geral";
+function InfoList({ title, items }: { title: string; items: readonly string[] }) {
+  if (items.length === 0) return null;
+  return (
+    <div className="bd-info">
+      <h3>{title}</h3>
+      <ul>{items.map((item) => <li key={item}>{item}</li>)}</ul>
+    </div>
+  );
 }
 
 export function TerritoryBusinessDetail({
@@ -138,6 +155,7 @@ export function TerritoryBusinessDetail({
   territoryName,
   territoryUrl,
   businessDirectoryUrl,
+  isAuthenticated,
   isFavorite,
   favoriteLoading,
   isRecommended,
@@ -148,69 +166,63 @@ export function TerritoryBusinessDetail({
   onRoute,
   onMessage,
 }: TerritoryBusinessDetailProps) {
-  const [activeSection, setActiveSection] = useState<DetailSectionId>(readActiveSection);
+  const [activeSection, setActiveSection] = useState<SectionId>(readActiveSection);
   const [photoViewerOpen, setPhotoViewerOpen] = useState(false);
   const [photoIndex, setPhotoIndex] = useState(0);
-  const photoTouchStart = useRef<{ x: number; y: number } | null>(null);
 
+  const photos = institutional.photos;
   const openPhoto = (index: number) => {
-    if (institutional.photos.length === 0) return;
     setPhotoIndex(index);
     setPhotoViewerOpen(true);
   };
-  const navigatePhoto = (direction: -1 | 1) => {
-    const count = institutional.photos.length;
-    if (count < 2) return;
-    setPhotoIndex((current) => (current + direction + count) % count);
-  };
-  const category = humanizeLabel(business.subcategoria || business.category || "Empresa local");
-  const normalizedCategory = `${business.category || ""} ${business.subcategoria || ""}`.toLowerCase();
-  const isFoodBusiness = ["aliment", "gastr", "restaurante", "lanch", "padaria"].some((term) => normalizedCategory.includes(term));
-  const CatalogIcon = isFoodBusiness ? Utensils : ShoppingBag;
-  const PrimaryContactIcon = isFoodBusiness ? Utensils : MessageCircle;
-  const primaryContactLabel = isFoodBusiness ? "Fazer pedido" : "Entrar em contato";
-  const cover = business.banner_url || institutional.photos[0];
-  const gallery = institutional.photos.slice(0, 3);
-  const visibleProducts = products.filter((product) => product.active !== false).slice(0, 6);
-  const related = nearbyBusinesses.filter((item) => item.id !== business.id).slice(0, 3);
+
+  const categoryLabel = business.subcategoria?.trim()
+    ? sentenceCase(business.subcategoria.trim())
+    : getBusinessCategoryLabel(business.category);
+  const isFoodBusiness = business.category === "restaurante";
+  const primaryContactLabel = isFoodBusiness ? "Fazer pedido" : "Chamar no WhatsApp";
+  const cover = business.banner_url || photos[0];
+  const visibleProducts = products.filter((product) => product.active !== false).slice(0, 12);
+  const related = nearbyBusinesses.filter((item) => item.id !== business.id).slice(0, 4);
+  const neighborhood = business.location?.name || territoryName;
+
   const phone = institutional.phone || business.phone;
   const whatsapp = institutional.whatsapp || business.whatsapp;
-  const address = institutional.addressText || business.business_address || "Endereço não informado";
-  const location = institutional.locationText || business.location?.full_name || territoryName;
-  const rating = institutional.rating || business.rating || 0;
-  const reviewCount = institutional.reviewCount || business.total_reviews || 0;
-  const paymentMethods = [
-    ...(business.aceita_pix ? ["PIX"] : []),
-    ...(business.aceita_cartao ? ["Cartão"] : []),
-    ...(business.formas_pagamento || []),
-  ].filter((item, index, array) => array.findIndex((value) => value.toLowerCase() === item.toLowerCase()) === index);
-  const tags = [category, ...(business.especialidades || []), ...(business.facilidades || [])]
-    .map(humanizeLabel)
-    .slice(0, 6);
-  const todayHours = openStatus.todayHours || "Horário sob consulta";
-  const displayedOpenStatus = openStatus.todayHours ? openStatus.open : null;
-  const openStatusLabel = openStatus.unknown
-    ? getPublicOpenStatusLabel(openStatus)
-    : displayedOpenStatus === true
-      ? "Aberto agora"
-      : displayedOpenStatus === false
-        ? "Fechado agora"
-        : "Horário não informado";
-  const headerLocation = [business.business_city, business.business_state]
-    .filter(Boolean)
-    .join(", ") || territoryName.trim() || "Localização não informada";
   const phoneHref = buildTelUrl(phone);
   const whatsappHref = buildWhatsAppUrl(whatsapp);
   const instagramHref = buildInstagramUrl(business.instagram);
   const facebookHref = buildFacebookUrl(business.facebook);
   const websiteHref = buildWebsiteUrl(institutional.website);
-  const serviceModes = (business.modos_atendimento || ["Presencial"])
-    .map(humanizeLabel)
-    .join(", ");
-  const shortDescription = business.description?.split(".")[0]?.trim() || "Negócio local";
-  const heroDescription = shortDescription.length > 82
-    ? `${shortDescription.slice(0, 79).trimEnd()}…`
-    : shortDescription;
+  // Contato só chega para quem tem conta: sem sessão, a página diz isso em
+  // vez de parecer que a empresa não atende.
+  const contactNeedsLogin = !isAuthenticated && !phoneHref && !whatsappHref;
+  const loginHref = buildLoginPath(
+    typeof window === "undefined"
+      ? businessDirectoryUrl
+      : `${window.location.pathname}${window.location.search}`,
+  );
+
+  const rating = institutional.rating || business.rating || 0;
+  const reviewCount = institutional.reviewCount || business.total_reviews || 0;
+  const hasReviews = reviewCount > 0 && rating > 0;
+  const recommendations = business.recommendations_count ?? 0;
+
+  const payments = uniqueLabels([
+    ...(business.aceita_pix ? ["Pix"] : []),
+    ...(business.aceita_cartao ? ["Cartão"] : []),
+    ...(business.formas_pagamento ?? []).map(getPaymentMethodLabel),
+  ]);
+  const serviceModes = uniqueLabels((business.modos_atendimento ?? []).map(getServiceModeLabel));
+  const facilities = uniqueLabels((business.facilidades ?? []).map(getFacilityLabel));
+  const specialties = uniqueLabels(business.especialidades ?? []).filter(
+    (item) => item !== categoryLabel,
+  );
+  const openingHours = institutional.openingHours;
+  const hasHours = Boolean(openingHours && Object.keys(openingHours).length > 0);
+
+  const displayedOpen = openStatus.todayHours && !openStatus.unknown ? openStatus.open : null;
+  const statusTone = displayedOpen === true ? "open" : displayedOpen === false ? "closed" : null;
+
   const physicalCoordinates = getPhysicalBusinessCoordinates(business);
   const territoryLatitude = business.location?.canonical_lat;
   const territoryLongitude = business.location?.canonical_lng;
@@ -220,20 +232,41 @@ export function TerritoryBusinessDetail({
       ? { latitude: territoryLatitude, longitude: territoryLongitude }
       : null;
   const mapCoordinates = physicalCoordinates || territoryCoordinates;
-  const isTerritoryReference = !physicalCoordinates && Boolean(territoryCoordinates);
-  const navigateToSection = (event: MouseEvent<HTMLAnchorElement>, sectionId: DetailSectionId) => {
+  const address = institutional.addressText || business.business_address || null;
+  const mapHref = physicalCoordinates
+    ? `${territoryUrl}/mapa?${new URLSearchParams({
+        lat: String(physicalCoordinates.latitude),
+        lng: String(physicalCoordinates.longitude),
+        name: business.name,
+      })}`
+    : `${territoryUrl}/mapa`;
+
+  const productsState = resolveDetailSectionState({
+    itemCount: visibleProducts.length,
+    hasError: productsError,
+  });
+  const relatedState = resolveDetailSectionState({
+    itemCount: related.length,
+    hasError: nearbyError,
+  });
+  const showProducts = productsState === "error" || visibleProducts.length > 0;
+  const showInfo = hasHours || Boolean(openStatus.todayHours) || payments.length > 0
+    || serviceModes.length > 0 || facilities.length > 0 || Boolean(business.price_band_label);
+  const visibleSections = SECTIONS.filter(({ id }) => {
+    if (id === "produtos") return showProducts;
+    if (id === "fotos") return photos.length > 0;
+    if (id === "informacoes") return showInfo;
+    return true;
+  });
+  const visibleSectionKey = visibleSections.map(({ id }) => id).join(" ");
+
+  const navigateToSection = (event: MouseEvent<HTMLAnchorElement>, sectionId: SectionId) => {
     event.preventDefault();
-    document.querySelector<HTMLDetailsElement>(".bd-section-more")?.removeAttribute("open");
     const nextHash = `#${sectionId}`;
-    if (window.location.hash !== nextHash) {
-      window.history.pushState(null, "", nextHash);
-    }
+    if (window.location.hash !== nextHash) window.history.pushState(null, "", nextHash);
     setActiveSection(sectionId);
     document.getElementById(sectionId)?.scrollIntoView({ behavior: scrollBehavior(), block: "start" });
   };
-  const isSecondarySection = activeSection === "fotos"
-    || activeSection === "localizacao"
-    || activeSection === "informacoes";
 
   useEffect(() => {
     const syncActiveSection = () => setActiveSection(readActiveSection());
@@ -245,402 +278,360 @@ export function TerritoryBusinessDetail({
     };
   }, []);
 
+  // A aba acompanha o que está na tela enquanto a pessoa rola.
   useEffect(() => {
-    const navigation = document.querySelector<HTMLElement>(".bd-section-nav > .bd-container");
+    if (typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const entered = entries.find((entry) => entry.isIntersecting);
+        if (entered && isSectionId(entered.target.id)) setActiveSection(entered.target.id);
+      },
+      { rootMargin: "-25% 0px -70% 0px" },
+    );
+    visibleSectionKey.split(" ").forEach((id) => {
+      const element = document.getElementById(id);
+      if (element) observer.observe(element);
+    });
+    return () => observer.disconnect();
+  }, [visibleSectionKey]);
+
+  useEffect(() => {
+    const navigation = document.querySelector<HTMLElement>(".bd-tabs > .bd-container");
     const activeLink = navigation?.querySelector<HTMLElement>(`a[href="#${activeSection}"]`);
     if (!navigation || !activeLink || navigation.scrollWidth <= navigation.clientWidth) return;
     const nextLeft = activeLink.offsetLeft - (navigation.clientWidth - activeLink.offsetWidth) / 2;
     navigation.scrollTo({ left: Math.max(0, nextLeft), behavior: scrollBehavior() });
   }, [activeSection]);
 
+  // Um botão principal só, na ordem: WhatsApp, entrar para ver, mensagem.
+  let primaryAction: ReactNode = null;
+  if (whatsappHref) {
+    primaryAction = (
+      <SafeLink className="bd-order-button" href={whatsappHref} target="_blank">
+        <MessageCircle aria-hidden="true" /> {primaryContactLabel}
+      </SafeLink>
+    );
+  } else if (contactNeedsLogin) {
+    primaryAction = (
+      <Link className="bd-order-button" to={loginHref}>
+        <LogIn aria-hidden="true" /> Entrar para ver o contato
+      </Link>
+    );
+  } else if (onMessage) {
+    primaryAction = (
+      <button className="bd-order-button" type="button" onClick={onMessage}>
+        <MessageCircle aria-hidden="true" /> Enviar mensagem
+      </button>
+    );
+  }
+
   return (
-    <div className="bd-page">
+    <div
+      className="bd-page community-scope community-subject"
+      data-subject={getBusinessCategorySubject(business.category)}
+    >
       <header className="bd-header">
         <div className="bd-container bd-header-inner">
+          <Link className="bd-icon-button" to={businessDirectoryUrl} aria-label="Voltar para empresas">
+            <ArrowLeft aria-hidden="true" />
+          </Link>
           <Link className="bd-brand" to="/" aria-label="Achegue-se — início">
-            <BrandMark /><strong>achegue-se</strong>
+            <AchegueMark className="bd-brand-mark" /><strong>achegue-se</strong>
           </Link>
           <nav className="bd-main-nav" aria-label="Navegação principal">
-            <Link to={`${territoryUrl}/perto-de-mim`}>Por perto</Link>
-            <Link to="/como-funciona">Como funciona</Link>
-            <Link to={businessDirectoryUrl}>Para negócios</Link>
+            <Link to={businessDirectoryUrl}>Empresas</Link>
+            <Link to={`${territoryUrl}/mapa`}>Mapa</Link>
+            <Link to={`${territoryUrl}/perto-de-mim`}>Perto de mim</Link>
           </nav>
           <Link className="bd-global-search" to={`${territoryUrl}/busca`}>
-            <Search /><span>Buscar empresas, serviços, lugares...</span>
+            <Search aria-hidden="true" /><span>Buscar empresas e lugares</span>
           </Link>
-          <Link className="bd-location" to={territoryUrl}>
-            <MapPin /><span>{headerLocation}</span><ChevronDown />
+          <Link className="bd-login" to={isAuthenticated ? ACCOUNT_PATHS.home : AUTH_PATHS.login}>
+            {isAuthenticated ? "Minha conta" : "Entrar"}
           </Link>
-          <Link className="bd-login" to={AUTH_PATHS.login}>Entrar <ArrowRight /></Link>
-          <details className="bd-mobile-menu">
-            <summary aria-label="Abrir menu"><Menu /><span>Menu</span></summary>
-            <nav>
-              <Link to={territoryUrl}>Território</Link>
-              <Link to={businessDirectoryUrl}>Empresas</Link>
-              <Link to="/como-funciona">Como funciona</Link>
-            </nav>
-          </details>
+          <button
+            type="button"
+            className="bd-icon-button bd-save"
+            onClick={onToggleFavorite}
+            aria-pressed={isFavorite}
+            aria-label="Salvar empresa"
+            disabled={favoriteLoading}
+          >
+            <Heart aria-hidden="true" />
+          </button>
+          <button type="button" className="bd-icon-button" onClick={onShare} aria-label="Compartilhar empresa">
+            <Share2 aria-hidden="true" />
+          </button>
         </div>
       </header>
 
       <main id="bd-content" tabIndex={-1} data-skip-target>
-        <section className={`bd-hero ${institutional.photos.length > 0 ? "has-gallery" : ""}`}>
-          {cover ? <img className="bd-hero-cover" src={cover} alt="" /> : <div className="bd-hero-cover bd-hero-fallback" aria-hidden="true" />}
-          <div className="bd-hero-overlay" aria-hidden="true" />
-          <div className="bd-container bd-hero-inner">
-            <p className="bd-breadcrumb">
-              <Home /><Link to={territoryUrl}>{territoryName}</Link><span>›</span>
-              <Link to={businessDirectoryUrl}>Empresas</Link><span>›</span><b>{business.name}</b>
-            </p>
-
-            <div className="bd-business-intro">
-              <div className="bd-logo-card">
-                {business.logo_url ? <img src={business.logo_url} alt={`Logo de ${business.name}`} /> : <Store />}
-                <span className={displayedOpenStatus === false ? "is-closed" : ""}>
-                  {openStatusLabel}
-                </span>
-              </div>
-              <div className="bd-title-block min-w-0">
-                <span className={`bd-mobile-status ${displayedOpenStatus === false ? "is-closed" : ""}`}>{openStatusLabel}</span>
-                <h1 className="break-words">{business.name}</h1>
-                <p>{category} <i>•</i> {heroDescription}</p>
-                <div className="bd-rating-row">
-                  <strong><Star /> {rating.toFixed(1)}</strong>
-                  <span className="bd-review-count">
-                    <span className="bd-review-count-long">({reviewCount} avaliações)</span>
-                    <span className="bd-review-count-short">({reviewCount})</span>
+        <section className="bd-hero" aria-labelledby="bd-title">
+          <div className={`bd-cover ${cover ? "" : "community-cover"}`.trim()} aria-hidden="true">
+            {cover ? <img src={cover} alt="" /> : null}
+          </div>
+          <div className="bd-container bd-identity">
+            <BusinessTile className="bd-logo" category={business.category} logoUrl={business.logo_url} />
+            <div className="bd-title-block">
+              <h1 id="bd-title">
+                {business.name}
+                {business.is_verified ? (
+                  <BadgeCheck className="bd-verified" role="img" aria-label="Empresa verificada" />
+                ) : null}
+              </h1>
+              <p className="bd-kicker"><b>{categoryLabel}</b> em {neighborhood}</p>
+              <p className="bd-signals">
+                {statusTone ? (
+                  <span className="bd-status" data-tone={statusTone}>
+                    {getPublicOpenStatusLabel({ open: displayedOpen, todayHours: openStatus.todayHours })}
                   </span>
-                  <button type="button" onClick={onToggleFavorite} aria-pressed={isFavorite} disabled={favoriteLoading}>
-                    <Heart className={isFavorite ? "is-filled" : ""} /><span>{isFavorite ? "Salvo" : "Salvar"}</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={onToggleRecommendation}
-                    aria-pressed={isRecommended}
-                    disabled={recommendationLoading}
-                  >
-                    <ThumbsUp /><span>{isRecommended ? "Recomendado" : "Recomendar"}</span>
-                  </button>
-                  <button className="bd-share-button" type="button" onClick={onShare} aria-label="Compartilhar empresa"><Share2 /><span>Compartilhar</span></button>
-                </div>
-              </div>
+                ) : null}
+                {openStatus.todayHours ? <span>Hoje: {openStatus.todayHours}</span> : null}
+                {hasReviews ? (
+                  <span className="bd-score">
+                    <Star aria-hidden="true" /> {formatScore(rating)}
+                    <small>({reviewCount} {reviewCount === 1 ? "avaliação" : "avaliações"})</small>
+                  </span>
+                ) : null}
+                {recommendations > 0 ? (
+                  <span>
+                    <ThumbsUp aria-hidden="true" /> {recommendations}{" "}
+                    {recommendations === 1 ? "recomenda" : "recomendam"}
+                  </span>
+                ) : null}
+              </p>
             </div>
-
-            {institutional.photos.length > 0 ? (
-              <div className="bd-gallery-preview" aria-label="Fotos da empresa">
-                {gallery.map((photo, index) => <img key={photo} src={photo} alt={`${business.name}, foto ${index + 1}`} />)}
-                <a href="#fotos" className="bd-more-photos"><Camera /><span>{institutional.photos.length} fotos</span></a>
-              </div>
-            ) : null}
+            <div className="bd-actions">
+              {primaryAction}
+              {phoneHref ? (
+                <SafeLink className="bd-phone" href={phoneHref}>
+                  <Phone aria-hidden="true" /> Ligar <span>{phone}</span>
+                </SafeLink>
+              ) : null}
+              {onRoute ? (
+                <button className="bd-route-button" type="button" onClick={onRoute}>
+                  <Navigation aria-hidden="true" /> Como chegar
+                </button>
+              ) : null}
+              {onMessage && (whatsappHref || contactNeedsLogin) && isAuthenticated ? (
+                <button className="bd-secondary" type="button" onClick={onMessage}>
+                  <MessageCircle aria-hidden="true" /> Mensagem
+                </button>
+              ) : null}
+            </div>
           </div>
         </section>
 
-        <nav className="bd-section-nav" aria-label="Seções da empresa">
+        <nav className="bd-tabs" aria-label="Seções da empresa">
           <div className="bd-container">
-            <a className={activeSection === "visao-geral" ? "is-active" : undefined} aria-current={activeSection === "visao-geral" ? "page" : undefined} href="#visao-geral" onClick={(event) => navigateToSection(event, "visao-geral")}><Home /> Visão geral</a>
-            <a className={activeSection === "produtos" ? "is-active" : undefined} aria-current={activeSection === "produtos" ? "page" : undefined} href="#produtos" onClick={(event) => navigateToSection(event, "produtos")}><ShoppingBag /><span className="bd-nav-label-long">Produtos e serviços</span><span className="bd-nav-label-short">Produtos</span></a>
-            <a className={activeSection === "avaliacoes" ? "is-active" : undefined} aria-current={activeSection === "avaliacoes" ? "page" : undefined} href="#avaliacoes" onClick={(event) => navigateToSection(event, "avaliacoes")}><Star /> Avaliações</a>
-            {institutional.photos.length > 0 ? <a className={`bd-section-secondary ${activeSection === "fotos" ? "is-active" : ""}`.trim()} aria-current={activeSection === "fotos" ? "page" : undefined} href="#fotos" onClick={(event) => navigateToSection(event, "fotos")}><Camera /> Fotos</a> : null}
-            <a className={`bd-section-secondary ${activeSection === "localizacao" ? "is-active" : ""}`.trim()} aria-current={activeSection === "localizacao" ? "page" : undefined} href="#localizacao" onClick={(event) => navigateToSection(event, "localizacao")}><MapPin /> Localização</a>
-            <a className={`bd-section-secondary ${activeSection === "informacoes" ? "is-active" : ""}`.trim()} aria-current={activeSection === "informacoes" ? "page" : undefined} href="#informacoes" onClick={(event) => navigateToSection(event, "informacoes")}><Info /> Informações</a>
-            <details className={`bd-section-more ${isSecondarySection ? "is-active" : ""}`.trim()}>
-              <summary aria-label="Abrir mais seções"><MoreHorizontal /><span>Mais</span><ChevronDown className="bd-more-chevron" /></summary>
-              <nav aria-label="Mais seções da empresa">
-                {institutional.photos.length > 0 ? <a className={activeSection === "fotos" ? "is-active" : undefined} aria-current={activeSection === "fotos" ? "page" : undefined} href="#fotos" onClick={(event) => navigateToSection(event, "fotos")}><Camera /> Fotos</a> : null}
-                <a className={activeSection === "localizacao" ? "is-active" : undefined} aria-current={activeSection === "localizacao" ? "page" : undefined} href="#localizacao" onClick={(event) => navigateToSection(event, "localizacao")}><MapPin /> Localização</a>
-                <a className={activeSection === "informacoes" ? "is-active" : undefined} aria-current={activeSection === "informacoes" ? "page" : undefined} href="#informacoes" onClick={(event) => navigateToSection(event, "informacoes")}><Info /> Informações</a>
-              </nav>
-            </details>
+            {visibleSections.map(({ id, label }) => (
+              <a
+                key={id}
+                href={`#${id}`}
+                aria-current={activeSection === id ? "true" : undefined}
+                onClick={(event) => navigateToSection(event, id)}
+              >
+                {label}
+              </a>
+            ))}
           </div>
         </nav>
 
-        <div className="bd-container bd-content-grid">
-          <div className="bd-primary-column">
-            <section className="bd-overview-grid" id="visao-geral">
-              <article className="bd-card bd-about-card">
-                <SectionTitle icon={Store}>Sobre</SectionTitle>
-                <p>{business.description || `${business.name} faz parte da rede de negócios locais de ${territoryName}.`}</p>
-                <div className="bd-tags">{tags.map((tag) => <span key={tag}>{tag}</span>)}</div>
-              </article>
-
-              <article className="bd-card bd-facts-card" id="informacoes">
-                <div className="bd-fact"><Clock3 /><span><strong>{openStatus.unknown ? "Status não confirmado" : displayedOpenStatus === true ? "Aberto agora" : displayedOpenStatus === false ? "Fechado agora" : "Funcionamento"}</strong><small>{todayHours}</small></span></div>
-                <div className="bd-fact"><BadgeDollarSign /><span><strong>Faixa de preço</strong><small>{business.price_band_label || "Consulte a empresa"}</small></span></div>
-                <div className="bd-fact"><Accessibility /><span><strong>Acessibilidade</strong><small>{business.facilidades?.some((item) => item.toLowerCase().includes("acess")) ? "Entrada acessível" : "Consulte a empresa"}</small></span></div>
-                <div className="bd-fact"><CreditCard /><span><strong>Formas de pagamento</strong><small>{paymentMethods.slice(0, 4).map(humanizeLabel).join(", ") || "Consulte a empresa"}</small></span></div>
-                <div className="bd-fact"><PackageCheck /><span><strong>Atendimento</strong><small>{serviceModes}</small></span></div>
-              </article>
-            </section>
-
-            <section className="bd-card bd-products" id="produtos">
-              <SectionTitle icon={CatalogIcon}>Produtos e serviços</SectionTitle>
-              {resolveDetailSectionState({ itemCount: visibleProducts.length, hasError: productsError }) === "error" ? (
-                <div className="bd-empty" role="alert"><ShoppingBag /><span><strong>Não foi possível carregar o catálogo</strong><small>Isso não significa que a empresa não tenha produtos e serviços.</small></span>{onRetryProducts ? <button type="button" onClick={onRetryProducts}>Tentar novamente</button> : null}</div>
-              ) : visibleProducts.length ? (
-                <div className="bd-product-grid">
-                  {visibleProducts.map((product) => (
-                    <article key={product.id}>
-                      <div className="bd-product-image">
-                        {product.image_url ? <img src={product.image_url} alt={product.name} /> : <CatalogIcon />}
-                      </div>
-                      <strong>{product.name}</strong>
-                      <span>{formatPrice(product.promotional_price ?? product.price)}</span>
-                    </article>
-                  ))}
+        <div className="bd-container bd-content">
+          <div className="bd-column">
+            <section className="bd-section" id="visao-geral" aria-labelledby="bd-about-title">
+              <h2 id="bd-about-title">Sobre</h2>
+              <p className="bd-about">
+                {business.description?.trim() || "Esta empresa ainda não contou a história dela por aqui."}
+              </p>
+              {specialties.length > 0 ? (
+                <ul className="bd-tags">{specialties.map((item) => <li key={item}>{item}</li>)}</ul>
+              ) : null}
+              {instagramHref || facebookHref || websiteHref ? (
+                <div className="bd-social">
+                  {instagramHref ? <SafeLink href={instagramHref} target="_blank"><Instagram aria-hidden="true" /> Instagram</SafeLink> : null}
+                  {facebookHref ? <SafeLink href={facebookHref} target="_blank"><Facebook aria-hidden="true" /> Facebook</SafeLink> : null}
+                  {websiteHref ? <SafeLink href={websiteHref} target="_blank"><Globe2 aria-hidden="true" /> Site</SafeLink> : null}
                 </div>
-              ) : (
-                <div className="bd-empty"><ShoppingBag /><span><strong>Catálogo em atualização</strong><small>Entre em contato para conhecer os produtos e serviços.</small></span></div>
-              )}
+              ) : null}
             </section>
 
-            {institutional.photos.length > 0 ? (
-              <section className="bd-card bd-photo-section" id="fotos">
-                <SectionTitle
-                  icon={Camera}
-                  action={
-                    <button type="button" onClick={() => openPhoto(0)}>
-                      Ver todas as {institutional.photos.length} fotos
-                    </button>
-                  }
-                >
-                  Fotos
-                </SectionTitle>
-                <div>
-                  {institutional.photos.slice(0, 4).map((photo, index) => (
+            {showProducts ? (
+              <section className="bd-section" id="produtos" aria-labelledby="bd-products-title">
+                <h2 id="bd-products-title">{isFoodBusiness ? "O que tem para pedir" : "Produtos e serviços"}</h2>
+                {productsState === "error" ? (
+                  <LoadError
+                    title="Não foi possível carregar o catálogo"
+                    detail="Isso não significa que a empresa não tenha produtos e serviços."
+                    onRetry={onRetryProducts}
+                  />
+                ) : (
+                  <ul className="bd-products">
+                    {visibleProducts.map((product) => {
+                      const hasPromotion =
+                        typeof product.promotional_price === "number" &&
+                        product.promotional_price < product.price;
+                      return (
+                        <li key={product.id}>
+                          <div>
+                            <strong>{product.name}</strong>
+                            {product.description ? <p>{product.description}</p> : null}
+                            <span className="bd-price">
+                              {formatBrl(hasPromotion ? product.promotional_price ?? product.price : product.price)}
+                              {hasPromotion ? <s>{formatBrl(product.price)}</s> : null}
+                            </span>
+                          </div>
+                          {product.image_url ? <img src={product.image_url} alt="" loading="lazy" decoding="async" /> : null}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </section>
+            ) : null}
+
+            {photos.length > 0 ? (
+              <section className="bd-section" id="fotos" aria-labelledby="bd-photos-title">
+                <h2 id="bd-photos-title">Fotos</h2>
+                <div className="bd-photos" data-count={Math.min(photos.length, 5)}>
+                  {photos.slice(0, 5).map((photo, index) => (
                     <button
                       key={`${index}-${photo}`}
                       type="button"
                       onClick={() => openPhoto(index)}
-                      className="group block w-full overflow-hidden rounded-lg border-0 bg-transparent p-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-                      aria-label={`Ampliar foto ${index + 1} de ${institutional.photos.length}`}
+                      aria-label={`Ampliar foto ${index + 1} de ${photos.length}`}
                     >
-                      <img
-                        src={photo}
-                        alt={`${business.name}, foto ${index + 1}`}
-                        loading="lazy"
-                        decoding="async"
-                        className="transition-transform duration-200 group-hover:scale-105"
-                      />
+                      <img src={photo} alt={`${business.name}, foto ${index + 1}`} loading="lazy" decoding="async" />
+                      {index === 4 && photos.length > 5 ? (
+                        <span><Camera aria-hidden="true" /> +{photos.length - 5}</span>
+                      ) : null}
                     </button>
                   ))}
                 </div>
               </section>
             ) : null}
 
-            <section className="bd-card bd-reviews" id="avaliacoes">
-              <SectionTitle icon={Star}>Avaliações</SectionTitle>
-              {reviewCount > 0 ? (
-                <div className="bd-review-summary">
-                  <div><strong>{rating.toFixed(1)}</strong><span>{Array.from({ length: 5 }).map((_, index) => <Star key={index} className={index < Math.round(rating) ? "is-filled" : ""} />)}</span><small>{reviewCount} avaliações</small></div>
-                  <div className="flex flex-col gap-1 text-xs text-territory-muted">
-                    <strong className="text-sm text-territory-ink">Nota média da comunidade</strong>
-                    <span>Calculada a partir de {reviewCount} {reviewCount === 1 ? "avaliação publicada" : "avaliações publicadas"}.</span>
-                  </div>
-                  <p>As avaliações ajudam moradores e visitantes a descobrirem os melhores negócios do território.</p>
-                </div>
-              ) : (
-                <div className="bd-empty"><Star /><span><strong>Ainda não há avaliações</strong><small>Se você conhece este lugar, compartilhe sua experiência.</small></span></div>
-              )}
+            <section className="bd-section" id="avaliacoes" aria-labelledby="bd-reviews-title">
+              <h2 id="bd-reviews-title">Quem conhece, recomenda</h2>
+              <div className="bd-recommend">
+                <p>
+                  {recommendations > 0 ? (
+                    <><strong>{recommendations}</strong> {recommendations === 1 ? "pessoa recomenda" : "pessoas recomendam"} este lugar.</>
+                  ) : (
+                    "Ninguém recomendou ainda. Se você conhece este lugar, comece você."
+                  )}
+                  {hasReviews ? (
+                    <> A nota média é <strong>{formatScore(rating)}</strong>, em {reviewCount} {reviewCount === 1 ? "avaliação" : "avaliações"}.</>
+                  ) : null}
+                </p>
+                <button
+                  type="button"
+                  onClick={onToggleRecommendation}
+                  aria-pressed={isRecommended}
+                  disabled={recommendationLoading}
+                >
+                  <ThumbsUp aria-hidden="true" /> {isRecommended ? "Você recomenda" : "Recomendar"}
+                </button>
+              </div>
             </section>
           </div>
 
-          <aside className="bd-side-column">
-            <section className="bd-card bd-location-card" id="localizacao">
-              <SectionTitle icon={MapPin} action={<Link to={`${territoryUrl}/mapa`}>Ver no mapa <ExternalLink /></Link>}>Localização</SectionTitle>
-              <Link className="bd-map-preview" to={`${territoryUrl}/mapa`} aria-label="Abrir mapa do território">
+          <aside className="bd-column bd-side" aria-label="Horários e endereço">
+            {showInfo ? (
+              <section className="bd-section" id="informacoes" aria-labelledby="bd-info-title">
+                <h2 id="bd-info-title">Horários e atendimento</h2>
+                {hasHours && openingHours ? (
+                  <BusinessWeekHours hours={openingHours} />
+                ) : openStatus.todayHours ? (
+                  <p className="bd-about">Hoje: {openStatus.todayHours}</p>
+                ) : null}
+                <InfoList title="Como atende" items={serviceModes} />
+                <InfoList title="Pagamento" items={payments} />
+                <InfoList title="No local" items={facilities} />
+                <InfoList title="Faixa de preço" items={business.price_band_label ? [business.price_band_label] : []} />
+              </section>
+            ) : null}
+
+            <section className="bd-section" id="localizacao" aria-labelledby="bd-location-title">
+              <h2 id="bd-location-title">Onde fica</h2>
+              <Link className="bd-map" to={mapHref} aria-label={`Abrir ${physicalCoordinates ? business.name : territoryName} no mapa`}>
                 {mapCoordinates ? (
-                  <>
-                    <LazyMiniMap
-                      latitude={mapCoordinates.latitude}
-                      longitude={mapCoordinates.longitude}
-                      title={physicalCoordinates ? business.name : territoryName}
-                      description={physicalCoordinates ? address : "Referência central do território"}
-                      zoom={physicalCoordinates ? 16 : 14}
-                      height="100%"
-                      className="h-full w-full"
-                      markerColor={physicalCoordinates ? "hsl(var(--territory-error))" : "hsl(var(--territory-brand))"}
-                      showControls={false}
-                      interactive={false}
-                      fallbackClassName="bg-territory-raised"
-                    />
-                    <span className={`bd-map-context ${isTerritoryReference ? "is-territory" : ""}`}>
-                      {isTerritoryReference ? "Referência do território" : "Localização da empresa"}
-                    </span>
-                  </>
+                  <LazyMiniMap
+                    latitude={mapCoordinates.latitude}
+                    longitude={mapCoordinates.longitude}
+                    zoom={physicalCoordinates ? 16 : 14}
+                    height="100%"
+                    className="h-full w-full"
+                    showControls={false}
+                    interactive={false}
+                    fallbackClassName="bg-territory-raised"
+                  />
                 ) : (
-                  <span className="bd-map-unavailable"><MapPin /><strong>Coordenadas ainda não informadas</strong></span>
+                  <span className="bd-map-unavailable"><MapPin aria-hidden="true" /> Ainda sem ponto no mapa</span>
                 )}
               </Link>
-              <div className="bd-address"><MapPin /><span><strong>{address}</strong><small>{location}</small></span></div>
-              {onRoute ? (
-                <button className="bd-route-button" type="button" onClick={onRoute}><Navigation /> Como chegar</button>
-              ) : null}
+              <p className="bd-address">
+                <strong>{address || neighborhood}</strong>
+                {address
+                  ? institutional.locationText || business.location?.full_name || territoryName
+                  : "A empresa ainda não informou o endereço. O mapa mostra o bairro."}
+              </p>
             </section>
+          </aside>
 
-            {phoneHref || whatsappHref || onMessage ? (
-              <section className="bd-card bd-contact-card">
-                <SectionTitle icon={Phone}>Contato</SectionTitle>
-                {phoneHref ? (
-                  <SafeLink className="bd-phone" href={phoneHref}>
-                    <Phone /><span><strong>{phone}</strong><small>Toque para ligar</small></span>
-                  </SafeLink>
-                ) : null}
-                {whatsappHref || (phoneHref && onMessage) ? (
-                  <div className={`bd-contact-actions ${phoneHref ? "" : "!mt-0"}`}>
-                    {whatsappHref ? (
-                      <SafeLink href={whatsappHref} target="_blank">
-                        <MessageCircle /> WhatsApp
-                      </SafeLink>
-                    ) : null}
-                    {phoneHref && onMessage ? <button type="button" onClick={onMessage}><MessageCircle /> Mensagem</button> : null}
-                  </div>
-                ) : null}
-                {whatsappHref ? (
-                  <SafeLink className="bd-order-button" href={whatsappHref} target="_blank">
-                    <PrimaryContactIcon /> {primaryContactLabel} <ArrowRight />
-                  </SafeLink>
-                ) : onMessage ? (
-                  <button className="bd-order-button" type="button" onClick={onMessage}>
-                    <PrimaryContactIcon /> {primaryContactLabel} <ArrowRight />
-                  </button>
-                ) : null}
-              </section>
-            ) : null}
-
-            {instagramHref || facebookHref || websiteHref ? (
-              <section className="bd-card bd-social-card">
-                <SectionTitle icon={Globe2}>Redes e site</SectionTitle>
-                <div>
-                  {instagramHref ? <SafeLink href={instagramHref} target="_blank" aria-label="Instagram"><Instagram /></SafeLink> : null}
-                  {facebookHref ? <SafeLink href={facebookHref} target="_blank" aria-label="Facebook"><Facebook /></SafeLink> : null}
-                  {websiteHref ? <SafeLink href={websiteHref} target="_blank" aria-label="Site"><ExternalLink /></SafeLink> : null}
-                </div>
-              </section>
-            ) : null}
-
-            {resolveDetailSectionState({ itemCount: related.length, hasError: nearbyError }) === "error" ? (
-              <section className="bd-card bd-related-card">
-                <SectionTitle icon={Store}>Empresas relacionadas</SectionTitle>
-                <div className="bd-empty" role="alert"><Store /><span><strong>Não foi possível carregar empresas relacionadas</strong><small>Isso não significa que não haja empresas próximas.</small></span>{onRetryNearby ? <button type="button" onClick={onRetryNearby}>Tentar novamente</button> : null}</div>
-              </section>
-            ) : related.length > 0 ? (
-              <section className="bd-card bd-related-card">
-                <SectionTitle icon={Store} action={<Link to={businessDirectoryUrl}>Ver todas <ArrowRight /></Link>}>Empresas relacionadas</SectionTitle>
-                <div className="bd-related-grid">
+          {relatedState === "error" || related.length > 0 ? (
+            <section className="bd-section bd-related" aria-labelledby="bd-related-title">
+              <h2 id="bd-related-title">Empresas relacionadas</h2>
+              {relatedState === "error" ? (
+                <LoadError
+                  title="Não foi possível carregar empresas relacionadas"
+                  detail="Isso não significa que não haja empresas próximas."
+                  onRetry={onRetryNearby}
+                />
+              ) : (
+                <ul>
                   {related.map((item) => {
                     const content = (
                       <>
-                        <div>{item.imageUrl || item.logoUrl ? <img src={item.imageUrl || item.logoUrl || ""} alt="" /> : <Store />}</div>
-                        <strong>{item.name}</strong><small>{item.category}</small><span>{item.distance || item.locationLabel || territoryName} · <b>★ {item.rating.toFixed(1)}</b></span>
+                        <BusinessTile category={item.category} logoUrl={item.imageUrl || item.logoUrl} />
+                        <span>
+                          <strong>{item.name}</strong>
+                          <small>
+                            {getBusinessCategoryLabel(item.category)}
+                            {item.distance || item.locationLabel ? `, ${item.distance || item.locationLabel}` : ""}
+                          </small>
+                        </span>
+                        {item.rating > 0 ? (
+                          <span className="bd-score"><Star aria-hidden="true" /> {formatScore(item.rating)}</span>
+                        ) : null}
                       </>
                     );
                     // Sem URL canônica, o relacionado não vira link para o
                     // diretório: continua visível, sem destino fingido.
-                    return item.canonicalUrl ? (
-                      <Link to={item.canonicalUrl} key={item.id}>{content}</Link>
-                    ) : (
-                      <article className="bd-related-item" key={item.id}>{content}</article>
+                    return (
+                      <li key={item.id}>
+                        {item.canonicalUrl ? <Link to={item.canonicalUrl}>{content}</Link> : <div>{content}</div>}
+                      </li>
                     );
                   })}
-                </div>
-              </section>
-            ) : null}
-          </aside>
+                </ul>
+              )}
+            </section>
+          ) : null}
         </div>
       </main>
-      {institutional.photos.length > 0 ? (
-        <Dialog open={photoViewerOpen} onOpenChange={setPhotoViewerOpen}>
-          <DialogContent
-            data-testid="business-photo-dialog"
-            className="w-[min(96vw,1100px)] max-w-none max-h-[96dvh] gap-3 border-0 bg-background p-3 sm:p-5"
-            onKeyDown={(event) => {
-              if (event.key === "ArrowRight") {
-                event.preventDefault();
-                navigatePhoto(1);
-              } else if (event.key === "ArrowLeft") {
-                event.preventDefault();
-                navigatePhoto(-1);
-              }
-            }}
-          >
-            <DialogTitle className="pr-12 text-base">
-              Fotos de {business.name}
-            </DialogTitle>
-            <DialogDescription className="sr-only">
-              Use as setas do teclado, os botões ou deslize no celular para navegar.
-            </DialogDescription>
-            <div className="relative flex min-h-0 items-center justify-center">
-              <img
-                src={institutional.photos[photoIndex] ?? institutional.photos[0]}
-                alt={`${business.name}, foto ${photoIndex + 1} de ${institutional.photos.length}`}
-                className="block h-auto max-h-[calc(96dvh-13rem)] max-w-full rounded-md object-contain touch-pan-y"
-                onTouchStart={(event) => {
-                  const touch = event.changedTouches[0];
-                  photoTouchStart.current = touch ? { x: touch.clientX, y: touch.clientY } : null;
-                }}
-                onTouchEnd={(event) => {
-                  const startTouch = photoTouchStart.current;
-                  photoTouchStart.current = null;
-                  const endTouch = event.changedTouches[0];
-                  if (!startTouch || !endTouch) return;
-                  const deltaX = endTouch.clientX - startTouch.x;
-                  const deltaY = endTouch.clientY - startTouch.y;
-                  if (Math.abs(deltaX) < 45 || Math.abs(deltaX) <= Math.abs(deltaY)) return;
-                  navigatePhoto(deltaX < 0 ? 1 : -1);
-                }}
-                onTouchCancel={() => {
-                  photoTouchStart.current = null;
-                }}
-              />
-              {institutional.photos.length > 1 ? (
-                <>
-                  <button
-                    type="button"
-                    aria-label="Foto anterior"
-                    data-testid="business-photo-previous"
-                    onClick={() => navigatePhoto(-1)}
-                    className="absolute left-0 top-1/2 -translate-y-1/2 rounded-full bg-background/90 p-2 shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:left-2"
-                  >
-                    <ChevronLeft aria-hidden="true" />
-                  </button>
-                  <button
-                    type="button"
-                    aria-label="Próxima foto"
-                    data-testid="business-photo-next"
-                    onClick={() => navigatePhoto(1)}
-                    className="absolute right-0 top-1/2 -translate-y-1/2 rounded-full bg-background/90 p-2 shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:right-2"
-                  >
-                    <ChevronRight aria-hidden="true" />
-                  </button>
-                </>
-              ) : null}
-            </div>
-            <p
-              className="text-center text-sm font-medium text-foreground"
-              aria-live="polite"
-              data-testid="business-photo-counter"
-            >
-              {photoIndex + 1} / {institutional.photos.length}
-            </p>
-            {institutional.photos.length > 1 ? (
-              <div className="flex max-w-full gap-2 overflow-x-auto pb-1" aria-label="Miniaturas das fotos">
-                {institutional.photos.map((photo, index) => (
-                  <button
-                    key={`${index}-${photo}`}
-                    type="button"
-                    aria-label={`Ver foto ${index + 1}`}
-                    aria-pressed={photoIndex === index}
-                    onClick={() => setPhotoIndex(index)}
-                    className="h-14 w-14 shrink-0 overflow-hidden rounded-md border-2 p-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-                    style={{ borderColor: photoIndex === index ? "currentColor" : "transparent" }}
-                  >
-                    <img src={photo} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
-                  </button>
-                ))}
-              </div>
-            ) : null}
-          </DialogContent>
-        </Dialog>
+
+      {primaryAction ? <div className="bd-bottom-bar">{primaryAction}</div> : null}
+
+      {photos.length > 0 ? (
+        <BusinessPhotoViewer
+          businessName={business.name}
+          photos={photos}
+          index={photoIndex}
+          open={photoViewerOpen}
+          onOpenChange={setPhotoViewerOpen}
+          onIndexChange={setPhotoIndex}
+        />
       ) : null}
     </div>
   );

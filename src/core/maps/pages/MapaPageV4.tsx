@@ -18,17 +18,18 @@ import {
   Check,
   CheckCircle2,
   ChevronDown,
-  Filter,
   Layers3,
   MapPin,
   Navigation,
   Search,
   SlidersHorizontal,
   Star,
-  Store,
   X,
 } from 'lucide-react';
 import { MapLibreAdapter, type MapLibreAdapterHandle } from '../components/v3/MapLibreAdapter';
+import { BusinessTile } from '@/core/business/components/BusinessTile';
+import { getBusinessCategorySubject } from '@/shared/taxonomy/businessCategoryIdentity';
+import '@/core/community-feed/styles/communityIdentity.css';
 import './MapaTerritorialExplorer.css';
 import { useMapViewportFetch, type LayerFetcher } from '../hooks/useMapViewportFetch';
 import { DEFAULT_TILE_STYLE } from '../providers/MapProvider';
@@ -174,6 +175,11 @@ function hasMeaningfulViewportChange(
     || Math.abs(current.zoom - reference.zoom) >= 0.35;
 }
 
+function MapMarkerTile({ marker }: { marker: MapMarker }) {
+  if (marker.type === 'business') return <BusinessTile category={getMapMarkerCategory(marker)} />;
+  return <span className="map-result-icon" aria-hidden="true"><MapPin /></span>;
+}
+
 function MapResultItem({
   marker,
   selected,
@@ -196,13 +202,11 @@ function MapResultItem({
         aria-pressed={selected}
         aria-label={`Mostrar ${marker.title} no mapa`}
       >
-        <span className="map-result-icon" aria-hidden="true">
-          {marker.type === 'business' ? <Store /> : <MapPin />}
-        </span>
+        <MapMarkerTile marker={marker} />
         <span className="map-result-copy">
-          <span className="map-result-category">{getMapMarkerCategoryLabel(marker)}</span>
           <strong>{marker.title}</strong>
           <span className="map-result-meta">
+            <span className="map-result-category">{getMapMarkerCategoryLabel(marker)}</span>
             {isVerified ? (
               <span className="map-result-verified"><CheckCircle2 aria-hidden="true" /> Verificado</span>
             ) : null}
@@ -263,7 +267,6 @@ function MapFilterDialog({
       >
         <header>
           <div>
-            <span className="map-filter-kicker"><Filter aria-hidden="true" /> Ajuste a exploração</span>
             <h2 id="map-filter-title">Filtros do mapa</h2>
           </div>
           <button type="button" className="map-filter-close" onClick={onClose} aria-label="Fechar filtros">
@@ -956,13 +959,13 @@ export default function MapaPageV4({
 
       {loadingLayers.size > 0 && (
         <div
-          style={{ position: 'absolute', top: 64, right: 16, zIndex: 10 }}
+          className="map-loading-pill"
           role="status"
           aria-live="polite"
           aria-label="Carregando dados do mapa"
           data-loading
         >
-          Carregando...
+          Carregando…
         </div>
       )}
 
@@ -1021,7 +1024,7 @@ export default function MapaPageV4({
   };
 
   return (
-    <div className="map-page mx-auto flex w-full max-w-7xl flex-col gap-4 px-4 pb-20 pt-3 sm:px-6 md:pb-6 md:pt-5">
+    <div className="map-page community-scope mx-auto flex w-full max-w-7xl flex-col gap-4 px-4 pb-20 pt-3 sm:px-6 md:pb-6 md:pt-5">
       <MvpMapHeader
         territoryName={territoryName}
         mapLabel={territoryLabels.mapLabel}
@@ -1031,14 +1034,6 @@ export default function MapaPageV4({
       <div className="map-explorer" data-map-explorer>
         <aside className="map-explorer-sidebar" aria-label="Busca e resultados do mapa">
           <div className="map-explorer-tools">
-            <div className="map-explorer-heading">
-              <span className="map-explorer-heading-icon"><Layers3 aria-hidden="true" /></span>
-              <div>
-                <h2>Mapa do território</h2>
-                <p>Explore os lugares reais disponíveis nesta área.</p>
-              </div>
-            </div>
-
             <div className="map-explorer-search-row">
               <label className="map-explorer-search">
                 <Search aria-hidden="true" />
@@ -1046,7 +1041,7 @@ export default function MapaPageV4({
                   type="search"
                   value={mapQuery}
                   onChange={(event) => setMapQuery(event.target.value)}
-                  placeholder="Buscar no mapa..."
+                  placeholder="Buscar no mapa"
                   aria-label="Buscar lugares no mapa"
                 />
                 {mapQuery ? (
@@ -1069,7 +1064,8 @@ export default function MapaPageV4({
               ) : null}
             </div>
 
-            {providers.length > 0 ? (
+            {/* uma camada só não é escolha: os botões aparecem a partir de duas */}
+            {providers.length > 1 ? (
               <div className="map-explorer-layers" role="group" aria-label="Camadas do mapa">
                 {providers.map((provider) => {
                   const isVisible = visibleLayers[provider.layerKey] !== false;
@@ -1093,10 +1089,6 @@ export default function MapaPageV4({
 
             {categoryOptions.length > 0 ? (
               <div className="map-category-area">
-                <div className="map-category-heading">
-                  <span>Categorias</span>
-                  <span>{categoryOptions.length} disponíveis</span>
-                </div>
                 <div className="map-category-chips" role="group" aria-label="Filtrar por categoria">
                   <button
                     type="button"
@@ -1110,7 +1102,8 @@ export default function MapaPageV4({
                   {categoryOptions.map((category) => (
                     <button
                       type="button"
-                      className="map-category-chip"
+                      className="map-category-chip community-type"
+                      data-subject={getBusinessCategorySubject(category.key)}
                       key={category.key}
                       data-active={activeCategory === category.key}
                       aria-pressed={activeCategory === category.key}
@@ -1162,15 +1155,17 @@ export default function MapaPageV4({
             {selectedMarker ? (
               <section className="map-selection" aria-label="Local selecionado">
                 <header>
-                  <span><MapPin aria-hidden="true" /> Local selecionado</span>
+                  <MapMarkerTile marker={selectedMarker} />
+                  <div>
+                    <h2 aria-live="polite">{selectedMarker.title}</h2>
+                    <p>{getMapMarkerCategoryLabel(selectedMarker)}</p>
+                  </div>
                   <button type="button" onClick={clearSelection} aria-label="Fechar seleção e ver outros lugares"><X aria-hidden="true" /></button>
                 </header>
-                <h2 aria-live="polite">{selectedMarker.title}</h2>
                 <div className="map-selection-body">
-                  <p>{getMapMarkerCategoryLabel(selectedMarker)}</p>
                   {selectedMarker.subtitle ? <p className="map-selection-address">{selectedMarker.subtitle}</p> : null}
                   <div className="map-selection-actions">
-                    {selectedMarker.url ? <Link to={selectedMarker.url}>Ver detalhes <ArrowUpRight aria-hidden="true" /></Link> : null}
+                    {selectedMarker.url ? <Link to={selectedMarker.url}>Ver detalhes</Link> : null}
                     <button type="button" onClick={clearSelection}>Ver outros lugares</button>
                   </div>
                 </div>
@@ -1180,7 +1175,7 @@ export default function MapaPageV4({
               <div className="map-results-title">
                 <span>
                   <strong>{visibleResults.length} {visibleResults.length === 1 ? 'lugar' : 'lugares'}</strong>
-                  <small>visíveis no mapa</small>
+                  <small>nesta parte do mapa</small>
                 </span>
                 <button
                   type="button"
@@ -1241,21 +1236,7 @@ export default function MapaPageV4({
           <div className="map-page-viewport">
             {mapCanvas}
           </div>
-          <div className="map-territory-label" aria-label={`Território: ${territoryName}`}>
-            <MapPin aria-hidden="true" />
-            <span>{territoryName}</span>
-          </div>
-          {selectedMarker ? (
-            <button
-              type="button"
-              className="map-refresh-area"
-              onClick={clearSelection}
-              aria-label="Limpar seleção e voltar ao mapa"
-            >
-              <X aria-hidden="true" />
-              Voltar ao mapa
-            </button>
-          ) : areaSearchAvailable ? (
+          {areaSearchAvailable && !selectedMarker ? (
             <button
               type="button"
               className="map-refresh-area"

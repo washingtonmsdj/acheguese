@@ -176,7 +176,12 @@ describe("MVP Business public flow", () => {
     expect(territoryBusinessDetail).toContain("const phone = institutional.phone || business.phone");
     expect(territoryBusinessDetail).toContain("const phoneHref = buildTelUrl(phone);");
     expect(territoryBusinessDetail).toContain("const whatsappHref = buildWhatsAppUrl(whatsapp);");
-    expect(territoryBusinessDetail).toContain("{phoneHref || whatsappHref || onMessage ? (");
+    // Um botão principal só: contato real, entrar para ver, ou mensagem.
+    expect(territoryBusinessDetail).toContain("if (whatsappHref) {");
+    expect(territoryBusinessDetail).toContain("} else if (onMessage) {");
+    expect(territoryBusinessDetail).toContain(
+      "const contactNeedsLogin = !isAuthenticated && !phoneHref && !whatsappHref;",
+    );
     expect(territoryBusinessDetail).toContain('<SafeLink className="bd-phone" href={phoneHref}>');
     expect(territoryBusinessDetail).toContain(
       '<SafeLink className="bd-order-button" href={whatsappHref} target="_blank">',
@@ -186,8 +191,9 @@ describe("MVP Business public flow", () => {
   });
 
   it("does not render an inert review action on the public Business detail", () => {
+    // Nota só aparece quando existe avaliação de verdade.
     expect(territoryBusinessDetail).toContain(
-      '<SectionTitle icon={Star}>Avaliações</SectionTitle>',
+      "const hasReviews = reviewCount > 0 && rating > 0;",
     );
     expect(territoryBusinessDetail).not.toContain(
       '<button type="button">Avaliar</button>',

@@ -65,7 +65,7 @@ export default function TerritoryMapPreview({
         </p>
         <Link
           to={mapHref}
-          className="inline-flex min-h-10 shrink-0 items-center gap-1 rounded-lg px-1 text-sm font-semibold text-territory-brand hover:bg-territory-raised"
+          className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-lg px-1 text-sm font-semibold text-territory-brand hover:bg-territory-raised"
         >
           Ampliar
           <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
@@ -113,7 +113,7 @@ export default function TerritoryMapPreview({
               </div>
               <Link
                 to={featuredResult.href}
-                className="inline-flex shrink-0 items-center gap-1 text-xs font-bold text-territory-brand hover:text-territory-brand-strong"
+                className="inline-flex min-h-11 shrink-0 items-center gap-1 text-sm font-semibold text-territory-brand hover:text-territory-brand-strong"
               >
                 {featuredResult.actionLabel ?? "Ver resultado"}
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />

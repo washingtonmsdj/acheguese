@@ -1,16 +1,14 @@
 import type { FormEvent } from "react";
 import { Link } from "react-router-dom";
-import { ArrowRight, MapPin, Menu, Search } from "lucide-react";
+import { MapPin, Menu, Search } from "lucide-react";
 import { AUTH_PATHS } from "@/core/auth/constants/authFlow";
+import { AchegueMark } from "@/shared/components/branding/AchegueMark";
 import "@/app/pages/TerritoryPortalPage.css";
 
 export function BrandMark() {
   return (
     <span className="pt-brand-mark" aria-hidden="true">
-      <i style={{ background: "hsl(var(--territory-brand))" }} />
-      <i style={{ background: "hsl(var(--territory-sun))" }} />
-      <i style={{ background: "hsl(var(--territory-brand-strong))" }} />
-      <i style={{ background: "hsl(var(--territory-brand))" }} />
+      <AchegueMark />
     </span>
   );
 }
@@ -37,11 +35,12 @@ export function PublicBrandHeader({
           <BrandMark />
           <strong>achegue-se</strong>
         </Link>
-        <nav aria-label="Navegação principal">
-          <Link to={urls.nearby}>Por perto</Link>
-          <Link to="/como-funciona">Como funciona</Link>
-          <Link to={urls.business}>Para negócios</Link>
-        </nav>
+        {scopeLabel ? (
+          <Link className="pt-location" to={urls.map} title={`Ver ${scopeLabel} no mapa`}>
+            <MapPin aria-hidden="true" />
+            {scopeLabel}
+          </Link>
+        ) : null}
         <form
           className="pt-search"
           action={urls.search}
@@ -52,28 +51,26 @@ export function PublicBrandHeader({
           <input
             name="q"
             aria-label="Buscar empresas e lugares"
-            placeholder="Buscar empresas e lugares..."
+            placeholder="Buscar empresas e lugares"
           />
         </form>
-        {scopeLabel ? (
-          <Link className="pt-location" to={urls.map} title={`Ver ${scopeLabel} no mapa`}>
-            <MapPin aria-hidden="true" />
-            {scopeLabel}
-          </Link>
-        ) : null}
+        <nav aria-label="Navegação principal">
+          <Link to={urls.business}>Empresas</Link>
+          <Link to="/como-funciona">Como funciona</Link>
+        </nav>
         <Link className="pt-login" to={accountHref ?? AUTH_PATHS.login}>
-          {accountHref ? "Minha conta" : "Entrar"} <ArrowRight aria-hidden="true" />
+          {accountHref ? "Minha conta" : "Entrar"}
         </Link>
         <details className="pt-mobile-menu">
           <summary aria-label="Abrir menu">
             <Menu aria-hidden="true" />
           </summary>
           <nav aria-label="Menu principal">
-            <Link to={urls.nearby}>Por perto</Link>
-            <Link to="/como-funciona">Como funciona</Link>
             <Link to={urls.business}>Empresas</Link>
             <Link to={urls.map}>Mapa do território</Link>
+            <Link to={urls.nearby}>Perto de mim</Link>
             <Link to={urls.search}>Busca</Link>
+            <Link to="/como-funciona">Como funciona</Link>
           </nav>
         </details>
       </div>
