@@ -1,0 +1,25 @@
+/* Telas da conta: blocos separados por linha fina, sem cartão dentro de cartão. */
+.account-body :where(h1, h2, h3, h4, p, ul, ol, dl, dd) {
+  margin: 0;
+}
+.account-body :where(ul, ol) {
+  padding: 0;
+  list-style: none;
+}
+.account-body label {
+  margin: 0;
+}
+.acc-section {
+  min-width: 0;
+  border-top: 1px solid hsl(var(--territory-border));
+  padding-block: 1.25rem;
+}
+.acc-section:first-child {
+  border-top: 0;
+  padding-top: 0.25rem;
+}
+.account-body :is(h2, h3) {
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.3;
+}

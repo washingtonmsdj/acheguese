@@ -40,12 +40,12 @@ export const NICHE_ICONS: Record<string, LucideIcon> = {
 
 export const NICHE_GRADIENTS: Record<string, string> = {
   regular_school: "from-territory-brand via-territory-brand/90 to-territory-info",
-  daycare: "from-territory-sun via-territory-warning/85 to-territory-warning",
+  daycare: "from-territory-brand via-territory-warning/85 to-territory-warning",
   language_school: "from-territory-success via-territory-success/85 to-territory-brand",
-  prep_course: "from-territory-warning via-territory-sun/85 to-territory-warning",
+  prep_course: "from-territory-warning via-territory-brand/85 to-territory-warning",
   technical_school: "from-territory-info via-territory-brand/85 to-territory-brand",
   tutoring_center: "from-territory-info via-territory-info/85 to-territory-brand",
-  music_school: "from-territory-brand via-territory-brand/80 to-territory-sun",
+  music_school: "from-territory-brand via-territory-brand/80 to-territory-brand",
   sports_school: "from-territory-success via-territory-success/85 to-territory-brand",
 };
 

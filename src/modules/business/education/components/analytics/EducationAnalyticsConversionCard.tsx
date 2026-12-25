@@ -63,8 +63,8 @@ export function EducationAnalyticsConversionCard({
       status: 'proposalSent',
       label: 'Proposta Enviada',
       count: pipeline.proposalSent,
-      dotClassName: 'bg-territory-sun',
-      barClassName: 'bg-territory-sun',
+      dotClassName: 'bg-territory-brand',
+      barClassName: 'bg-territory-brand',
     },
     {
       status: 'enrolled',

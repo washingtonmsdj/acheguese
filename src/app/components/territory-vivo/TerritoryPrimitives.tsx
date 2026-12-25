@@ -71,7 +71,7 @@ export function TerritorySearch({
       />
       <button
         type="submit"
-        className="absolute right-1.5 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-xl bg-territory-brand text-[hsl(var(--territory-canvas))] transition-colors hover:bg-territory-brand-strong"
+        className="absolute right-1.5 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-xl bg-territory-brand text-territory-on-brand transition-colors hover:bg-territory-brand-strong"
         aria-label={submitLabel}
       >
         <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -149,7 +149,7 @@ export function TerritoryState({
             {primaryAction ? (
               <Link
                 to={primaryAction.href}
-                className="inline-flex min-h-11 items-center justify-center rounded-xl bg-territory-brand px-4 text-sm font-semibold text-[hsl(var(--territory-canvas))] hover:bg-territory-brand-strong"
+                className="inline-flex min-h-11 items-center justify-center rounded-xl bg-territory-brand px-4 text-sm font-semibold text-territory-on-brand hover:bg-territory-brand-strong"
               >
                 {primaryAction.label}
               </Link>

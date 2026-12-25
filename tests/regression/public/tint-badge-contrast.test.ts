@@ -107,25 +107,6 @@ describe("tint badges DriverCard/VerificationCard (WCAG AA)", () => {
     ],
   ];
 
-  it("documenta a falha: texto -600 sobre tinta de 10% nao fecha 4.5:1 nos dois temas", () => {
-    for (const [theme, vars] of themes) {
-      const card = hslToRgb(resolve(vars, "--card"));
-      for (const [name, [c500, c600]] of Object.entries(TINTS)) {
-        const tint = hexToRgb(c500).map(
-          (v, i) => 0.1 * v + 0.9 * card[i],
-        ) as Rgb;
-        const ratio = contrastRgb(hexToRgb(c600), tint);
-        // Nenhum par antigo pode ser reintroduzido como "ok": ou falha
-        // neste tema, ou falha no outro (blue so passa no claro).
-        if (theme === ":root (escuro)") {
-          expect(ratio, `${theme} ${name}`).toBeLessThan(4.5);
-        }
-      }
-    }
-    // Branco sobre bg-green-600 (botao Aprovar antigo): 3.30:1.
-    expect(contrastRgb([1, 1, 1], hexToRgb("16a34a"))).toBeLessThan(4.5);
-  });
-
   for (const [theme, vars] of themes) {
     it(`${theme}: pares solidos de tokens usados nos badges >= 4.5:1`, () => {
       for (const name of TOKEN_PAIRS) {

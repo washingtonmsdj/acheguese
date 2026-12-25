@@ -1,0 +1,142 @@
+/*
+ * Cada assunto tem uma cor, e ela vale em todo lugar onde o assunto aparece:
+ * na casa do morro, no selo, na faixa, no botão e na tela aberta. --type é a
+ * cor cheia, --type-soft o fundo claro. Os pares são medidos em
+ * communityIdentity.spec.ts nos dois temas.
+ */
+.community-subject,
+.community-type {
+  --type: 224 100% 53%;
+  --type-soft: 222 100% 96%;
+  --type-on: 0 0% 100%;
+}
+html:not(.light) .community-subject,
+html:not(.light) .community-type {
+  --type: 222 100% 77%;
+  --type-soft: 224 40% 20%;
+  --type-on: 222 40% 9%;
+}
+[data-subject="favor"],
+.community-scope:has([data-screen-subject="favor"]) [data-follow-subject] {
+  --type: 338 74% 44%;
+  --type-soft: 338 70% 95%;
+}
+[data-subject="alerta"],
+.community-scope:has([data-screen-subject="alerta"]) [data-follow-subject] {
+  --type: 17 88% 39%;
+  --type-soft: 20 80% 95%;
+}
+[data-subject="pergunta"],
+.community-scope:has([data-screen-subject="pergunta"]) [data-follow-subject] {
+  --type: 224 100% 53%;
+  --type-soft: 222 100% 96%;
+}
+[data-subject="recomendacao"],
+.community-scope:has([data-screen-subject="recomendacao"])
+  [data-follow-subject] {
+  --type: 155 83% 25%;
+  --type-soft: 152 42% 93%;
+}
+[data-subject="evento"],
+.community-scope:has([data-screen-subject="evento"]) [data-follow-subject] {
+  --type: 263 57% 50%;
+  --type-soft: 262 62% 96%;
+}
+[data-subject="desapego"],
+.community-scope:has([data-screen-subject="desapego"]) [data-follow-subject] {
+  --type: 190 86% 27%;
+  --type-soft: 190 45% 93%;
+}
+[data-subject="achados"],
+.community-scope:has([data-screen-subject="achados"]) [data-follow-subject] {
+  --type: 39 100% 26%;
+  --type-soft: 42 60% 92%;
+}
+[data-subject="civic_report"],
+.community-scope:has([data-screen-subject="civic_report"])
+  [data-follow-subject] {
+  --type: 240 50% 50%;
+  --type-soft: 240 60% 96%;
+}
+[data-subject="enquete"],
+.community-scope:has([data-screen-subject="enquete"]) [data-follow-subject] {
+  --type: 77 70% 22%;
+  --type-soft: 76 32% 92%;
+}
+html:not(.light) [data-subject="favor"],
+html:not(.light)
+  .community-scope:has([data-screen-subject="favor"])
+  [data-follow-subject] {
+  --type: 340 90% 78%;
+  --type-soft: 338 34% 19%;
+}
+html:not(.light) [data-subject="alerta"],
+html:not(.light)
+  .community-scope:has([data-screen-subject="alerta"])
+  [data-follow-subject] {
+  --type: 24 95% 70%;
+  --type-soft: 20 40% 17%;
+}
+html:not(.light) [data-subject="pergunta"],
+html:not(.light)
+  .community-scope:has([data-screen-subject="pergunta"])
+  [data-follow-subject] {
+  --type: 222 100% 77%;
+  --type-soft: 224 40% 20%;
+}
+html:not(.light) [data-subject="recomendacao"],
+html:not(.light)
+  .community-scope:has([data-screen-subject="recomendacao"])
+  [data-follow-subject] {
+  --type: 152 55% 64%;
+  --type-soft: 156 34% 16%;
+}
+html:not(.light) [data-subject="evento"],
+html:not(.light)
+  .community-scope:has([data-screen-subject="evento"])
+  [data-follow-subject] {
+  --type: 264 90% 82%;
+  --type-soft: 264 32% 21%;
+}
+html:not(.light) [data-subject="desapego"],
+html:not(.light)
+  .community-scope:has([data-screen-subject="desapego"])
+  [data-follow-subject] {
+  --type: 188 66% 62%;
+  --type-soft: 190 40% 16%;
+}
+html:not(.light) [data-subject="achados"],
+html:not(.light)
+  .community-scope:has([data-screen-subject="achados"])
+  [data-follow-subject] {
+  --type: 42 88% 64%;
+  --type-soft: 40 42% 15%;
+}
+html:not(.light) [data-subject="civic_report"],
+html:not(.light)
+  .community-scope:has([data-screen-subject="civic_report"])
+  [data-follow-subject] {
+  --type: 240 92% 83%;
+  --type-soft: 240 32% 21%;
+}
+html:not(.light) [data-subject="enquete"],
+html:not(.light)
+  .community-scope:has([data-screen-subject="enquete"])
+  [data-follow-subject] {
+  --type: 76 52% 62%;
+  --type-soft: 78 32% 14%;
+}
+.community-type {
+  color: hsl(var(--type));
+}
+/* Dentro do assunto, quem já usa os tokens do site muda de cor sozinho. */
+.community-subject[class][class] {
+  --primary: var(--type);
+  --primary-foreground: var(--type-on);
+  --accent: var(--type-soft);
+  --accent-foreground: var(--type);
+  --ring: var(--type);
+  --territory-brand: var(--type);
+  --territory-brand-strong: var(--type);
+  --territory-focus: var(--type);
+}

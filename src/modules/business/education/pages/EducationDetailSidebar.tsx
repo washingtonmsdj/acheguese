@@ -200,7 +200,7 @@ export function EducationDetailSidebar({
                 {whatsappHref && (
                   <Button
                     asChild
-                    className="w-full rounded-full bg-territory-brand text-territory-on-image hover:bg-territory-brand/90"
+                    className="w-full rounded-full bg-territory-brand text-territory-on-brand hover:bg-territory-brand/90"
                   >
                     <a
                       href={whatsappHref}

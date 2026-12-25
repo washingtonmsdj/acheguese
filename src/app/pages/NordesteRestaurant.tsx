@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type RefObject } from "react";
 import { Link, Navigate, useParams } from "react-router-dom";
+import { SEO } from "@/shared/components/seo/SEO";
 import { KindIcon, Line, OpenBadge } from "./NordesteFoodUi";
 import { SaveButton } from "./NordesteGastronomia";
 import { NordesteShell } from "./NordesteShell";
@@ -8,6 +9,7 @@ import { normalizeText } from "./nordeste/directoryUtils";
 import {
   canonicalFoodCategory,
   findPlaceBySlug,
+  placePath,
   foodKind,
   formatDateBR,
   getMenu,
@@ -739,14 +741,6 @@ function RestaurantView({ place }: { place: FoodPlace }) {
     };
   }, [place.id]);
 
-  useEffect(() => {
-    const previous = document.title;
-    document.title = `${place.name} · Gastronomia · ${COMMUNITY_SHORT} | Achegue-se`;
-    return () => {
-      document.title = previous;
-    };
-  }, [place.name]);
-
   /* bottom sheet do carrinho (celular) */
   useEffect(() => {
     const dialog = cartDialog.current;
@@ -939,6 +933,11 @@ export default function NordesteRestaurantPage() {
   if (!place) return <Navigate to={areaPath("gastronomia")} replace />;
   return (
     <NordesteShell current="gastronomia" crumb={place.name}>
+      <SEO
+        title={`${place.name} · Gastronomia · ${COMMUNITY_SHORT}`}
+        description={`Onde fica e como falar com ${place.name}, em ${place.hoodLabel}.`}
+        url={placePath(place)}
+      />
       <RestaurantView key={place.id} place={place} />
     </NordesteShell>
   );

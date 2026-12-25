@@ -56,7 +56,7 @@ export function AlertCard({ alert, onSeeGuidelines }: AlertCardProps) {
           />
           <Badge
             variant="destructive"
-            className="bg-territory-error text-xs font-semibold text-territory-on-image hover:bg-territory-error/90"
+            className="bg-territory-error text-xs font-semibold text-territory-on-status hover:bg-territory-error/90"
           >
             {categoryLabel}
           </Badge>

@@ -112,7 +112,7 @@ export function PushNotificationSettings() {
               size="sm"
               onClick={subscribe}
               disabled={isSubscribing || isRetryCoolingDown}
-              className="min-h-9 shrink-0 bg-territory-brand text-white hover:bg-territory-brand-strong"
+              className="min-h-9 shrink-0 bg-territory-brand text-territory-on-brand hover:bg-territory-brand-strong"
             >
               {isSubscribing ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" aria-hidden="true" /> : null}
               {isSubscribing

@@ -10,8 +10,6 @@ function read(relativePath: string): string {
 
 describe("Territory entry map group boundary", () => {
   it("resolves the launch Complexo through the territorial group owner", () => {
-    // A resolucao do grupo saiu da pagina de entrada para o hook de rota;
-    // a pagina so le o fallback estatico p/ membros/labels, sem servico.
     const hook = read("src/core/routing/hooks/useResolveTerritoryFromUrl.ts");
     expect(hook).toContain("territorialGroupService");
     expect(hook).toContain("territorialGroupService.getGroupBySlugAndCity(");
@@ -20,9 +18,6 @@ describe("Territory entry map group boundary", () => {
     );
     expect(hook).toContain('resolved: { kind: "group", group: withMembers }');
 
-    const entry = read("src/app/pages/TerritoryEntryPage.tsx");
-    expect(entry).toContain("const launchTerritory = resolvePublicTerritoryFallback({");
-    expect(entry).not.toContain("territorialGroupService");
 
     const portal = read("src/app/pages/TerritoryPortalPage.tsx");
     expect(portal).toContain("resolvedTerritory={resolvedTerritory}");

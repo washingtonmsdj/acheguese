@@ -52,7 +52,7 @@ export function EducationDetailErrorState({ onBack, onGoToShowcase }: EducationD
           </Button>
           <Button
             onClick={onGoToShowcase}
-            className="rounded-full bg-territory-brand text-territory-on-image hover:bg-territory-brand/90"
+            className="rounded-full bg-territory-brand text-territory-on-brand hover:bg-territory-brand/90"
           >
             Ir para vitrine
           </Button>
@@ -75,7 +75,7 @@ export function EducationDetailNotFoundState({ cityLabel, onGoToShowcase }: Educ
         </p>
         <Button
           onClick={onGoToShowcase}
-          className="mt-6 rounded-full bg-territory-sun text-territory-ink hover:bg-territory-sun/90"
+          className="mt-6 rounded-full bg-territory-brand text-territory-on-brand hover:bg-territory-brand-strong"
         >
           Ver vitrine educacional
         </Button>

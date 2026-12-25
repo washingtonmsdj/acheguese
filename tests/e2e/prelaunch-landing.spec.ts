@@ -5,9 +5,9 @@ import { expect, test } from "@playwright/test";
  *
  * A página de prelaunch só é servida na raiz quando o build é feito com
  * `VITE_PRELAUNCH_LOCKDOWN=true` (`RootRouteEntry` troca
- * `TerritoryEntryPage` por `PreLaunchLandingPage`); o título, o H1 e o
+ * a home do Complexo por `PreLaunchLandingPage`); o título, o H1 e o
  * formulário de lista de espera abaixo são exatamente os da página
- * (Helmet "Sua comunidade. Novas possibilidades."). No preview padrão
+ * (Helmet "O seu bairro inteiro, em um só lugar."). No preview padrão
  * (sem a flag), a raiz serve a home territorial com o título estático
  * do `index.html` ("Seu lugar, mais perto.") — foi essa a "divergência
  * de título" que a onda 5 mediu. Sem a flag no ambiente do teste, a
@@ -43,7 +43,7 @@ const PRELAUNCH_LOCKDOWN = process.env.VITE_PRELAUNCH_LOCKDOWN === "true";
 test.describe("prelaunch landing", () => {
   test.skip(
     !PRELAUNCH_LOCKDOWN,
-    "Requer build/preview com VITE_PRELAUNCH_LOCKDOWN=true; sem a flag a raiz serve TerritoryEntryPage.",
+    "Requer build/preview com VITE_PRELAUNCH_LOCKDOWN=true; sem a flag a raiz serve a home do Complexo.",
   );
   test.setTimeout(60_000);
 
@@ -52,17 +52,17 @@ test.describe("prelaunch landing", () => {
   }) => {
     await page.goto("/");
     await expect(page).toHaveTitle(
-      "Achegue-se | Sua comunidade. Novas possibilidades.",
+      "Achegue-se | O seu bairro inteiro, em um só lugar.",
       { timeout: 30_000 },
     );
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-      "A força é daqui.O futuro é de todos.",
+      "O seu bairro inteiro, em um só lugar.",
       { timeout: 30_000 },
     );
     await page.getByRole("link", { name: "Quero fazer parte" }).first().click();
     await expect(page).toHaveURL(/#participar$/);
     await page.getByLabel("Nome", { exact: true }).fill("Ana E2E");
-    await page.getByLabel("Email ou WhatsApp").fill("ana.e2e@example.com");
+    await page.getByLabel("E-mail ou WhatsApp").fill("ana.e2e@example.com");
     await page.getByLabel("Bairro", { exact: true }).selectOption("Santa Cruz");
     await page.getByLabel("Perfil", { exact: true }).selectOption("morador");
     // Portão anti-spam fail-closed: formulário válido, mas sem o

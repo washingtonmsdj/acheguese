@@ -19,7 +19,7 @@ export function ProductCard({ product }: ProductCardProps) {
           </div>
         )}
         {product.featured ? (
-          <Badge className="absolute left-3 top-3 border-0 bg-territory-sun/90 text-territory-image-overlay shadow-territory-highlight">
+          <Badge className="absolute left-3 top-3 border-0 bg-territory-brand/90 text-territory-image-overlay shadow-territory-highlight">
             <Sparkles className="mr-1 h-3 w-3" /> Destaque
           </Badge>
         ) : null}

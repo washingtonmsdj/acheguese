@@ -12,6 +12,6 @@ describe("public contact truthfulness", () => {
 
   it("keeps public contact dependent on configured production data", () => {
     expect(source).toContain("VITE_CONTACT_EMAIL");
-    expect(source).toContain("E-mail público ainda não configurado.");
+    expect(source).toContain("Nosso e-mail de atendimento ainda não está no ar.");
   });
 });

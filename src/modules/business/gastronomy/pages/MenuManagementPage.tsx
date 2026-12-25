@@ -339,7 +339,7 @@ export default function MenuManagementPage() {
                     aria-label="Visualizar em lista"
                     aria-pressed={viewMode === 'list'}
                     onClick={() => setViewMode('list')}
-                    className={`inline-flex h-11 w-11 items-center justify-center rounded-md focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-territory-brand ${viewMode === 'list' ? 'bg-territory-brand text-white' : 'text-territory-muted hover:bg-territory-raised hover:text-territory-ink'}`}
+                    className={`inline-flex h-11 w-11 items-center justify-center rounded-md focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-territory-brand ${viewMode === 'list' ? 'bg-territory-brand text-territory-on-brand' : 'text-territory-muted hover:bg-territory-raised hover:text-territory-ink'}`}
                   >
                     <List className="h-4 w-4" aria-hidden="true" />
                   </button>
@@ -348,7 +348,7 @@ export default function MenuManagementPage() {
                     aria-label="Visualizar em grade"
                     aria-pressed={viewMode === 'grid'}
                     onClick={() => setViewMode('grid')}
-                    className={`inline-flex h-11 w-11 items-center justify-center rounded-md focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-territory-brand ${viewMode === 'grid' ? 'bg-territory-brand text-white' : 'text-territory-muted hover:bg-territory-raised hover:text-territory-ink'}`}
+                    className={`inline-flex h-11 w-11 items-center justify-center rounded-md focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-territory-brand ${viewMode === 'grid' ? 'bg-territory-brand text-territory-on-brand' : 'text-territory-muted hover:bg-territory-raised hover:text-territory-ink'}`}
                   >
                     <LayoutGrid className="h-4 w-4" aria-hidden="true" />
                   </button>

@@ -68,7 +68,6 @@ describe("anonymous root bootstrap performance", () => {
     // monta o runtime roteado; providers vivem no FullAppRuntimeShell.
     const runtime = read("src/app/components/AppRuntime.tsx");
     const routedRuntime = read("src/app/components/RoutedAppRuntime.tsx");
-    const rootPage = read("src/app/pages/TerritoryEntryPage.tsx");
     const fullShell = read("src/app/components/FullAppRuntimeShell.tsx");
 
     expect(runtime).toContain('import("@/app/components/RoutedAppRuntime")');
@@ -85,16 +84,6 @@ describe("anonymous root bootstrap performance", () => {
     expect(runtime).not.toContain('import { AppRoutes }');
     expect(runtime).not.toContain("FullScreenLoader");
     expect(runtime).not.toContain('import { ErrorBoundary }');
-
-    // TerritoryEntryPage permanece no repo (sem ser roteada) e segue sem
-    // depender do runtime roteado nem de mapas.
-    expect(rootPage).not.toContain('from "react-router-dom"');
-    expect(rootPage).not.toContain("<Link");
-    expect(rootPage).toContain("const launchBusinessUrl = LAUNCH_URLS.business");
-    expect(rootPage).toContain("const launchMapUrl = LAUNCH_URLS.map");
-    expect(rootPage).toContain("const launchNearbyUrl = LAUNCH_URLS.nearby");
-    expect(rootPage).toContain("const launchSearchUrl = LAUNCH_URLS.search");
-    expect(rootPage).not.toContain('href={LAUNCH_URLS.community}');
 
     expect(routedRuntime).toContain('from "react-router-dom"');
     expect(routedRuntime).toContain("<BrowserRouter>");
@@ -167,20 +156,13 @@ describe("anonymous root bootstrap performance", () => {
     expect(bannerContent).not.toContain("useLocation");
   });
 
-  it("keeps optional font networking after load and map networking off the shared root", () => {
+  it("keeps font self-hosted and map networking off the shared root", () => {
     const html = read("index.html");
     const main = read("src/main.tsx");
 
-    expect(html).toContain("data-public-font-stylesheet");
-    expect(html).toContain("display=optional");
-    expect(html).not.toContain('fetchpriority="low"');
-    expect(html).not.toContain('rel="preconnect" href="https://fonts.googleapis.com"');
-    expect(html).not.toContain('rel="preconnect" href="https://fonts.gstatic.com"');
+    expect(html).not.toMatch(/fonts\.(googleapis|gstatic)\.com/);
+    expect(main).not.toMatch(/fonts\.(googleapis|gstatic)\.com/);
     expect(html).not.toContain("font-bootstrap.js");
-    expect(main).toContain('meta[data-public-font-stylesheet]');
-    expect(main).toContain('stylesheet.rel = "stylesheet"');
-    expect(main).toContain("deferLoad(loadOptionalFontStylesheet)");
-    expect(main).not.toContain("scheduleAfterPublicRootMap(loadOptionalFontStylesheet");
     expect(fs.existsSync(path.join(ROOT, "public/font-bootstrap.js"))).toBe(false);
     expect(html).not.toContain("tiles.openfreemap.org");
     expect(main).not.toContain("DEFAULT_TILE_STYLE");

@@ -6,12 +6,9 @@ import { ACTIVE_TERRITORY_ID, territoryPath } from "./territoryRegistry";
  *   /                      início do portal
  *   /<área>                uma página por área (ver AREAS)
  *   /gastronomia/<slug>    página de um estabelecimento
- *
- * LEGACY_NORDESTE_BASE é o prefixo da fase de teste; só o redirecionamento o usa.
  */
 export const NORDESTE_HOME = "/";
 export const NORDESTE_BASE = "";
-export const LEGACY_NORDESTE_BASE = "/home-nordeste";
 
 export const AREAS = [
   { slug: "servicos", label: "Serviços", title: "Serviços do bairro", lead: "Saúde, segurança, escolas, assistência social e transporte do Complexo, com telefones de emergência." },

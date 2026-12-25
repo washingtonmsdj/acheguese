@@ -57,7 +57,7 @@ describe("public root production bundle analysis", () => {
   });
 
   it("keeps root source free of eager map and routed runtimes", () => {
-    const entry = read("src/app/pages/TerritoryEntryPage.tsx");
+    const entry = read("src/app/pages/NordesteHomePage.tsx");
     const runtime = read("src/app/components/AppRuntime.tsx");
     const main = read("src/main.tsx");
 

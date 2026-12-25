@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 
 const ROOT = process.cwd();
 const PAGE_PATH = "src/app/pages/NotFound.tsx";
+const NOTICE_PATH = "src/shared/components/states/NoticePage.tsx";
 const PUBLIC_ROUTE_ASSERTIONS_PATH = "tests/e2e/support/publicRouteAssertions.ts";
 
 function read(relativePath: string): string {
@@ -32,8 +33,8 @@ describe("NotFound public shell", () => {
   it("uses SPA navigation while preserving error tracking", () => {
     const page = read(PAGE_PATH);
 
-    expect(page).toContain('import { Link, useLocation } from "react-router-dom";');
-    expect(page).toContain('<Link\n          to="/"');
+    expect(page).toContain('to: "/"');
+    expect(read(NOTICE_PATH)).toContain("<Link to={action.to}");
     expect(page).not.toContain('<a href="/"');
     // 404 é navegação, não exceção: breadcrumb + mensagem amostrada via
     // trackNotFound (pathname sanitizado lá dentro), nunca captureException.
@@ -42,7 +43,7 @@ describe("NotFound public shell", () => {
   });
 
   it("projects the public fallback from canonical territory tokens", () => {
-    const page = read(PAGE_PATH);
+    const page = read(NOTICE_PATH);
 
     for (const token of [
       "bg-territory-surface",

@@ -85,7 +85,7 @@ function AccessibilityPreferenceRow({
       </span>
       <div className="min-w-0 flex-1">
         <p className="text-sm font-semibold text-territory-ink">{title}</p>
-        <p className="mt-1 text-xs leading-4 text-territory-muted">{description}</p>
+        <p className="mt-1 text-sm leading-5 text-territory-muted">{description}</p>
       </div>
       <div className="shrink-0">{control}</div>
     </div>
@@ -160,7 +160,7 @@ export default function ContaPreferenciasPage() {
           title="Acessibilidade"
           description="Ajuste a leitura e o conforto visual do Achegue-se neste dispositivo."
         >
-          <section className="rounded-2xl border border-territory-border bg-territory-surface px-4 sm:px-5">
+          <section className="acc-section">
             <AccessibilityPreferenceRow
               icon={<Eye className="h-5 w-5" aria-hidden="true" />}
               title="Contraste reforçado"
@@ -184,7 +184,7 @@ export default function ContaPreferenciasPage() {
                 </span>
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-semibold text-territory-ink">Tamanho do texto</p>
-                  <p className="mt-1 text-xs leading-4 text-territory-muted">
+                  <p className="mt-1 text-sm leading-5 text-territory-muted">
                     Escolha um tamanho confortável para ler o aplicativo.
                   </p>
                 </div>
@@ -200,14 +200,14 @@ export default function ContaPreferenciasPage() {
                       aria-pressed={selected}
                       onClick={() => setFontSize(option.value)}
                       className={cn(
-                        "min-h-14 rounded-xl border px-2 py-2 text-center transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-territory-brand",
+                        "min-h-14 !flex-col rounded-xl border px-2 py-2 text-center transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-territory-brand",
                         selected
-                          ? "border-territory-brand bg-territory-brand text-territory-on-image"
+                          ? "border-territory-brand bg-territory-brand text-territory-on-brand"
                           : "border-territory-border bg-territory-raised text-territory-ink hover:border-territory-brand/50",
                       )}
                     >
                       <span className="block text-sm font-semibold">{option.label}</span>
-                      <span className={cn("mt-0.5 block text-xs", selected ? "text-territory-on-image/80" : "text-territory-muted")}>
+                      <span className={cn("mt-0.5 block text-xs", selected ? "text-territory-on-brand/90" : "text-territory-muted")}>
                         {option.description}
                       </span>
                     </button>
@@ -239,7 +239,7 @@ export default function ContaPreferenciasPage() {
             />
           </section>
 
-          <section className="mt-4 rounded-2xl border border-territory-border bg-territory-raised p-4 sm:p-5">
+          <section className="mt-4 rounded-2xl bg-territory-raised p-4 sm:p-5">
             <p className="text-sm leading-5 text-territory-muted">
               Contraste e tamanho do texto ficam salvos neste dispositivo. Essas opções não alteram seus dados de perfil nem as permissões da conta.
             </p>
@@ -268,13 +268,13 @@ export default function ContaPreferenciasPage() {
         title="Preferências do aplicativo"
         description="Encontre os ajustes da sua conta e abra cada área no lugar certo."
       >
-        <section className="rounded-2xl border border-territory-border bg-territory-surface p-4 sm:p-5">
+        <section className="acc-section">
           <div className="flex items-start gap-3 border-b border-territory-border pb-4">
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-territory-brand/10 text-territory-brand">
               <SlidersHorizontal className="h-5 w-5" aria-hidden="true" />
             </span>
             <div>
-              <h2 className="font-heading text-base font-bold text-territory-ink">Ajustes pessoais</h2>
+              <h2 className="font-heading text-base font-semibold text-territory-ink">Ajustes pessoais</h2>
               <p className="mt-1 text-sm leading-5 text-territory-muted">
                 Escolha uma área para revisar ou alterar suas preferências.
               </p>
@@ -296,17 +296,13 @@ export default function ContaPreferenciasPage() {
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="block text-sm font-semibold text-territory-ink">{item.title}</span>
-                    <span className="mt-1 block text-xs leading-4 text-territory-muted">{item.description}</span>
+                    <span className="mt-1 block text-sm leading-5 text-territory-muted">{item.description}</span>
                   </span>
                   <ChevronRight className="h-5 w-5 shrink-0 text-territory-muted transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
                 </button>
               );
             })}
           </div>
-        </section>
-
-        <section className="mt-4 rounded-2xl border border-territory-border bg-territory-raised p-4 text-sm leading-5 text-territory-muted sm:p-5">
-          Cada ajuste continua em sua área responsável. Assim, uma mudança de aparência não altera sua privacidade, e uma mudança de perfil não interfere nas preferências do dispositivo.
         </section>
       </AccountSettingsShell>
     </>

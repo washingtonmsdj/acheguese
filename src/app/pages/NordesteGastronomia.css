@@ -14,13 +14,13 @@
   /* cor (canais HSL, use com hsl(var(--x)) ou hsl(var(--x) / alfa)) */
   --gx-brand: var(--territory-brand);
   --gx-brand-strong: var(--territory-brand-strong);
-  --gx-accent: var(--territory-sun);
+  --gx-accent: var(--nh-tint);
   --gx-ink: var(--territory-ink);
   --gx-text-2: var(--territory-muted-strong);  /* texto secundário · 7,6:1 (definido no tema) */
   --gx-canvas: var(--territory-canvas);
   --gx-surface: var(--territory-surface);
   --gx-line: var(--territory-border);
-  --gx-tint: var(--territory-sun);            /* superfície suave na cor da área */
+  --gx-tint: var(--nh-tint);            /* superfície suave na cor da área */
   --gx-on-dark: var(--territory-on-image);
   --gx-success-fg: 142 70% 19%;
   --gx-success-bg: 142 50% 92%;
@@ -888,11 +888,11 @@
   --gx-on-dark: var(--territory-ink);
   --gx-accent: var(--territory-brand);
 }
-.nh-page .nh-fd-hero-row .nh-fd-locate { border-color: transparent; background: hsl(var(--territory-sun)); color: hsl(var(--territory-sun-ink)); }
+.nh-page .nh-fd-hero-row .nh-fd-locate { border-color: transparent; background: hsl(var(--nh-tint)); color: hsl(var(--nh-tint-ink)); }
 .nh-page .nh-fd-hero-row .nh-fd-locate.is-on { background: hsl(var(--territory-brand)); color: hsl(var(--territory-on-image)); }
 .nh-page .nh-fd-hero-stats svg { color: hsl(var(--gx-success-fg)); }
 .nh-page .nh-fd-hero-stats strong { color: hsl(var(--gx-ink)); }
-.nh-page .nh-fd-cat:not([aria-pressed="true"]) .nh-fd-cat-icon { border-color: transparent; background: hsl(var(--territory-sun)); color: hsl(var(--territory-sun-ink)); }
+.nh-page .nh-fd-cat:not([aria-pressed="true"]) .nh-fd-cat-icon { border-color: transparent; background: hsl(var(--nh-tint)); color: hsl(var(--nh-tint-ink)); }
 .nh-page .nh-fd-search { border: 1px solid hsl(var(--gx-line)); }
 html:not(.light) .nh-page {
   --gx-success-fg: 142 55% 72%;
@@ -910,7 +910,7 @@ html:not(.light) .nh-page {
 .nh-page .nh-rs-back { border-radius: var(--gx-r-pill); background: hsl(var(--gx-surface)); margin-bottom: 4rem; padding: 0 var(--gx-4) 0 var(--gx-3); color: hsl(var(--gx-ink)); }
 .nh-page .nh-rs-head { align-items: flex-start; }
 .nh-page .nh-rs-head-text { padding-top: 2.125rem; }
-.nh-page .nh-rs-logo { border: 3px solid hsl(var(--gx-surface)); background: hsl(var(--territory-sun)); -webkit-backdrop-filter: none; backdrop-filter: none; }
+.nh-page .nh-rs-logo { border: 3px solid hsl(var(--gx-surface)); background: hsl(var(--nh-tint)); -webkit-backdrop-filter: none; backdrop-filter: none; }
 @media (min-width: 681px) {
   .nh-page .nh-rs-hero-bg { inset: 0 0 0 58%; height: auto; }
   .nh-page .nh-rs-hero > .nh-container { padding-top: var(--gx-6); }

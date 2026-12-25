@@ -28,7 +28,7 @@ export function ProfileUsernameSection({
 
   return (
     <div className="rounded-lg border bg-card p-4 space-y-3">
-      <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
+      <p className="text-[0.8125rem] font-semibold text-territory-muted">
         Identidade pública
       </p>
 

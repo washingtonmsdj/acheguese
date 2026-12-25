@@ -19,7 +19,7 @@ type MobilePublicRoute = {
 const MOBILE_PUBLIC_ROUTES: readonly MobilePublicRoute[] = [
   {
     path: "/",
-    readyPattern: /Tudo que importa|Empresas, mapa, busca|Achegue-se/i,
+    readyPattern: /O seu bairro inteiro, em um só lugar/i,
   },
   {
     path: "/login",
@@ -38,7 +38,7 @@ const MOBILE_PUBLIC_ROUTES: readonly MobilePublicRoute[] = [
   },
   {
     path: "/contato",
-    readyPattern: /Entre em Contato|Achegue-se/i,
+    readyPattern: /Fale com a gente|Entre em contato/i,
     mainSelector: "main#main-content",
   },
   {
@@ -59,7 +59,7 @@ const MOBILE_PUBLIC_ROUTES: readonly MobilePublicRoute[] = [
   {
     path: "/dpo",
     readyPattern:
-      /Contato com o encarregado de dados|Solicite acesso, correção, exclusão ou reporte uma violação/i,
+      /Seus dados pessoais/i,
     mainSelector: "main#main-content",
   },
 ];
@@ -85,64 +85,30 @@ test.describe("Mobile core public layout", () => {
   }) => {
     await expectMobilePublicSurface(page, {
       path: "/",
-      readyPattern: /Tudo que importa|Empresas, mapa, busca|Achegue-se/i,
+      readyPattern: /O seu bairro inteiro, em um só lugar/i,
       viewport: { width: 320, height: 800 },
     });
 
-    const header = page.locator(".ag-header");
-    const brand = page.locator(".ag-brand").first();
+    await expect(
+      page.getByRole("link", { name: /Achegue-se — início/i }).first(),
+    ).toBeVisible();
+    await expect(page.getByRole("search")).toBeVisible();
 
-    await expect(header).toBeVisible();
-    await expect(brand).toBeVisible();
-    await expect(page.locator(".ag-nav")).toBeHidden();
-    await expect(page.locator(".ag-account-link")).toBeVisible();
-    await expect(page.locator(".ag-module-card")).toHaveCount(4);
-
-    await expect(
-      page.getByRole("link", { name: /Explorar empresas:/i }),
-    ).toHaveCount(1);
-    await expect(
-      page.getByRole("link", { name: /Abrir o mapa:/i }),
-    ).toHaveCount(1);
-    await expect(
-      page.getByRole("link", { name: /Ver perto de mim:/i }),
-    ).toHaveCount(1);
-    await expect(
-      page.getByRole("link", { name: /Buscar no território:/i }),
-    ).toHaveCount(1);
-
-    for (const pausedLabel of [
-      "Comunidades",
-      "Gastronomia",
-      "Serviços",
-      "Classificados",
-      "Eventos",
-    ]) {
+    for (const pausedLabel of ["Comunidades", "Classificados", "Vagas"]) {
       await expect(
         page.getByRole("link", { name: pausedLabel, exact: true }),
       ).toHaveCount(0);
     }
 
-    const layout = await page.evaluate(() => {
-      const brandText = document.querySelector(".ag-brand > span");
-      const headerElement = document.querySelector(".ag-header");
-
-      return {
-        overflow: document.documentElement.scrollWidth - window.innerWidth,
-        brandWhiteSpace: brandText
-          ? getComputedStyle(brandText).whiteSpace
-          : null,
-        brandFont: brandText ? getComputedStyle(brandText).fontFamily : null,
-        headerFont: headerElement
-          ? getComputedStyle(headerElement).fontFamily
-          : null,
-      };
-    });
+    const layout = await page.evaluate(() => ({
+      overflow: document.documentElement.scrollWidth - window.innerWidth,
+      font: getComputedStyle(document.querySelector("h1")!).fontFamily,
+      loaded: document.fonts.check("16px Figtree"),
+    }));
 
     expect(layout.overflow).toBe(0);
-    expect(layout.brandWhiteSpace).toBe("nowrap");
-    expect(layout.brandFont).toContain("Plus Jakarta Sans");
-    expect(layout.headerFont).toContain("Plus Jakarta Sans");
+    expect(layout.font).toContain("Figtree");
+    expect(layout.loaded).toBe(true);
   });
 
   for (const route of MOBILE_PUBLIC_ROUTES) {
@@ -184,7 +150,7 @@ test.describe("Mobile core public layout", () => {
   test("raiz ativa não tem violações axe sérias em 360px", async ({ page }) => {
     await expectMobilePublicSurface(page, {
       path: "/",
-      readyPattern: /Tudo que importa|Empresas, mapa, busca|Achegue-se/i,
+      readyPattern: /O seu bairro inteiro, em um só lugar/i,
     });
 
     await expectNoSeriousA11yViolations(page);

@@ -8,13 +8,10 @@
  *
  * As áreas são rotas estáticas, e não um `/:area` livre, para não capturar
  * `/ba`, `/brasil`, `/login` etc. da árvore territorial.
- *
- * `/home-nordeste/*` (fase de teste) redireciona para a URL oficial.
  */
 import { lazy } from "react";
 import { Route } from "react-router-dom";
-import { AREAS, LEGACY_NORDESTE_BASE, NORDESTE_BASE } from "@/app/pages/nordeste/areas";
-import { LegacyNordesteRedirect } from "./LegacyNordesteRedirect";
+import { AREAS, NORDESTE_BASE } from "@/app/pages/nordeste/areas";
 
 const NordesteAreaPage = lazy(() => import("@/app/pages/NordesteAreaPage"));
 const NordesteRestaurantPage = lazy(() => import("@/app/pages/NordesteRestaurant"));
@@ -33,12 +30,6 @@ export function renderNordesteRoutes() {
       key="restaurante"
       path={`${NORDESTE_BASE}/gastronomia/:slug`}
       element={<NordesteRestaurantPage />}
-    />,
-    <Route key="legacy" path={LEGACY_NORDESTE_BASE} element={<LegacyNordesteRedirect />} />,
-    <Route
-      key="legacy-sub"
-      path={`${LEGACY_NORDESTE_BASE}/*`}
-      element={<LegacyNordesteRedirect />}
     />,
   ];
 }

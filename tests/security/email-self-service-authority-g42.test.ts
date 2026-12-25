@@ -23,7 +23,7 @@ describe("G42 email self-service authority", () => {
     expect(service).toContain("resolveSupabaseFunctionErrorMessage");
     expect(service).toContain("data.success !== true");
     expect(service).toContain("typeof data.emailId !== 'string'");
-    expect(service).toContain("Resposta invalida do servico de email");
+    expect(service).toContain("Resposta inválida do serviço de e-mail");
   });
 
   it("does not hide email log read failures as an empty successful list", () => {

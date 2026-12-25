@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState, type FormEvent } from "react";
+import { lazy, Suspense, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { AUTH_PATHS } from "@/core/auth/constants/authFlow";
 import { LAUNCH_URLS } from "@/core/routing/config/territory";
@@ -29,10 +29,11 @@ const PopulationSection = lazy(() =>
     default: m.PopulationSection,
   })),
 );
+import { SEO } from "@/shared/components/seo/SEO";
 import { ComplexHill } from "./ComplexHill";
 import { NordesteShell } from "./NordesteShell";
 import { ArrowIcon, MapIcon, SearchIcon, SmartLink } from "./NordesteUi";
-import { areaPath } from "./nordeste/areas";
+import { areaPath, NORDESTE_HOME } from "./nordeste/areas";
 import { BUSINESSES, type HoodSlug } from "./nordeste/territoryContent";
 import {
   CITY,
@@ -66,14 +67,6 @@ export default function NordesteHomePage() {
   const isAuthenticated = useIsAuthenticated();
   const [heroQuery, setHeroQuery] = useState("");
 
-  useEffect(() => {
-    const previous = document.title;
-    document.title = `${COMMUNITY_SHORT}, ${CITY} — comércio, serviços e mapa | Achegue-se`;
-    return () => {
-      document.title = previous;
-    };
-  }, []);
-
   const handleHeroSearch = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     navigate(areaPath("comercio", { q: heroQuery.trim() }));
@@ -82,6 +75,11 @@ export default function NordesteHomePage() {
 
   return (
     <NordesteShell current="inicio">
+        <SEO
+          title={`${COMMUNITY_SHORT}, ${CITY}: comércio, comida, serviços e mapa`}
+          description={`Comércio, comida, serviços e agenda do ${COMMUNITY_NAME}, em ${CITY}.`}
+          url={NORDESTE_HOME}
+        />
 
         <section className="nh-hero" aria-labelledby="nh-hero-title">
           <div className="nh-hero-copy">

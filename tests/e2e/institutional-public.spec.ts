@@ -19,12 +19,12 @@ test.describe("institutional public routes", () => {
     {
       path: "/privacidade",
       expected:
-        /Politica de privacidade|Como o Achegue-se trata dados pessoais/i,
+        /Política de privacidade/i,
     },
     {
       path: "/dpo",
       expected:
-        /Contato com o encarregado de dados|Solicite acesso, correcao, exclusao ou reporte uma violacao/i,
+        /Seus dados pessoais/i,
     },
   ]) {
     test(`${route.path} exposes canonical brand and accessible main content`, async ({

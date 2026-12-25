@@ -102,7 +102,7 @@ export function EmpresaHeroSection({
                   <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,hsl(var(--territory-on-image)/0.03),transparent_18%,transparent_82%,hsl(var(--territory-on-image)/0.03))]" />
                   <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-[linear-gradient(180deg,transparent,hsl(var(--territory-image-overlay)/0.24))]" />
                   {business.is_premium ? (
-                    <span className="absolute right-5 top-5 inline-flex items-center gap-1.5 rounded-full bg-territory-sun px-3 py-1.5 text-xs font-semibold text-territory-image-overlay shadow-territory-highlight">
+                    <span className="absolute right-5 top-5 inline-flex items-center gap-1.5 rounded-full bg-territory-brand px-3 py-1.5 text-xs font-semibold text-territory-image-overlay shadow-territory-highlight">
                       <Sparkles className="h-3.5 w-3.5" /> Premium
                     </span>
                   ) : null}
@@ -182,7 +182,7 @@ export function EmpresaHeroSection({
 
                       <div className="flex flex-wrap items-center gap-2 [@media(max-height:1100px)]:gap-1 [@media(max-height:860px)]:gap-1">
                         <span className="inline-flex items-center gap-1.5 rounded-full border border-territory-on-image/10 bg-territory-image-overlay/20 px-3 py-1.5 text-sm font-medium text-territory-on-image/84 [@media(max-height:860px)]:px-2.5 [@media(max-height:860px)]:py-1 [@media(max-height:860px)]:text-[12px]">
-                          <Star className="h-4 w-4 fill-territory-sun text-territory-sun" />
+                          <Star className="h-4 w-4 fill-territory-star text-territory-star" />
                           {ratingLabel}
                         </span>
                         {yearsActive ? (
@@ -247,7 +247,7 @@ export function EmpresaHeroSection({
                       </span>
                     ) : null}
                     {business.is_premium ? (
-                      <span className="absolute -bottom-1 -right-1 z-10 inline-flex h-[1.375rem] w-[1.375rem] items-center justify-center rounded-full border border-territory-image-overlay bg-territory-sun text-territory-image-overlay shadow-territory-highlight sm:hidden">
+                      <span className="absolute -bottom-1 -right-1 z-10 inline-flex h-[1.375rem] w-[1.375rem] items-center justify-center rounded-full border border-territory-image-overlay bg-territory-brand text-territory-image-overlay shadow-territory-highlight sm:hidden">
                         <Sparkles className="h-3 w-3" />
                         <span className="sr-only">Premium</span>
                       </span>
@@ -294,7 +294,7 @@ export function EmpresaHeroSection({
                 <div className="mt-3">
                   <div className="-mx-1 flex items-center gap-2 overflow-x-auto px-1 scrollbar-hide scroll-smooth-x sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0">
                     <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-territory-on-image/10 bg-territory-image-overlay/20 px-2 py-1 text-[11px] font-medium text-territory-on-image/82 sm:px-2.5 sm:text-xs">
-                      <Star className="h-3.5 w-3.5 fill-territory-sun text-territory-sun" />
+                      <Star className="h-3.5 w-3.5 fill-territory-star text-territory-star" />
                       {ratingLabel}
                     </span>
                     {yearsActive ? (

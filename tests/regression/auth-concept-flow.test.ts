@@ -277,16 +277,16 @@ describe("account and access concept contract", () => {
       "src/app/features/onboarding/pages/CadastroConfirmacaoPage.tsx",
     ]) {
       const source = readProjectFile(path);
-      expect(source, path).toContain("<AuthHill");
+      expect(source, path).toContain("<NeighborhoodHill");
       expect(source, path).not.toMatch(/\/auth\/[\w-]+\.webp/);
     }
     // As cores vêm da identidade (data-subject), nunca fixas no desenho.
-    const hill = readProjectFile("src/app/components/auth/AuthHill.tsx");
+    const hill = readProjectFile("src/shared/components/branding/NeighborhoodHill.tsx");
     expect(hill).toContain("data-subject={subject}");
     expect(hill).toContain('aria-hidden="true"');
     expect(hill).not.toMatch(/#[0-9a-f]{3,8}\b/i);
     expect(readProjectFile("src/app/components/auth/AuthBrandHeader.tsx")).toContain(
-      "<AuthHill street",
+      "<NeighborhoodHill street",
     );
   });
 

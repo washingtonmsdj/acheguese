@@ -1,9 +1,5 @@
 import { ResidenceAddressFormCard } from "./ResidenceAddressFormCard";
-import {
-  ResidenceEmptyState,
-  ResidenceManagerHeader,
-  ResidenceStatusCard,
-} from "./ResidenceManagerChrome";
+import { ResidenceEmptyState, ResidenceStatus } from "./ResidenceManagerChrome";
 import { ResidenceSummaryCard } from "./ResidenceSummaryCard";
 import { useResidenceManager } from "../hooks/useResidenceManager";
 
@@ -11,36 +7,27 @@ export function ResidenceManager() {
   const manager = useResidenceManager();
 
   if (!manager.user) {
-    return <ResidenceStatusCard>Usuario nao encontrado</ResidenceStatusCard>;
+    return <ResidenceStatus>Entre na conta para ver seu endereço.</ResidenceStatus>;
   }
 
   if (manager.loading) {
-    return <ResidenceStatusCard>Carregando...</ResidenceStatusCard>;
+    return <ResidenceStatus>Carregando seu endereço…</ResidenceStatus>;
+  }
+
+  if (manager.formOpen) {
+    return <ResidenceAddressFormCard {...manager.formProps} />;
+  }
+
+  if (!manager.residence) {
+    return <ResidenceEmptyState onCreate={manager.openEditDialog} />;
   }
 
   return (
-    <div className="space-y-6">
-      <ResidenceManagerHeader
-        hasResidence={Boolean(manager.residence)}
-        onEdit={manager.openEditDialog}
-      />
-
-      {!manager.residence && !manager.formOpen && (
-        <ResidenceEmptyState onCreate={manager.openEditDialog} />
-      )}
-
-      {manager.residence && (
-        <ResidenceSummaryCard
-          residence={manager.residence}
-          localNeighborhood={manager.residenceLocalNeighborhood}
-          onEdit={manager.openEditDialog}
-          onRequestVerification={manager.handleRequestVerification}
-        />
-      )}
-
-      {manager.formOpen ? (
-        <ResidenceAddressFormCard {...manager.formProps} />
-      ) : null}
-    </div>
+    <ResidenceSummaryCard
+      residence={manager.residence}
+      localNeighborhood={manager.residenceLocalNeighborhood}
+      onEdit={manager.openEditDialog}
+      onRequestVerification={manager.handleRequestVerification}
+    />
   );
 }

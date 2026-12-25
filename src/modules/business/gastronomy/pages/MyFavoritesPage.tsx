@@ -45,7 +45,7 @@ export default function MyFavoritesPage() {
             Seus restaurantes salvos ficam disponíveis depois do login.
           </p>
           <div className="mt-6 flex flex-col justify-center gap-3 sm:flex-row">
-            <Button asChild className="bg-territory-brand text-territory-on-image hover:bg-territory-brand/90">
+            <Button asChild className="bg-territory-brand text-territory-on-brand hover:bg-territory-brand/90">
               <Link to="/login" state={{ redirectTo: gastronomyPublicRoutes.favorites() }}>
                 Entrar
               </Link>
@@ -170,7 +170,7 @@ export default function MyFavoritesPage() {
                           variant="outline"
                           className={
                             selected
-                              ? 'cursor-pointer select-none border-territory-brand bg-territory-brand text-territory-on-image hover:bg-territory-brand/90'
+                              ? 'cursor-pointer select-none border-territory-brand bg-territory-brand text-territory-on-brand hover:bg-territory-brand/90'
                               : 'cursor-pointer select-none border-territory-border bg-territory-surface text-territory-ink hover:border-territory-brand/40 hover:bg-territory-raised'
                           }
                           onClick={() => toggleTag(tag)}
@@ -226,7 +226,7 @@ export default function MyFavoritesPage() {
               </p>
               <Button
                 asChild
-                className="mt-4 bg-territory-sun text-territory-ink hover:bg-territory-sun/90"
+                className="mt-4 bg-territory-brand text-territory-on-brand hover:bg-territory-brand-strong"
               >
                 <Link to={gastronomyPublicRoutes.home()}>Explorar gastronomia</Link>
               </Button>

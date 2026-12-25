@@ -177,7 +177,7 @@ function ConversationButton({
       onClick={onOpen}
       disabled={!profile.is_accepting_clients}
       className={cn(
-        "inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-territory-sun px-4 text-type-label font-bold text-territory-ink shadow-territory-highlight transition-colors hover:bg-territory-sun/85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-territory-brand disabled:cursor-not-allowed disabled:opacity-55 md:min-h-11",
+        "inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-territory-brand px-4 text-type-label font-bold text-territory-on-brand shadow-territory-highlight transition-colors hover:bg-territory-brand-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-territory-brand disabled:cursor-not-allowed disabled:opacity-55 md:min-h-11",
         className,
       )}
     >

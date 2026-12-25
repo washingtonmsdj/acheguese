@@ -371,7 +371,7 @@ export function EducationLeadForm({
 
       <Button
         type="submit"
-        className="w-full bg-territory-brand text-territory-on-image hover:bg-territory-brand/90"
+        className="w-full bg-territory-brand text-territory-on-brand hover:bg-territory-brand/90"
         disabled={isLoading}
       >
         {isLoading ? (

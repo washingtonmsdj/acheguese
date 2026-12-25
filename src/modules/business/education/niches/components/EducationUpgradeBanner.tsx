@@ -105,7 +105,7 @@ function BannerVariant({ config, onUpgrade, onDismiss }: VariantProps) {
               <Button
                 size="sm"
                 onClick={onUpgrade}
-                className="gap-1 bg-territory-brand text-territory-on-image hover:bg-territory-brand/90"
+                className="gap-1 bg-territory-brand text-territory-on-brand hover:bg-territory-brand/90"
               >
                 <Sparkles className="h-4 w-4" aria-hidden="true" />
                 Fazer upgrade
@@ -156,7 +156,7 @@ function CardVariant({ config, onUpgrade, onDismiss }: VariantProps) {
         <div className="mt-4 flex flex-wrap justify-center gap-2">
           <Button
             onClick={onUpgrade}
-            className="gap-2 bg-territory-brand text-territory-on-image hover:bg-territory-brand/90"
+            className="gap-2 bg-territory-brand text-territory-on-brand hover:bg-territory-brand/90"
           >
             <Sparkles className="h-4 w-4" aria-hidden="true" />
             Fazer upgrade
@@ -228,10 +228,10 @@ function getBannerConfig(
         title: 'Funcionalidade premium',
         message: `${featureName} está disponível apenas em planos pagos. Faça upgrade para desbloquear.`,
         showAction: true,
-        surfaceClassName: 'bg-territory-sun/12',
-        borderClassName: 'border-territory-sun/45',
+        surfaceClassName: 'bg-territory-brand/12',
+        borderClassName: 'border-territory-brand/45',
         iconClassName: 'text-territory-warning',
-        iconSurfaceClassName: 'bg-territory-sun/20',
+        iconSurfaceClassName: 'bg-territory-brand/20',
         titleClassName: 'text-territory-ink',
         messageClassName: 'text-territory-muted',
       };

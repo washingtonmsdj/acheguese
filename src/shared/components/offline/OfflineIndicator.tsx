@@ -1,166 +1,61 @@
-/* eslint-disable react-hooks/exhaustive-deps */
 import { useEffect, useRef, useState } from "react";
-import { WifiOff, Wifi, Download } from "lucide-react";
-import { DRIVER_STATUS } from "@/shared/types/constants";
-import { logger } from "@/shared/utils/logger";
+import { Wifi, WifiOff } from "lucide-react";
+
+const RESTORED_NOTICE_MS = 3000;
 
 function isNavigatorOnline(): boolean {
   return typeof navigator === "undefined" ? true : navigator.onLine;
 }
 
+/**
+ * Aviso de conexão: fica enquanto não há internet e confirma, por instantes,
+ * quando ela volta.
+ */
 export function OfflineIndicator() {
   const [isOnline, setIsOnline] = useState(isNavigatorOnline);
-  const [showIndicator, setShowIndicator] = useState(!isNavigatorOnline());
+  const [visible, setVisible] = useState(() => !isNavigatorOnline());
   const hideTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     const clearHideTimeout = () => {
-      if (!hideTimeoutRef.current) return;
-      clearTimeout(hideTimeoutRef.current);
+      if (hideTimeoutRef.current) clearTimeout(hideTimeoutRef.current);
       hideTimeoutRef.current = null;
     };
-
-    const scheduleHide = () => {
-      clearHideTimeout();
-      hideTimeoutRef.current = setTimeout(() => {
-        setShowIndicator(false);
-        hideTimeoutRef.current = null;
-      }, 3000);
-    };
-
     const handleOnline = () => {
+      clearHideTimeout();
       setIsOnline(true);
-      setShowIndicator(true);
-      scheduleHide();
+      setVisible(true);
+      hideTimeoutRef.current = setTimeout(
+        () => setVisible(false),
+        RESTORED_NOTICE_MS,
+      );
     };
-
     const handleOffline = () => {
       clearHideTimeout();
       setIsOnline(false);
-      setShowIndicator(true);
+      setVisible(true);
     };
 
-    window.addEventListener(DRIVER_STATUS.ONLINE, handleOnline);
-    window.addEventListener(DRIVER_STATUS.OFFLINE, handleOffline);
-
-    if (!isNavigatorOnline()) {
-      setShowIndicator(true);
-    }
-
+    window.addEventListener("online", handleOnline);
+    window.addEventListener("offline", handleOffline);
     return () => {
       clearHideTimeout();
-      window.removeEventListener(DRIVER_STATUS.ONLINE, handleOnline);
-      window.removeEventListener(DRIVER_STATUS.OFFLINE, handleOffline);
+      window.removeEventListener("online", handleOnline);
+      window.removeEventListener("offline", handleOffline);
     };
   }, []);
 
-  if (!showIndicator) return null;
+  if (!visible) return null;
 
+  const Icon = isOnline ? Wifi : WifiOff;
   return (
     <div
-      className={`fixed top-4 left-1/2 z-50 flex -translate-x-1/2 items-center gap-2 rounded-full px-4 py-2 text-white shadow-lg transition-[opacity,transform] duration-200 ${
-        isOnline ? "bg-green-500" : "bg-red-500"
-      }`}
       role="status"
       aria-live="polite"
+      className="pointer-events-none fixed left-1/2 top-[calc(env(safe-area-inset-top)+0.75rem)] z-[120] flex -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded-full bg-territory-ink px-4 py-2 text-[0.9375rem] font-medium text-territory-canvas shadow-lg"
     >
-      {isOnline ? (
-        <>
-          <Wifi className="h-4 w-4" />
-          <span className="text-sm font-medium">Conexão restaurada</span>
-        </>
-      ) : (
-        <>
-          <WifiOff className="h-4 w-4" />
-          <span className="text-sm font-medium">Você está offline</span>
-        </>
-      )}
-    </div>
-  );
-}
-
-export function OfflineBanner() {
-  const [isOnline, setIsOnline] = useState(isNavigatorOnline);
-
-  useEffect(() => {
-    const handleOnline = () => setIsOnline(true);
-    const handleOffline = () => setIsOnline(false);
-
-    window.addEventListener(DRIVER_STATUS.ONLINE, handleOnline);
-    window.addEventListener(DRIVER_STATUS.OFFLINE, handleOffline);
-
-    return () => {
-      window.removeEventListener(DRIVER_STATUS.ONLINE, handleOnline);
-      window.removeEventListener(DRIVER_STATUS.OFFLINE, handleOffline);
-    };
-  }, []);
-
-  if (isOnline) return null;
-
-  return (
-    <div className="border-b border-yellow-500/30 bg-yellow-500/10 px-4 py-2">
-      <div className="mx-auto flex max-w-7xl items-center justify-between">
-        <div className="flex items-center gap-2">
-          <WifiOff className="h-4 w-4 text-yellow-500" />
-          <span className="text-sm font-medium text-yellow-500">
-            Modo Offline - Alguns recursos podem estar limitados
-          </span>
-        </div>
-        <button
-          onClick={() => window.location.reload()}
-          className="text-xs text-yellow-500 underline hover:text-yellow-400"
-        >
-          Tentar reconectar
-        </button>
-      </div>
-    </div>
-  );
-}
-
-export function OfflineDataStatus() {
-  const [hasCachedData, setHasCachedData] = useState(false);
-  const [cacheSize, setCacheSize] = useState<string>("0 KB");
-
-  useEffect(() => {
-    checkCachedData();
-  }, []);
-
-  const checkCachedData = async () => {
-    try {
-      const cache = await caches.open("localconnect-critical-v1");
-      const keys = await cache.keys();
-
-      setHasCachedData(keys.length > 0);
-
-      if ("storage" in navigator && "estimate" in navigator.storage) {
-        const estimate = await navigator.storage.estimate();
-        const usage = estimate.usage || 0;
-        setCacheSize(formatBytes(usage));
-      }
-    } catch (error) {
-      logger.error("Error verify cache:", error);
-    }
-  };
-
-  const formatBytes = (bytes: number): string => {
-    if (bytes === 0) return "0 KB";
-    const k = 1024;
-    const sizes = ["Bytes", "KB", "MB", "GB"];
-    const i = Math.floor(Math.log(bytes) / Math.log(k));
-    const unit = sizes.at(Math.min(i, sizes.length - 1)) ?? "GB";
-    return `${Math.round((bytes / Math.pow(k, i)) * 100) / 100} ${unit}`;
-  };
-
-  return (
-    <div className="flex items-center gap-2 text-sm text-muted-foreground">
-      <Download className="h-4 w-4" />
-      <span>
-        {hasCachedData ? (
-          <>Dados offline: {cacheSize}</>
-        ) : (
-          <>Nenhum dado offline salvo</>
-        )}
-      </span>
+      <Icon className="h-4 w-4" aria-hidden="true" />
+      {isOnline ? "Internet de volta" : "Sem internet agora"}
     </div>
   );
 }

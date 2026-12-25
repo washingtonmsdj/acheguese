@@ -30,7 +30,7 @@ const suspiciousMojibakeTokens = [
 ] as const;
 
 const activeMvpCopyFiles = [
-  "src/app/pages/TerritoryEntryPage.tsx",
+  "src/app/pages/NordesteHomePage.tsx",
   "src/app/pages/TerritoryHomePage.tsx",
   "src/app/pages/TerritoryPortalPage.tsx",
   "src/app/pages/EmpresasLandingPage.tsx",
@@ -72,10 +72,5 @@ describe("active MVP copy regression", () => {
     expect(territoryHome).toContain('label: "Mapa"');
     expect(territoryHome).toContain('label: "Perto de mim"');
     expect(territoryHome).toContain('label: "Buscar"');
-
-    const entry = read("src/app/pages/TerritoryEntryPage.tsx");
-    expect(entry).toContain("Empresas, mapa, busca e o que está perto de você");
-    expect(entry).not.toContain("eventos");
-    expect(entry).not.toContain("serviços e histórias");
   });
 });

@@ -27,7 +27,6 @@ const QrResolverPage = lazy(() =>
     default: module.QrResolverPage,
   })),
 );
-const StatusPage = lazy(() => import("@/app/pages/StatusPage"));
 const NotFoundPage = lazy(() => import("@/app/pages/NotFound"));
 const LoginPage = lazy(() => import("@/app/pages/LoginPage"));
 const EmailChangeConfirmationPage = lazy(
@@ -94,7 +93,6 @@ export function AppRoutes() {
     <Routes>
       <Route path="/" element={<RootRouteEntry />} />
       <Route path="/q/:token" element={<QrResolverPage />} />
-      <Route path="/status" element={<StatusPage />} />
 
       <Route path={AUTH_PATHS.login} element={<LoginRoute />} />
       <Route

@@ -5,45 +5,10 @@ import {
   readBodyText,
 } from "./support/publicRouteAssertions";
 
-// Onda E2E 18: superfície nova — a landing de estado /:state
-// RESOLVIDA, com backend simulado por fixture de PostgREST
-// (interceptação de rota do Playwright sobre /rest/v1/locations).
-// As ondas 16/17 provaram /ba e /zz SEM backend: as duas caem no
-// NotFound honesto. Faltava o complemento — com a consulta
-// respondida, a landing de verdade aparece:
-//
-// - getStateData('br', slug): linha de `locations` com
-//   geographic_path=/br/<slug>, type=state (maybeSingle);
-// - getActiveCitiesByState(stateId): cidades type=city,
-//   status=active, parent_id=stateId, filtradas por
-//   isTerritoryVisibleInLanding (metadata vazia = visível);
-// - por cidade, contagem de bairros via HEAD count=exact.
-//
-// A fixture responde exatamente esse contrato (sonda da onda,
-// logs e2e-onda18-run1*-sonda.log, Chromium real contra o preview
-// do dist em cache):
-//
-// 1. /ba resolvida: H1 "Bahia", "1 cidade disponível", seção
-//    "Cidades ativas" com o botão "Salvador" e a nota "Em breve
-//    em mais cidades de Bahia" — e NENHUM traço do NotFound.
-// 2. /zz com backend: o PostgREST responde 406/PGRST116 (0 linhas
-//    pro maybeSingle) e a página cai no MESMO NotFound honesto
-//    das ondas 16/17 — a fixture discrimina; estado desconhecido
-//    não vira landing só porque agora há backend.
-// 3. /ba com o estado INATIVO na fixture (status != 'active'):
-//    a página trata como não-encontrado (guarda explícita do
-//    StateLandingPage) — estado que existe mas não está ativo
-//    não ganha landing pública.
-//
-// Limitação declarada da fixture: a contagem de bairros viaja no
-// header Content-Range da resposta HEAD, e o route.fulfill do
-// Playwright NÃO entrega esse header à página (provado na sonda:
-// fetch HEAD na página lê content-range = null). Sem o header, o
-// supabase-js devolve count nulo e o district_count assenta em 0
-// — por isso o cartão da cidade mostra "Cidade inteira" nesta
-// fixture. É artefato do transporte da fixture, não contrato do
-// produto: a spec trava o cartão por nome da cidade e NÃO trava
-// o texto de bairros em nenhum dos dois sentidos.
+// /:state com o banco respondido por fixture (interceptação do Playwright em
+// /rest/v1/locations):
+// 1. /ba ativa mostra a landing com as cidades;
+// 2. /zz e estado inativo são "não encontrado", nunca uma landing inventada.
 
 const STATE_ID = "11111111-1111-4111-8111-111111111111";
 const CITY_ID = "22222222-2222-4222-8222-222222222222";
@@ -105,17 +70,24 @@ async function installLocationsFixture(
         }),
       });
     }
-    if (type === "eq.city") {
+    if (type?.includes("city")) {
       return route.fulfill({
         status: 200,
         contentType: "application/json",
         body: JSON.stringify([cityRow]),
       });
     }
-    if (type === "eq.district") {
-      // Contagem HEAD: o Content-Range não atravessa o fulfill
-      // (limitação declarada no cabeçalho); responde 200 vazio.
-      return route.fulfill({ status: 200, body: "" });
+    if (type?.includes("district")) {
+      // Contagem por HEAD: o Content-Range só chega à página se exposto (CORS).
+      return route.fulfill({
+        status: 200,
+        headers: {
+          "access-control-allow-origin": "*",
+          "access-control-expose-headers": "content-range",
+          "content-range": "0-3/4",
+        },
+        body: "",
+      });
     }
     return route.fulfill({
       status: 200,
@@ -136,27 +108,23 @@ test.describe("state landing with a PostgREST fixture", () => {
 
     await expect
       .poll(async () => readBodyText(page), { timeout: 120_000 })
-      .toMatch(/Cidades ativas/i);
+      .toMatch(/1 cidade no Achegue-se/i);
     const text = await readBodyText(page);
-    expect(text).toMatch(/1 cidade disponível/i);
-    expect(text).toMatch(/Em breve em mais cidades de Bahia/i);
+    expect(text).toMatch(/Outras cidades de Bahia entram aos poucos/i);
     // A landing resolvida não carrega nenhum traço do NotFound.
     expect(text).not.toMatch(/Página não encontrada/i);
-    expect(text).not.toMatch(/ERRO 404/i);
-    expect(text).not.toMatch(/Nenhuma cidade disponível/i);
+    expect(text).not.toMatch(/Ainda não há cidade no ar/i);
     expect(page.url()).toContain("/ba");
 
     await expect(
       page.getByRole("heading", { name: "Bahia" }),
     ).toBeVisible({ timeout: 30_000 });
-    // O nome acessível do cartão inclui o subtítulo da cidade
-    // (o seletor "Cidade: salvador" da casca também casaria
-    // /Salvador/ sozinho — violação de strict mode medida).
+    // O nome acessível da linha inclui o subtítulo da cidade.
     await expect(
-      page.getByRole("button", { name: /Salvador Cidade inteira/i }),
+      page.getByRole("link", { name: /Salvador 4 bairros/i }),
     ).toBeVisible({ timeout: 30_000 });
     await expect
-      .poll(() => hasMainLandmark(page, "main#main-content"), {
+      .poll(() => hasMainLandmark(page, "main"), {
         timeout: 30_000,
       })
       .toBe(true);
@@ -172,11 +140,9 @@ test.describe("state landing with a PostgREST fixture", () => {
       .poll(async () => readBodyText(page), { timeout: 120_000 })
       .toMatch(/Página não encontrada/i);
     const text = await readBodyText(page);
-    expect(text).toMatch(/ERRO 404/i);
     // Com backend respondendo, o slug desconhecido continua sem
     // landing: nada de cidades nem do código como título.
-    expect(text).not.toMatch(/Cidades ativas/i);
-    expect(text).not.toMatch(/cidade disponível/i);
+    expect(text).not.toMatch(/cidades? no Achegue-se/i);
     expect(page.url()).toContain("/zz");
 
     await expect(
@@ -197,10 +163,8 @@ test.describe("state landing with a PostgREST fixture", () => {
       .poll(async () => readBodyText(page), { timeout: 120_000 })
       .toMatch(/Página não encontrada/i);
     const text = await readBodyText(page);
-    expect(text).toMatch(/ERRO 404/i);
     // Estado que existe mas não está ativo não ganha landing.
-    expect(text).not.toMatch(/Cidades ativas/i);
-    expect(text).not.toMatch(/cidade disponível/i);
+    expect(text).not.toMatch(/cidades? no Achegue-se/i);
     expect(page.url()).toContain("/ba");
 
     await expect(

@@ -37,20 +37,15 @@ describe("notifications mutation feedback SSOT", () => {
   it("surfaces mutation failure through an accessible local alert", () => {
     expect(center).toContain("{mutationError ? (");
     expect(center).toContain('role="alert"');
-    expect(center).toContain("<p>{mutationError}</p>");
-    expect(center).toContain("border-territory-error/30");
+    expect(center).toMatch(/role="alert"\s*>\s*\{mutationError\}/);
     expect(center).toContain("bg-territory-error/10");
     expect(center).toContain("text-territory-error");
     expect(center).toContain("enableToast: false");
   });
 
   it("keeps inbox action controls at the canonical mobile touch-target size", () => {
-    expect(item).toContain(
-      'className="h-11 w-11 text-territory-muted hover:bg-territory-raised hover:text-territory-ink"',
-    );
-    expect(item).not.toContain(
-      'className="h-8 w-8 text-territory-muted hover:bg-territory-raised hover:text-territory-ink"',
-    );
+    expect(item).toContain("h-11 w-11 rounded-full");
+    expect(item).not.toMatch(/\bh-[89] w-[89]\b/);
     expect(item).toContain('aria-label="Marcar notificação como lida"');
     expect(item).toContain('aria-label="Remover notificação"');
   });

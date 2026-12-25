@@ -71,8 +71,8 @@ describe("public paused monetization boundary", () => {
     "src/app/routes/sections/AppLayoutRoutes.tsx",
     "utf8",
   );
-  const appTopbar = readFileSync(
-    "src/app/components/navigation/AppTopbar.tsx",
+  const pageHeader = readFileSync(
+    "src/app/components/navigation/AppPageHeader.tsx",
     "utf8",
   );
   const centralHeader = readFileSync(
@@ -175,11 +175,7 @@ describe("public paused monetization boundary", () => {
     expect(businessHub).not.toContain("isLaunchSurfaceEnabled");
     expect(businessHub).not.toContain("@/app/config");
     expect(businessHub).toContain("{billingEnabled ? (");
-    expect(appTopbar).toContain(
-      'const showBilling = isProductModuleEnabled("billing")',
-    );
-    expect(appTopbar).not.toContain("isLaunchSurfaceEnabled");
-    expect(appTopbar).toContain("{showBilling ? (");
+    expect(pageHeader).not.toMatch(/billing|plano/i);
     expect(centralHeader).not.toContain("isLaunchSurfaceEnabled");
     expect(centralHeader).not.toContain("@/app/config");
     expect(centralHeader).toContain("{billingEnabled ? (");

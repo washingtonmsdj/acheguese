@@ -23,12 +23,12 @@ export const NICHE_ICONS: Record<string, LucideIcon> = {
 
 export const NICHE_ACCENT: Record<string, string> = {
   regular_school: 'from-territory-brand/90 to-territory-brand/70',
-  daycare: 'from-territory-sun/90 to-territory-warning/80',
+  daycare: 'from-territory-brand/90 to-territory-warning/80',
   language_school: 'from-territory-success/90 to-territory-success/70',
-  prep_course: 'from-territory-warning/90 to-territory-sun/80',
+  prep_course: 'from-territory-warning/90 to-territory-brand/80',
   technical_school: 'from-territory-info/90 to-territory-brand/80',
   tutoring_center: 'from-territory-info/90 to-territory-info/70',
-  music_school: 'from-territory-brand/85 to-territory-sun/75',
+  music_school: 'from-territory-brand/85 to-territory-brand/75',
   sports_school: 'from-territory-success/90 to-territory-brand/75',
 };
 

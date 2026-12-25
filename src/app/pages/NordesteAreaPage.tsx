@@ -1,5 +1,5 @@
-import { useEffect } from "react";
 import { Link, Navigate, useSearchParams } from "react-router-dom";
+import { SEO } from "@/shared/components/seo/SEO";
 import { AgendaSection } from "./NordesteAgenda";
 import { CulturaSection } from "./NordesteCultura";
 import {
@@ -85,21 +85,17 @@ export default function NordesteAreaPage({ area }: { area: string }) {
   const valid = isAreaSlug(area);
   const meta = valid ? getArea(area) : null;
 
-  useEffect(() => {
-    if (!meta) return;
-    const previous = document.title;
-    document.title = `${meta.title} · ${COMMUNITY_SHORT} | Achegue-se`;
-    return () => {
-      document.title = previous;
-    };
-  }, [meta]);
-
   if (!valid || !meta) return <Navigate to={NORDESTE_HOME} replace />;
 
   const others = AREAS.filter((a) => a.slug !== meta.slug);
 
   return (
     <NordesteShell current={meta.slug} crumb={meta.label}>
+      <SEO
+        title={`${meta.title} · ${COMMUNITY_SHORT}`}
+        description={meta.lead}
+        url={areaPath(meta.slug)}
+      />
       {meta.slug === "gastronomia" ? null : (
       <section className={`nh-area-hero nh-area-hero--${meta.slug} community-cover`} aria-labelledby="nh-area-title">
         <div className="nh-container">

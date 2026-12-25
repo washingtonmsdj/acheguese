@@ -1,64 +1,125 @@
 import type { ReactNode } from "react";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, ChevronRight } from "lucide-react";
+import { Link } from "react-router-dom";
 
-import { Button } from "@/shared/components/ui/button";
+import { PublicBrandHeader } from "@/app/components/navigation/PublicBrandHeader";
+import { LAUNCH_URLS } from "@/core/routing/config/territory";
+import {
+  DATA_PROTECTION_CONTACT_PATH,
+  PRIVACY_POLICY_PATH,
+  SUPPORT_PATH,
+  TERMS_OF_SERVICE_PATH,
+} from "@/shared/constants/legal";
+import "@/core/community-feed/styles/communityIdentity.css";
+import "./PublicInfoPageShell.css";
 
-type PublicInfoPageShellWidth = "standard" | "wide";
+type InfoSubject =
+  | "pergunta"
+  | "recomendacao"
+  | "favor"
+  | "evento"
+  | "desapego"
+  | "civic_report";
 
 interface PublicInfoPageShellProps {
-  readonly eyebrow: string;
   readonly title: string;
   readonly description: string;
+  /** Cor da página, a mesma das casas do morro. */
+  readonly subject: InfoSubject;
   readonly onBack: () => void;
   readonly children: ReactNode;
-  readonly width?: PublicInfoPageShellWidth;
 }
 
+const HEADER_URLS = {
+  nearby: LAUNCH_URLS.nearby,
+  business: LAUNCH_URLS.business,
+  map: LAUNCH_URLS.map,
+  search: LAUNCH_URLS.search,
+};
+
+const FOOTER_LINKS = [
+  { label: "Sobre", to: "/sobre" },
+  { label: "Como funciona", to: "/como-funciona" },
+  { label: "Contato", to: SUPPORT_PATH },
+  { label: "Termos", to: TERMS_OF_SERVICE_PATH },
+  { label: "Privacidade", to: PRIVACY_POLICY_PATH },
+  { label: "Seus dados", to: DATA_PROTECTION_CONTACT_PATH },
+] as const;
+
+/** Páginas de leitura: sobre, como funciona, contato, termos, privacidade e dados. */
 export function PublicInfoPageShell({
-  eyebrow,
   title,
   description,
+  subject,
   onBack,
   children,
-  width = "standard",
 }: PublicInfoPageShellProps) {
-  const maxWidthClass = width === "wide" ? "max-w-6xl" : "max-w-5xl";
-
   return (
-    <div className="min-h-screen bg-[radial-gradient(circle_at_top_left,hsl(var(--territory-brand)/0.08),transparent_26%),linear-gradient(180deg,hsl(var(--territory-canvas)),hsl(var(--territory-surface-raised)/0.26))] text-territory-ink">
-      <main
-        id="main-content"
-        tabIndex={-1}
-        className={`mx-auto w-full ${maxWidthClass} px-4 pb-[max(2.5rem,env(safe-area-inset-bottom))] pt-4 focus:outline-none sm:px-6 sm:pt-6 lg:px-8`}
-      >
-        <div className="sticky top-0 z-20 -mx-4 mb-5 border-b border-territory-border/60 bg-territory-canvas/90 px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] backdrop-blur sm:static sm:mx-0 sm:mb-6 sm:rounded-3xl sm:border sm:bg-territory-surface/85 sm:px-5 sm:shadow-sm">
-          <div className="flex items-start gap-3">
-            <Button
-              variant="ghost"
-              size="icon"
-              className="h-11 w-11 shrink-0 rounded-full text-territory-muted focus-visible:ring-2 focus-visible:ring-territory-brand focus-visible:ring-offset-2 focus-visible:ring-offset-territory-canvas hover:bg-territory-raised hover:text-territory-ink"
-              onClick={onBack}
-              type="button"
-              aria-label="Voltar"
-            >
-              <ArrowLeft className="h-5 w-5" aria-hidden="true" />
-            </Button>
-            <div className="min-w-0">
-              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-territory-muted">
-                {eyebrow}
-              </p>
-              <h1 className="text-balance break-words text-xl font-bold leading-tight tracking-tight text-territory-ink sm:text-2xl">
-                {title}
-              </h1>
-              <p className="mt-1 text-xs text-territory-muted sm:text-sm">
-                {description}
-              </p>
-            </div>
+    <div className="info-page community-subject" data-subject={subject}>
+      <PublicBrandHeader urls={HEADER_URLS} />
+      <main id="main-content" tabIndex={-1}>
+        <header className="info-cover community-cover">
+          <div className="info-wrap">
+            <button type="button" className="info-back" onClick={onBack}>
+              <ArrowLeft aria-hidden="true" />
+              Voltar
+            </button>
+            <h1>{title}</h1>
+            <p>{description}</p>
           </div>
-        </div>
-
-        {children}
+        </header>
+        <div className="info-wrap info-body">{children}</div>
       </main>
+      <footer className="info-footer">
+        <nav className="info-wrap" aria-label="Páginas do Achegue-se">
+          {FOOTER_LINKS.map((link) => (
+            <Link key={link.to} to={link.to}>
+              {link.label}
+            </Link>
+          ))}
+        </nav>
+      </footer>
     </div>
+  );
+}
+
+export function InfoSection({
+  title,
+  id,
+  children,
+}: {
+  title: string;
+  id?: string;
+  children: ReactNode;
+}) {
+  return (
+    <section id={id} className="info-section">
+      <h2>{title}</h2>
+      {children}
+    </section>
+  );
+}
+
+export interface InfoLink {
+  label: string;
+  detail?: string;
+  to: string;
+}
+
+export function InfoLinks({ links }: { links: readonly InfoLink[] }) {
+  return (
+    <ul className="info-links">
+      {links.map((link) => (
+        <li key={link.to}>
+          <Link to={link.to}>
+            <span>
+              <strong>{link.label}</strong>
+              {link.detail ? <small>{link.detail}</small> : null}
+            </span>
+            <ChevronRight aria-hidden="true" />
+          </Link>
+        </li>
+      ))}
+    </ul>
   );
 }

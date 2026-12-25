@@ -110,10 +110,8 @@ describe("account settings concept contract", () => {
     expect(overview).toContain("Meus perfis");
     expect(overview).toContain("Sair da conta");
     expect(overview).toContain("<ManagedProfilesPanel />");
-    expect(overview).toContain("Recursos adicionais da conta");
-    expect(overview).toContain("{children}");
-    expect(overview).toContain("navigate(ACCOUNT_PATHS.addresses)");
-    expect(overview).toContain("navigate(ACCOUNT_PATHS.profiles)");
+    expect(overview).toContain("to={ACCOUNT_PATHS.addresses}");
+    expect(overview).toContain("to={ACCOUNT_PATHS.profiles}");
   });
 
   it("uses real multi-profile state for the managed profiles concept surface", () => {
@@ -127,7 +125,7 @@ describe("account settings concept contract", () => {
     expect(managedProfiles).toContain("profile.is_public === true");
     expect(managedProfiles).toContain('type="search"');
     expect(managedProfiles).toContain('role="group"');
-    expect(managedProfiles).toContain('aria-pressed={selected}');
+    expect(managedProfiles).toMatch(/aria-pressed=\{/);
     expect(managedProfiles).not.toContain('role="tablist"');
     expect(managedProfiles).not.toContain('aria-selected={selected}');
     expect(managedProfiles).toContain("Limpar filtros");
@@ -198,8 +196,8 @@ describe("account settings concept contract", () => {
     expect(addresses).toContain("<AccountSettingsShell");
     expect(addresses).toContain('title="Endereços e território"');
     expect(addresses).toContain("<ResidenceManager />");
-    expect(addresses).toContain("Seu endereço detalhado permanece privado");
-    expect(addresses).toContain("Abrir Central profissional");
+    expect(addresses).toContain("Rua, número e referências ficam só com você.");
+    expect(addresses).toContain("Endereço da sua empresa");
     expect(addresses).not.toContain("useAppUrls");
     expect(addresses).not.toContain("ArrowLeft");
   });
@@ -280,10 +278,9 @@ describe("account settings concept contract", () => {
   it("scopes exclusive shell ownership to every migrated account route", () => {
     expect(appLayout).toContain("ACCOUNT_SETTINGS_SHELL_PATHS");
     expect(appLayout).toContain("accountUsesSettingsShell");
-    expect(appLayout).toContain('id={accountUsesSettingsShell ? undefined : "main-content"}');
+    expect(appLayout).toContain("{accountUsesSettingsShell ? null : <AppPageHeader />}");
     expect(appLayout).not.toContain("conceptAccountPreview");
-    expect(appLayout).toContain("hideDesktop={accountUsesSettingsShell}");
-    expect(appLayout).toContain("accountUsesSettingsShell && !isAccountOverview");
+    expect(appLayout).toContain("!accountUsesSettingsShell || isAccountOverview");
     expect(accountRoutes).toContain("ACCOUNT_PATHS.addresses");
   });
 });

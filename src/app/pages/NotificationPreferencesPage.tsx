@@ -80,7 +80,7 @@ function PreferenceRow({
         <Label htmlFor={id} className="text-sm font-semibold text-territory-ink">
           {label}
         </Label>
-        <p className="mt-0.5 hidden text-xs leading-4 text-territory-muted lg:block">{description}</p>
+        <p className="mt-0.5 hidden text-sm leading-5 text-territory-muted lg:block">{description}</p>
       </div>
       <Switch
         id={id}
@@ -203,7 +203,7 @@ export default function NotificationPreferencesPage() {
       <>
         <div className="grid gap-3 sm:grid-cols-2">
           <div>
-            <Label htmlFor={startId} className="text-xs font-semibold text-territory-muted">Início</Label>
+            <Label htmlFor={startId} className="text-[0.8125rem] font-semibold text-territory-muted">Início</Label>
             <input
               id={startId}
               type="time"
@@ -215,7 +215,7 @@ export default function NotificationPreferencesPage() {
             />
           </div>
           <div>
-            <Label htmlFor={endId} className="text-xs font-semibold text-territory-muted">Fim</Label>
+            <Label htmlFor={endId} className="text-[0.8125rem] font-semibold text-territory-muted">Fim</Label>
             <input
               id={endId}
               type="time"
@@ -230,7 +230,7 @@ export default function NotificationPreferencesPage() {
 
         {quietHoursActive ? (
           <fieldset className="mt-4">
-            <legend className="text-xs font-semibold text-territory-muted">Dias</legend>
+            <legend className="text-[0.8125rem] font-semibold text-territory-muted">Dias</legend>
             <div className="mt-2 flex flex-wrap gap-2">
               {QUIET_DAY_OPTIONS.map((day) => {
                 const selected = selectedQuietDays.includes(day.value);
@@ -244,7 +244,7 @@ export default function NotificationPreferencesPage() {
                     className={cn(
                       "min-h-10 min-w-12 rounded-xl border px-3 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-territory-brand",
                       selected
-                        ? "border-territory-brand bg-territory-brand text-territory-on-image"
+                        ? "border-territory-brand bg-territory-brand text-territory-on-brand"
                         : "border-territory-border bg-territory-surface text-territory-ink hover:border-territory-brand/50",
                     )}
                   >
@@ -257,11 +257,11 @@ export default function NotificationPreferencesPage() {
         ) : null}
 
         {quietHoursPairInvalid ? (
-          <p id={errorId} className="mt-2 text-xs font-medium text-destructive" role="alert">
+          <p id={errorId} className="mt-2 text-[0.8125rem] font-medium text-destructive" role="alert">
             Informe início e fim do horário silencioso, ou deixe os dois campos vazios.
           </p>
         ) : quietDaysInvalid ? (
-          <p className="mt-2 text-xs font-medium text-destructive" role="alert">
+          <p className="mt-2 text-[0.8125rem] font-medium text-destructive" role="alert">
             Selecione pelo menos um dia para aplicar o horário de silêncio.
           </p>
         ) : null}
@@ -301,8 +301,8 @@ export default function NotificationPreferencesPage() {
       >
         <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
           <div className="grid gap-4 lg:block lg:rounded-2xl lg:border lg:border-territory-border lg:bg-territory-surface lg:px-5 lg:py-4">
-            <section className="rounded-2xl border border-territory-border bg-territory-surface px-4 py-3 sm:px-5 sm:py-4 lg:rounded-none lg:border-0 lg:bg-transparent lg:px-0 lg:py-0">
-              <h2 className="font-heading text-sm font-bold text-territory-ink lg:text-base">Canais<span className="hidden lg:inline"> de notificação</span></h2>
+            <section className="acc-section lg:rounded-none lg:border-0 lg:bg-transparent lg:px-0 lg:py-0">
+              <h2 className="font-heading text-sm font-semibold text-territory-ink lg:text-base">Canais<span className="hidden lg:inline"> de notificação</span></h2>
               <div className="mt-1 lg:mt-2">
                 <PreferenceRow
                   id="email"
@@ -323,21 +323,21 @@ export default function NotificationPreferencesPage() {
               </div>
             </section>
 
-            <section className="rounded-2xl border border-territory-border bg-territory-surface p-4 sm:p-5 lg:mt-2 lg:rounded-none lg:border-0 lg:border-t lg:bg-transparent lg:px-0 lg:pb-0 lg:pt-3">
+            <section className="acc-section lg:mt-2 lg:rounded-none lg:border-0 lg:border-t lg:bg-transparent lg:px-0 lg:pb-0 lg:pt-3">
               <div className="flex items-start gap-3">
                 <span className="flex h-9 w-9 shrink-0 items-center justify-center text-territory-ink lg:rounded-xl lg:bg-territory-brand/10 lg:text-territory-brand">
                   <MonitorSmartphone className="h-5 w-5" aria-hidden="true" />
                 </span>
                 <div className="min-w-0 flex-1">
-                  <h2 className="font-heading text-sm font-bold text-territory-ink lg:text-base">Neste dispositivo</h2>
-                  <p className="mt-0.5 text-xs leading-4 text-territory-muted">Permissão e inscrição deste navegador.</p>
+                  <h2 className="font-heading text-sm font-semibold text-territory-ink lg:text-base">Neste dispositivo</h2>
+                  <p className="mt-0.5 text-sm leading-5 text-territory-muted">Permissão e inscrição deste navegador.</p>
                 </div>
               </div>
 
               <div className="mt-3"><PushNotificationSettings /></div>
 
               <details className="group mt-3 rounded-xl border border-territory-border bg-territory-surface">
-                <summary className="flex min-h-10 cursor-pointer list-none items-center gap-2 px-3 py-2 text-xs font-semibold text-territory-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-territory-brand [&::-webkit-details-marker]:hidden">
+                <summary className="flex min-h-10 cursor-pointer list-none items-center gap-2 px-3 py-2 text-[0.8125rem] font-semibold text-territory-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-territory-brand [&::-webkit-details-marker]:hidden">
                   <Bell className="h-4 w-4 shrink-0" aria-hidden="true" />
                   <span className="flex-1">Preferência de push da conta</span>
                   <ChevronDown className="h-4 w-4 shrink-0 text-territory-muted transition-transform group-open:rotate-180" aria-hidden="true" />
@@ -357,7 +357,7 @@ export default function NotificationPreferencesPage() {
           </div>
 
           <Surface className="px-4 py-3 sm:px-5 sm:py-4">
-            <h2 className="font-heading text-sm font-bold text-territory-ink lg:text-base">Tipos de aviso<span className="hidden lg:inline"> / notificação</span></h2>
+            <h2 className="font-heading text-sm font-semibold text-territory-ink lg:text-base">Tipos de aviso<span className="hidden lg:inline"> / notificação</span></h2>
             <div className="mt-1 lg:mt-2">
               <PreferenceRow
                 id="transactional"
@@ -396,7 +396,7 @@ export default function NotificationPreferencesPage() {
         </div>
 
         <div className="mt-4 lg:hidden">
-          <h2 className="mb-2 font-heading text-sm font-bold text-territory-ink">Horário de silêncio</h2>
+          <h2 className="mb-2 font-heading text-sm font-semibold text-territory-ink">Horário de silêncio</h2>
           <details
             className="group rounded-2xl border border-territory-border bg-territory-surface"
             open={quietHoursInvalid || undefined}
@@ -410,8 +410,8 @@ export default function NotificationPreferencesPage() {
               {renderQuietHoursControls("mobile")}
             </div>
           </details>
-          <p className="mt-1 px-1 text-xs text-territory-muted">Horário local do dispositivo.</p>
-          {renderSaveButton("mt-4 min-h-12 w-full bg-territory-sun text-territory-ink hover:bg-territory-sun/90 disabled:bg-territory-raised disabled:text-territory-muted")}
+          <p className="mt-1 px-1 text-[0.8125rem] text-territory-muted">Horário local do dispositivo.</p>
+          {renderSaveButton("mt-4 min-h-12 w-full bg-territory-brand text-territory-on-brand hover:bg-territory-brand-strong disabled:bg-territory-raised disabled:text-territory-muted")}
         </div>
 
         <Surface className="mt-4 hidden p-4 sm:p-5 lg:block">
@@ -420,8 +420,8 @@ export default function NotificationPreferencesPage() {
               <Clock3 className="h-5 w-5" aria-hidden="true" />
             </span>
             <div className="min-w-0 flex-1">
-              <h2 className="font-heading text-base font-bold text-territory-ink">Horário de silêncio</h2>
-              <p className="mt-0.5 text-xs text-territory-muted">Defina quando avisos não urgentes devem ficar em silêncio.</p>
+              <h2 className="font-heading text-base font-semibold text-territory-ink">Horário de silêncio</h2>
+              <p className="mt-0.5 text-[0.8125rem] text-territory-muted">Defina quando avisos não urgentes devem ficar em silêncio.</p>
             </div>
           </div>
           <div className="mt-4">{renderQuietHoursControls("desktop")}</div>
@@ -453,7 +453,7 @@ export default function NotificationPreferencesPage() {
         </details>
 
         <div className="hidden lg:block">
-          {renderSaveButton("mt-4 ml-auto flex min-h-12 w-auto min-w-44 bg-territory-sun text-territory-ink hover:bg-territory-sun/90 disabled:bg-territory-raised disabled:text-territory-muted")}
+          {renderSaveButton("mt-4 ml-auto flex min-h-12 w-auto min-w-44 bg-territory-brand text-territory-on-brand hover:bg-territory-brand-strong disabled:bg-territory-raised disabled:text-territory-muted")}
         </div>
       </AccountSettingsShell>
     </>

@@ -49,7 +49,7 @@ export function SettingsTab({ onEditBusiness, headingLevel: Heading = "h2" }: Se
           </p>
           <Button
             onClick={onEditBusiness}
-            className="w-full gap-2 bg-territory-sun text-territory-ink hover:bg-territory-sun/90 sm:w-auto"
+            className="w-full gap-2 bg-territory-brand text-territory-on-brand hover:bg-territory-brand-strong sm:w-auto"
           >
             Editar dados da empresa
             <ArrowRight className="h-4 w-4" />

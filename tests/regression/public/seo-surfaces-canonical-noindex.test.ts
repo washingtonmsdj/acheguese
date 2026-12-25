@@ -4,24 +4,35 @@ import { describe, expect, it } from "vitest";
 const read = (p: string) => readFileSync(p, "utf8");
 
 const PUBLIC_PAGES: ReadonlyArray<readonly [string, string]> = [
-  ["src/app/pages/TerritoryEntryPage.tsx", "/"],
   ["src/app/pages/AboutPage.tsx", "/sobre"],
   ["src/app/pages/ComoFuncionaPage.tsx", "/como-funciona"],
   ["src/app/pages/ContactPage.tsx", "/contato"],
   ["src/app/pages/DPOContactPage.tsx", "/dpo"],
   ["src/app/pages/PrivacidadePage.tsx", "/privacidade"],
   ["src/app/pages/TermosPage.tsx", "/termos"],
-  ["src/app/pages/StatusPage.tsx", "/status"],
 ];
 
 const NOINDEX_PAGES = [
   "src/app/pages/NotFound.tsx",
   "src/app/pages/ResetPasswordPage.tsx",
   "src/app/pages/NotificationPreferencesPage.tsx",
-  "src/app/pages/OfflineSettingsPage.tsx",
   "src/app/pages/PrivacySettingsPage.tsx",
   "src/app/pages/ProfileSettingsPage.tsx",
 ];
+
+describe("SEO do portal na raiz", () => {
+  it("início, áreas e estabelecimento emitem canonical próprio", () => {
+    expect(read("src/app/pages/NordesteHomePage.tsx")).toContain(
+      "url={NORDESTE_HOME}",
+    );
+    expect(read("src/app/pages/NordesteAreaPage.tsx")).toContain(
+      "url={areaPath(meta.slug)}",
+    );
+    expect(read("src/app/pages/NordesteRestaurant.tsx")).toContain(
+      "url={placePath(place)}",
+    );
+  });
+});
 
 describe("SEO superfícies registry + canonical + noindex (onda 7)", () => {
   it("index.html não tem canonical estático vazando pra toda rota SPA", () => {

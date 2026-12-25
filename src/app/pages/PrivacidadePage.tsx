@@ -1,22 +1,15 @@
 import { SEO } from "@/shared/components/seo/SEO";
-import {
-  Bell,
-  Database,
-  Eye,
-  Globe,
-  Lock,
-  Mail,
-  Shield,
-  UserCheck,
-} from "lucide-react";
-import { Link, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 
-import { PublicInfoPageShell } from "@/app/components/public/PublicInfoPageShell";
+import {
+  InfoLinks,
+  InfoSection,
+  PublicInfoPageShell,
+} from "@/app/components/public/PublicInfoPageShell";
 import { COMMUNITY_GUIDELINES_PATH } from "@/core/legal/termsOfService";
 
 const POLICY_SECTIONS = [
   {
-    icon: Shield,
     title: "1. Introdução e controlador dos dados",
     paragraphs: [
       "Esta Política de Privacidade descreve como o Achegue-se coleta, usa, armazena, compartilha e protege os dados pessoais dos usuários, em conformidade com a LGPD e demais normas aplicáveis.",
@@ -25,7 +18,6 @@ const POLICY_SECTIONS = [
     ],
   },
   {
-    icon: Database,
     title: "2. Dados coletados",
     paragraphs: [
       "Podemos tratar dados de cadastro, como nome, handle, e-mail, senha, estado, cidade e bairro.",
@@ -34,7 +26,6 @@ const POLICY_SECTIONS = [
     ],
   },
   {
-    icon: Eye,
     title: "3. Finalidades do tratamento",
     paragraphs: [
       "Os dados são usados para criar e gerenciar a conta, autenticar o usuário, operar os serviços contratados e enviar comunicações necessárias ao funcionamento da plataforma.",
@@ -43,7 +34,6 @@ const POLICY_SECTIONS = [
     ],
   },
   {
-    icon: UserCheck,
     title: "4. Compartilhamento de dados",
     paragraphs: [
       "Não vendemos dados pessoais para terceiros com finalidade de marketing.",
@@ -52,7 +42,6 @@ const POLICY_SECTIONS = [
     ],
   },
   {
-    icon: Lock,
     title: "5. Segurança dos dados",
     paragraphs: [
       "Adotamos medidas técnicas e organizacionais para proteger os dados contra acesso indevido, destruição, perda, alteração ou divulgação não autorizada.",
@@ -61,7 +50,6 @@ const POLICY_SECTIONS = [
     ],
   },
   {
-    icon: UserCheck,
     title: "6. Direitos do titular",
     paragraphs: [
       "Nos termos da LGPD, o titular pode solicitar confirmação de tratamento, acesso, correção, anonimização, bloqueio, exclusão, portabilidade e informações sobre compartilhamento.",
@@ -70,7 +58,6 @@ const POLICY_SECTIONS = [
     ],
   },
   {
-    icon: Bell,
     title: "7. Cookies e tecnologias similares",
     paragraphs: [
       "Utilizamos cookies e tecnologias equivalentes para autenticação, continuidade de sessão, preferências de exibição e mediação de desempenho.",
@@ -78,7 +65,6 @@ const POLICY_SECTIONS = [
     ],
   },
   {
-    icon: Globe,
     title: "8. Transferência internacional de dados",
     paragraphs: [
       "Alguns dados podem ser processados fora do Brasil, inclusive em provedores internacionais de infraestrutura e serviços de nuvem.",
@@ -86,7 +72,6 @@ const POLICY_SECTIONS = [
     ],
   },
   {
-    icon: Database,
     title: "9. Retenção de dados",
     paragraphs: [
       "Os dados são mantidos pelo tempo necessário para cumprir as finalidades desta política, respeitando obrigações legais, prazos de segurança e necessidades legítimas da operação.",
@@ -94,7 +79,6 @@ const POLICY_SECTIONS = [
     ],
   },
   {
-    icon: Mail,
     title: "10. Contato e encarregado de dados",
     paragraphs: [
       "Em caso de dúvidas, exercício de direitos ou reporte de incidente envolvendo dados pessoais, use os canais oficiais de suporte ou a página do encarregado de dados.",
@@ -111,111 +95,43 @@ export default function PrivacidadePage() {
       <SEO title="Política de privacidade" description="Como o Achegue-se trata dados pessoais, conforme a LGPD." url="/privacidade" />
 
       <PublicInfoPageShell
-        eyebrow="LGPD e governança"
+        subject="evento"
         title="Política de privacidade"
-        description="Última atualização: março de 2026. Versão pública de leitura."
+        description="Atualizada em março de 2026."
         onBack={() => navigate(-1)}
       >
-        <section className="rounded-3xl border border-territory-border/70 bg-territory-surface/90 p-5 shadow-sm sm:p-6">
-          <div className="space-y-3">
-            <p className="text-[0.72rem] font-semibold uppercase tracking-[0.18em] text-territory-brand">
-              Transparência de dados
-            </p>
-            <h2 className="text-2xl font-semibold tracking-tight text-territory-ink sm:text-[2rem]">
-              Como o Achegue-se trata dados pessoais
-            </h2>
-            <p className="max-w-3xl text-sm leading-6 text-territory-muted">
-              Este resumo público organiza as bases principais de coleta, uso,
-              compartilhamento, segurança e direitos do titular. Para
-              solicitações operacionais, use o fluxo de privacidade da conta
-              ou o canal do encarregado de dados.
-            </p>
-          </div>
-
-          <div className="mt-5 flex flex-wrap gap-2">
-            <span className="rounded-full border border-territory-brand/20 bg-territory-brand/10 px-3 py-1 text-xs font-medium text-territory-brand">
-              LGPD
-            </span>
-            <span className="rounded-full border border-territory-border/60 bg-territory-canvas/70 px-3 py-1 text-xs font-medium text-territory-ink">
-              Dados pessoais
-            </span>
-            <span className="rounded-full border border-territory-border/60 bg-territory-canvas/70 px-3 py-1 text-xs font-medium text-territory-ink">
-              Direitos do titular
-            </span>
-          </div>
-        </section>
-
-        <section className="mt-5 rounded-3xl border border-territory-brand/20 bg-territory-brand/5 p-4 shadow-sm sm:p-5">
-          <p className="text-sm leading-6 text-territory-ink">
-            Esta política se alinha à Lei Geral de Proteção de Dados Pessoais
-            e ao Marco Civil da Internet. O tratamento de dados deve seguir
+        <InfoSection title="Resumo">
+          <p>
+            Esta política se alinha à Lei Geral de Proteção de Dados Pessoais e
+            ao Marco Civil da Internet. O tratamento de dados deve seguir
             necessidade, finalidade, segurança e transparência.
           </p>
-        </section>
+        </InfoSection>
 
-        <div className="mt-5 space-y-4">
-          {POLICY_SECTIONS.map((section) => {
-            const Icon = section.icon;
+        {POLICY_SECTIONS.map((section) => (
+          <InfoSection key={section.title} title={section.title}>
+            {section.paragraphs.map((paragraph) => (
+              <p key={paragraph}>{paragraph}</p>
+            ))}
+          </InfoSection>
+        ))}
 
-            return (
-              <section
-                key={section.title}
-                className="rounded-3xl border border-territory-border/70 bg-territory-surface/90 p-5 shadow-sm sm:p-6"
-              >
-                <div className="flex items-start gap-3">
-                  <div className="rounded-2xl bg-territory-brand/10 p-2.5 text-territory-brand">
-                    <Icon className="h-5 w-5" />
-                  </div>
-                  <div className="min-w-0">
-                    <h3 className="text-base font-semibold text-territory-ink sm:text-lg">
-                      {section.title}
-                    </h3>
-                  </div>
-                </div>
-
-                <div className="mt-4 space-y-3">
-                  {section.paragraphs.map((paragraph) => (
-                    <p
-                      key={paragraph}
-                      className="text-sm leading-6 text-territory-muted"
-                    >
-                      {paragraph}
-                    </p>
-                  ))}
-                </div>
-              </section>
-            );
-          })}
-        </div>
-
-        <section className="mt-5 rounded-3xl border border-territory-border/70 bg-territory-surface/90 p-4 shadow-sm sm:p-5">
-          <div className="flex flex-col gap-3">
-            <p className="text-sm leading-6 text-territory-muted">
-              Veja também os documentos complementares e o canal de contato
-              para assuntos de dados pessoais.
-            </p>
-            <div className="flex flex-wrap gap-3">
-              <Link
-                to="/termos"
-                className="inline-flex min-h-11 items-center rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-territory-brand text-sm font-medium text-territory-brand underline-offset-4 hover:underline"
-              >
-                Termos de uso
-              </Link>
-              <Link
-                to={COMMUNITY_GUIDELINES_PATH}
-                className="inline-flex min-h-11 items-center rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-territory-brand text-sm font-medium text-territory-brand underline-offset-4 hover:underline"
-              >
-                Diretrizes da comunidade
-              </Link>
-              <Link
-                to="/dpo"
-                className="inline-flex min-h-11 items-center rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-territory-brand text-sm font-medium text-territory-brand underline-offset-4 hover:underline"
-              >
-                Falar com o DPO
-              </Link>
-            </div>
-          </div>
-        </section>
+        <InfoSection title="Leia também">
+          <InfoLinks
+            links={[
+              {
+                label: "Seus dados pessoais",
+                detail: "Pedir acesso, correção ou exclusão",
+                to: "/dpo",
+              },
+              { label: "Termos de uso", to: "/termos" },
+              {
+                label: "Diretrizes da comunidade",
+                to: COMMUNITY_GUIDELINES_PATH,
+              },
+            ]}
+          />
+        </InfoSection>
       </PublicInfoPageShell>
     </>
   );

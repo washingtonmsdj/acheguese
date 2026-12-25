@@ -32,13 +32,15 @@ const AUTH_ROUTES = [
 const MOUNT_TIMEOUT = 30_000;
 
 for (const route of AUTH_ROUTES) {
-  test(`${route.label} exibe skip-link para #main-content`, async ({ page }) => {
+  test(`${route.label} exibe o atalho para o conteúdo`, async ({ page }) => {
     await page.goto(route.path, { waitUntil: "domcontentloaded" });
 
     // Skip-link a11y (fica sr-only até receber foco). A espera explícita
     // cobre a montagem do shell pesado sob contenção (classe das ondas
     // E2E 2–3: espera estourada não é defeito de produto).
-    const skipLink = page.locator('a[href="#main-content"]');
+    const skipLink = page.getByRole("button", {
+      name: "Pular para o conteúdo principal",
+    });
     await expect(skipLink).toHaveCount(1, { timeout: MOUNT_TIMEOUT });
     await expect(page.locator("#main-content")).toHaveCount(1, {
       timeout: MOUNT_TIMEOUT,
@@ -81,9 +83,9 @@ for (const route of AUTH_ROUTES.filter((route) => route.path !== "/login")) {
     await page.goto(route.path, { waitUntil: "domcontentloaded" });
 
     // Espera a tela montar (skip-link presente) antes de julgar a ausência.
-    await expect(page.locator('a[href="#main-content"]')).toHaveCount(1, {
-      timeout: MOUNT_TIMEOUT,
-    });
+    await expect(
+      page.getByRole("button", { name: "Pular para o conteúdo principal" }),
+    ).toHaveCount(1, { timeout: MOUNT_TIMEOUT });
     await expect(page.locator("footer")).toHaveCount(0);
   });
 }

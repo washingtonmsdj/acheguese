@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 // Onda 24: prova de RUNTIME (preview servido + Chromium real) de que as
 // seis paginas publicas corrigidas na onda 23 emitem titulo e canonical
 // PROPRIOS no <head> renderizado — nao o fallback da raiz
-// ("Achegue-se - Comunidade hiperlocal", sem canonical desde a onda 7).
+// ("Achegue-se | Seu lugar, mais perto.", sem canonical desde a onda 7).
 // As travas das ondas 2-23 sao estaticas (leem o fonte); esta spec confere
 // o que o navegador realmente recebe/monta contra o preview.
 
@@ -22,7 +22,7 @@ test.describe("SEO onda 24 — head proprio em runtime (preview)", () => {
     await page.route("**/rest/v1/locations*", async (route) => {
       const request = route.request();
       const url = request.url();
-      if (url.includes("geographic_path")) {
+      if (url.includes("geographic_path=eq.")) {
         await route.fulfill({
           status: 200,
           contentType: "application/json",
@@ -62,15 +62,6 @@ test.describe("SEO onda 24 — head proprio em runtime (preview)", () => {
 
   test("BuscaPage /busca emite titulo Busca e canonical /busca", async ({ page }) => {
     await expectOwnHead(page, "/busca", "Busca | Achegue-se", "/busca");
-  });
-
-  test("BuscarPage emite canonical do caminho real, sem a query", async ({ page }) => {
-    await expectOwnHead(
-      page,
-      "/buscar?q=acaraje",
-      "Procurar no bairro | Achegue-se",
-      "/buscar",
-    );
   });
 
   test("MapaPage /mapa emite titulo Mapa e canonical /mapa", async ({ page }) => {

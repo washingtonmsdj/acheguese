@@ -166,7 +166,7 @@ export function CategoryNav({
                   className={cn(
                     "relative inline-flex min-h-[44px] items-center whitespace-nowrap rounded-full border px-4 py-2 text-sm font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-territory-brand",
                     isActive
-                      ? "border-territory-brand bg-territory-brand text-territory-on-image shadow-sm"
+                      ? "border-territory-brand bg-territory-brand text-territory-on-brand shadow-sm"
                       : "border-territory-border bg-territory-raised text-territory-muted hover:border-territory-brand/35 hover:text-territory-ink",
                   )}
                 >

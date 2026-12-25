@@ -53,7 +53,7 @@ describe("gastronomy visual SSOT", () => {
     expect(hero).toContain("bg-territory-brand/90");
     expect(hero).toContain("bg-territory-success/90");
     expect(hero).toContain("bg-territory-warning/90");
-    expect(hero).toContain("fill-territory-sun");
+    expect(hero).toContain("fill-territory-star");
     for (const token of LEGACY_VISUAL_TOKENS) {
       expect(hero, `${GASTRONOMY_HERO}: legacy visual token returned: ${token}`).not.toContain(token);
     }
@@ -63,7 +63,7 @@ describe("gastronomy visual SSOT", () => {
       "utf8",
     );
     expect(favorites).toContain("bg-territory-brand");
-    expect(favorites).toContain("bg-territory-sun");
+    expect(favorites).toContain("text-territory-on-brand");
   });
 
   it("keeps migrated Gastronomy page owners disconnected while the product is paused", () => {

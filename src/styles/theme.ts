@@ -8,12 +8,10 @@
 
 export const THEME = {
   brand: {
-    petroleum: "hsl(var(--brand-petroleum))",
-    solar: "hsl(var(--brand-solar))",
-    surface: "hsl(var(--brand-surface))",
-    text: "hsl(var(--brand-text))",
-    textSecondary: "hsl(var(--brand-text-secondary))",
-    textSecondaryStrong: "hsl(var(--brand-text-secondary-strong))",
+    blue: "hsl(var(--territory-brand))",
+    onBlue: "hsl(var(--on-brand))",
+    paper: "hsl(var(--territory-canvas))",
+    ink: "hsl(var(--territory-ink))",
   },
 
   typography: {

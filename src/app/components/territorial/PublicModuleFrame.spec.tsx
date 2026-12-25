@@ -1,4 +1,5 @@
 import { render, screen, within } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import { expect, it, vi } from "vitest";
 import { LAUNCH_URLS } from "@/core/routing/config/territory";
@@ -9,9 +10,11 @@ vi.mock("@/core/session", () => ({ useSessionContext: () => session }));
 
 const open = () =>
   render(
-    <MemoryRouter>
-      <PublicModuleFrame view="map">conteúdo</PublicModuleFrame>
-    </MemoryRouter>,
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter>
+        <PublicModuleFrame view="map">conteúdo</PublicModuleFrame>
+      </MemoryRouter>
+    </QueryClientProvider>,
   );
 
 it("tem um main, um título e abas que levam ao território no ar", () => {

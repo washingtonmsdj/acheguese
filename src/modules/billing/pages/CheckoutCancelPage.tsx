@@ -22,7 +22,7 @@ export default function CheckoutCancelPage() {
           <p className="text-sm leading-6 text-territory-muted">A contratação não foi concluída. Nenhum plano será presumido como alterado.</p>
         </CardHeader>
         <CardContent className="grid gap-3 sm:grid-cols-2">
-          <Button className="bg-territory-sun text-territory-ink hover:bg-territory-sun/90" onClick={() => navigate(BILLING_PATHS.pricing)}>
+          <Button className="bg-territory-brand text-territory-on-brand hover:bg-territory-brand-strong" onClick={() => navigate(BILLING_PATHS.pricing)}>
             <ArrowLeft className="mr-2 h-4 w-4" aria-hidden="true" />Voltar aos planos
           </Button>
           <Button variant="outline" className="border-territory-border bg-territory-surface text-territory-ink hover:bg-territory-raised" onClick={() => navigate(ACCOUNT_PATHS.home)}>

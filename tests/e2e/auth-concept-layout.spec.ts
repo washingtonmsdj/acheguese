@@ -34,7 +34,7 @@ async function expectConceptViewportFit(page: Page) {
 }
 
 async function expectNoGenericSvgInMain(page: Page) {
-  await expect(page.locator("main#main-content svg:not([data-auth-hill])")).toHaveCount(0);
+  await expect(page.locator("main#main-content svg:not([data-hill])")).toHaveCount(0);
 }
 
 test.describe("Conta e acesso — contrato visual responsivo do concept", () => {
@@ -51,7 +51,7 @@ test.describe("Conta e acesso — contrato visual responsivo do concept", () => 
     ).toBeVisible();
     await expect(page.getByText("Você voltará para", { exact: true })).toBeVisible();
     await expect(page.getByText("Conversas", { exact: true })).toBeVisible();
-    await expect(page.locator("main [data-auth-hill]")).toBeHidden();
+    await expect(page.locator("main [data-hill]")).toBeHidden();
     await expect(page.getByRole("button", { name: "Entrar" })).toBeVisible();
     await expect(
       page.getByRole("button", { name: "Continuar com Google" }),
@@ -64,7 +64,7 @@ test.describe("Conta e acesso — contrato visual responsivo do concept", () => 
     await expect(
       page.getByRole("heading", { name: "Comece pelo seu perfil pessoal." }),
     ).toBeVisible();
-    await expect(page.locator("main [data-auth-hill]")).toBeHidden();
+    await expect(page.locator("main [data-hill]")).toBeHidden();
     await expect(page.getByLabel("Nome de usuário")).toBeVisible();
     await expect(page.getByText("Seu identificador público.", { exact: true })).toBeVisible();
     await expect(
@@ -85,14 +85,14 @@ test.describe("Conta e acesso — contrato visual responsivo do concept", () => 
     await expect(
       page.getByRole("heading", { name: "Confira seu e-mail" }),
     ).toBeVisible();
-    await expect(page.locator("main [data-auth-hill]")).toBeHidden();
+    await expect(page.locator("main [data-hill]")).toBeHidden();
     await expect(page.getByText("Toque em Confirmar e-mail.")).toBeVisible();
     await expectNoHorizontalOverflow(page);
     await expectNoGenericSvgInMain(page);
 
     await page.goto("/reset-password?mode=request", { waitUntil: "domcontentloaded" });
     await expect(page.getByRole("heading", { name: /Vamos recuperar/ })).toBeVisible();
-    await expect(page.locator("main [data-auth-hill]")).toBeHidden();
+    await expect(page.locator("main [data-hill]")).toBeHidden();
     await expect(page.getByRole("button", { name: "Voltar", exact: true })).toContainText("Voltar");
     await expect(
       page.getByRole("button", { name: "Enviar link de recuperação" }),
@@ -148,7 +148,7 @@ test.describe("Conta e acesso — contrato visual responsivo do concept", () => 
 
       const main = page.locator("main#main-content");
       await expect(main).toBeVisible();
-      const hero = main.locator("[data-auth-hill]");
+      const hero = main.locator("[data-hill]");
       await expect(hero).toBeVisible();
       await expect(page.getByRole("heading", { name: current.heading })).toBeVisible();
       await expect(page.getByRole("heading", { name: current.cardHeading, exact: true })).toBeVisible();

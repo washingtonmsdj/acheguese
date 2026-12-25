@@ -3,7 +3,7 @@ import { Helmet } from "react-helmet-async";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 
 import { AuthBrandHeader } from "@/app/components/auth/AuthBrandHeader";
-import { AuthHill } from "@/app/components/auth/AuthHill";
+import { NeighborhoodHill } from "@/shared/components/branding/NeighborhoodHill";
 import { AuthConceptIcon } from "@/app/components/auth/AuthConceptIcon";
 import { AuthTurnstileGate } from "@/app/components/auth/AuthTurnstileGate";
 import { useAuthTurnstile } from "@/app/components/auth/useAuthTurnstile";
@@ -179,7 +179,7 @@ export default function CadastroConfirmacaoPage() {
             <h1 className="font-heading text-[46px] font-semibold leading-[1.1] tracking-[-0.02em] text-territory-ink">
               Só falta<br />confirmar<br />seu e-mail.
             </h1>
-            <AuthHill className="mt-8 w-full max-w-[460px]" />
+            <NeighborhoodHill className="mt-8 w-full max-w-[460px]" />
           </section>
 
           {!email ? (
@@ -198,7 +198,7 @@ export default function CadastroConfirmacaoPage() {
               <button
                 type="button"
                 onClick={handleChangeEmail}
-                className="mt-6 h-12 w-full rounded-xl bg-territory-sun text-[14px] font-semibold text-territory-sun-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+                className="mt-6 h-12 w-full rounded-xl bg-territory-brand text-[14px] font-semibold text-territory-on-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
               >
                 {startedFromLogin ? "Voltar para entrar" : "Voltar para criar conta"}
               </button>

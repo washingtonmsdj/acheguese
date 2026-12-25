@@ -132,7 +132,7 @@ function snapshot(
       description,
       canonical: BUSINESS_PATH,
       robots:
-        "index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1",
+        "index, follow",
       schemaType: "LocalBusiness",
       hasLocalBusinessSchema: true,
       hasRestaurantSchema: false,

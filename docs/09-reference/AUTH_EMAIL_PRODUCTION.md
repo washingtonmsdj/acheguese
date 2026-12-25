@@ -21,12 +21,9 @@ As Edge Functions que enviam outros e-mails continuam seguindo `EDGE_FUNCTION_SE
 
 A família visual acompanha o produto, sem transformar mensagens de autenticação em material de marketing:
 
-- fonte preferencial: `Plus Jakarta Sans`, com fallbacks `Arial`, `Helvetica`, `sans-serif`;
-- Petróleo `#123E3D`: marca e ação principal;
-- Solar `#F3CB4C`: destaque curto;
-- Marfim `#FAFBF7`: fundo externo;
-- Texto `#203534`;
-- Texto secundário `#61736C`;
+- fonte preferencial: `Figtree`, com fallbacks `Arial`, `Helvetica`, `sans-serif`;
+- azul `#0F4FFF`: marca e ação principal; `#A9C0FF`: apoio da marca;
+- tinta `#161B27`, texto `#3D4451`, texto suave `#575E6B`, linha `#DEE1E7`, papel `#FFFFFF`;
 - cards/superfícies principais: branco.
 
 O HTML de e-mail precisa continuar autocontido, com tabelas e estilos inline. Não importar CSS do aplicativo, não depender de Tailwind e não usar CSS variables, porque esses recursos não são uma autoridade transportável para Gmail/Outlook. A projeção literal de cores deve permanecer sincronizada com os primitivos canônicos e é coberta pelo validador `tools/architecture/validate-visual-ssot.ts`.
@@ -130,7 +127,7 @@ Depois da URL Configuration sincronizada, do domínio verificado e do workflow d
 3. confirmar que a UI mostra um único owner visual para eventual erro, sem mensagem duplicada;
 4. inspecionar o request de envio e confirmar que `redirect_to` é `https://acheguese.com.br/login?confirmed=1`;
 5. confirmar que o e-mail chega com remetente `Achegue-se <no-reply@acheguese.com.br>` e assunto em português;
-6. verificar visualmente Petróleo/Solar/Marfim, Plus Jakarta Sans quando disponível e fallback legível quando não disponível;
+6. verificar visualmente cores, Figtree quando disponível e fallback legível quando não disponível;
 7. clicar em `Confirmar meu e-mail`;
 8. confirmar a sessão/jornada de primeiro acesso prevista pelo Auth SSOT;
 9. sair e entrar novamente;

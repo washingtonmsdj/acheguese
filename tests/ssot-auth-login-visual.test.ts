@@ -34,7 +34,7 @@ describe("auth login territory visual SSOT", () => {
     for (const token of [
       "bg-territory-surface",
       "bg-territory-raised",
-      "bg-territory-sun",
+      "text-territory-on-brand",
       "text-territory-brand",
       "text-territory-ink",
       "text-territory-muted",
@@ -62,7 +62,7 @@ describe("auth login territory visual SSOT", () => {
     for (const token of [
       "bg-territory-canvas",
       "text-territory-brand",
-      "bg-territory-sun",
+      "text-territory-on-brand",
       "border-territory-border",
       "bg-territory-surface",
     ]) {

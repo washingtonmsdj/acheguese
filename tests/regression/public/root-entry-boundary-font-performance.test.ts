@@ -9,7 +9,6 @@ describe("root boundary and font performance", () => {
   it("keeps official group boundary infrastructure lazy for actual map surfaces", () => {
     const hook = read("src/core/maps/hooks/useTerritoryPolygon.ts");
     const loader = read("src/core/geospatial/data/officialFeatureServerBoundary.ts");
-    const entry = read("src/app/pages/TerritoryEntryPage.tsx");
 
     expect(hook).toContain("fetchOfficialSourcePolygons");
     expect(hook).toContain("loadOfficialFeatureServerBoundaries");
@@ -19,27 +18,21 @@ describe("root boundary and font performance", () => {
     expect(loader).toContain("boundaryCache");
     expect(loader).not.toContain("@/integrations/supabase");
 
-    expect(entry).not.toContain("useTerritoryPolygon");
-    expect(entry).not.toContain("<TerritoryEntryMap");
   });
 
-  it("keeps Google Fonts outside the landing initial network window", () => {
+  it("serves the identity font from our own origin", () => {
     const html = read("index.html");
     const main = read("src/main.tsx");
     const css = read("src/index.css");
 
-    expect(html).toContain("data-public-font-stylesheet");
-    expect(html).toContain("display=optional");
-    expect(html).not.toContain('rel="preconnect" href="https://fonts.googleapis.com"');
-    expect(html).not.toContain('rel="preconnect" href="https://fonts.gstatic.com"');
+    expect(html).not.toMatch(/fonts\.(googleapis|gstatic)\.com/);
+    expect(main).not.toMatch(/fonts\.(googleapis|gstatic)\.com/);
     expect(html).not.toContain("font-bootstrap.js");
     expect(fs.existsSync(path.join(ROOT, "public/font-bootstrap.js"))).toBe(false);
 
-    expect(css).not.toContain('@import url("https://fonts.googleapis.com');
-    expect(main).toContain('meta[data-public-font-stylesheet]');
-    expect(main).toContain('stylesheet.rel = "stylesheet"');
-    expect(main).toContain("deferLoad(loadOptionalFontStylesheet)");
-    expect(main).not.toContain("scheduleAfterPublicRootMap(loadOptionalFontStylesheet");
+    expect(css).not.toMatch(/https?:\/\/fonts\./);
+    expect(css).toContain("./styles/fonts/figtree-latin.woff2");
+    expect(css).toContain("font-display: swap");
   });
 
   it("keeps map networking off the shared document head", () => {

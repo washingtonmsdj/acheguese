@@ -19,7 +19,7 @@ export function GastronomyDetailNotFound({ homeUrl }: { homeUrl: string }) {
       </p>
       <Button
         asChild
-        className="mt-6 bg-territory-brand text-territory-on-image hover:bg-territory-brand/90"
+        className="mt-6 bg-territory-brand text-territory-on-brand hover:bg-territory-brand/90"
       >
         <Link to={homeUrl}>Voltar para gastronomia</Link>
       </Button>
@@ -53,7 +53,7 @@ export function GastronomyDetailLoadError({
         <Button
           type="button"
           onClick={onRetry}
-          className="bg-territory-brand text-territory-on-image hover:bg-territory-brand/90"
+          className="bg-territory-brand text-territory-on-brand hover:bg-territory-brand/90"
         >
           <RefreshCw className="mr-2 h-4 w-4" aria-hidden="true" />
           Tentar novamente

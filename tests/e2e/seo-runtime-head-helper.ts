@@ -5,7 +5,7 @@ import { expect } from "@playwright/test";
 // (titulo proprio E canonical proprio juntos — esperar so o titulo
 // provaria o ramo de loading de algumas paginas, nao a pagina).
 
-export const FALLBACK_TITLE = "Achegue-se - Comunidade hiperlocal";
+export const FALLBACK_TITLE = "Achegue-se | Seu lugar, mais perto.";
 
 export type HeadSnapshot = {
   title: string;
@@ -31,10 +31,6 @@ export async function readHead(
 }
 
 export type ExpectOwnHeadOptions = {
-  // A home (/) usa o SEO sem `title` de proposito: o titulo dela E o
-  // titulo padrao da marca. Nesse caso o titulo esperado e o proprio
-  // FALLBACK_TITLE e a assercao "diferente do fallback" nao se aplica.
-  allowDefaultTitle?: boolean;
   logPrefix?: string;
 };
 
@@ -67,9 +63,7 @@ export async function expectOwnHead(
     .not.toBe("");
   const head = await readHead(page);
   console.log(`[${options.logPrefix ?? "runtime-head"}] ${path} ->`, JSON.stringify(head));
-  if (!options.allowDefaultTitle) {
-    expect(head.title).not.toBe(FALLBACK_TITLE);
-  }
+  expect(head.title).not.toBe(FALLBACK_TITLE);
   expect(head.canonical, "canonical proprio presente").not.toBeNull();
   const canonicalUrl = new URL(head.canonical as string);
   expect(canonicalUrl.pathname).toBe(expectedCanonicalPath);

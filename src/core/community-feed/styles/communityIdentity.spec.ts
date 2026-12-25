@@ -2,17 +2,20 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 /** Uma regra por linha, sem espaço sobrando: o teste não depende da formatação. */
-const css = readFileSync(
-  "src/core/community-feed/styles/communityIdentity.css",
-  "utf8",
-)
-  .replace(/\/\*[\s\S]*?\*\//g, "")
-  .replace(/\s+/g, " ")
-  .replace(/ ?([{};,]) ?/g, "$1")
-  .replace(/: /g, ":")
-  .replace(/;\}/g, "}")
-  .replace(/\}/g, "}\n")
-  .replace(/^/, "\n");
+const flatten = (path: string) =>
+  readFileSync(path, "utf8")
+    .replace(/\/\*[\s\S]*?\*\//g, "")
+    .replace(/\s+/g, " ")
+    .replace(/ ?([{};,]) ?/g, "$1")
+    .replace(/: /g, ":")
+    .replace(/;\}/g, "}")
+    .replace(/\}/g, "}\n")
+    .trim()
+    .replace(/^/, "\n");
+
+const base = flatten("src/index.css");
+const subjectsCss = flatten("src/styles/subjects.css");
+const mural = flatten("src/core/community-feed/styles/communityIdentity.css");
 
 type Hsl = [number, number, number];
 
@@ -36,18 +39,29 @@ function contrast(a: Hsl, b: Hsl): number {
   return (hi + 0.05) / (lo + 0.05);
 }
 
-function tokens(selector: string): Map<string, Hsl> {
-  const start = css.indexOf(`\n${selector}{`) + selector.length + 2;
-  const body = css.slice(start, css.indexOf("}", start));
-  return new Map(
-    body.split(";").map((entry) => {
-      const [name, value] = entry.split(":");
-      return [name, parse(value)] as const;
-    }),
-  );
+const escape = (text: string) => text.replace(/[.()[\]]/g, "\\$&");
+
+/** Cores de um tema. O claro herda do escuro o que não redefine. */
+function tokens(selector: ":root" | ".light"): Map<string, string> {
+  const found = new Map<string, string>();
+  const rule = new RegExp(`(?:^|\\{)${escape(selector)}\\{([^}]*)\\}`, "gm");
+  for (const [, body] of base.matchAll(rule)) {
+    for (const entry of body.split(";")) {
+      const cut = entry.indexOf(":");
+      if (entry.startsWith("--")) {
+        found.set(entry.slice(0, cut), entry.slice(cut + 1));
+      }
+    }
+  }
+  return found;
 }
 
-const escape = (text: string) => text.replace(/[.()[\]]/g, "\\$&");
+function resolveToken(theme: Map<string, string>, name: string): Hsl {
+  const value = theme.get(name);
+  if (!value) throw new Error(`token ausente: ${name}`);
+  const reference = /^var\((--[\w-]+)\)$/.exec(value);
+  return reference ? resolveToken(theme, reference[1]) : parse(value);
+}
 
 const PAIRS = [
   ["--foreground", "--background"],
@@ -61,19 +75,18 @@ const PAIRS = [
   ["--territory-ink", "--territory-raised"],
   ["--territory-muted", "--territory-raised"],
   ["--territory-brand", "--territory-surface"],
+  ["--on-brand", "--territory-brand"],
 ] as const;
 
-describe("identidade da Comunidade", () => {
+describe("cores do Achegue-se", () => {
   for (const [theme, prefix] of [
     ["claro", ""],
     ["escuro", "html:not(.light) "],
   ] as const) {
-    const scope = tokens(`${prefix}.community-scope`);
-    const get = (name: string) => {
-      const value = scope.get(name);
-      if (!value) throw new Error(`token ausente: ${name}`);
-      return value;
-    };
+    const dark = tokens(":root");
+    const scope =
+      theme === "claro" ? new Map([...dark, ...tokens(".light")]) : dark;
+    const get = (name: string) => resolveToken(scope, name);
 
     it(`textos fecham 4,5:1 no tema ${theme}`, () => {
       for (const [text, surface] of PAIRS) {
@@ -85,13 +98,13 @@ describe("identidade da Comunidade", () => {
     });
 
     it(`cada assunto fecha 4,5:1 em texto, faixa e botão no tema ${theme}`, () => {
-      const base = new RegExp(
+      const ground = new RegExp(
         `^${escape(prefix)}\\.community-subject,[^{]*\\{([^}]*)\\}`,
         "m",
-      ).exec(css)?.[1];
-      const on = /--type-on:([^;}]+)/.exec(base ?? "")?.[1] ?? "";
+      ).exec(subjectsCss)?.[1];
+      const on = /--type-on:([^;}]+)/.exec(ground ?? "")?.[1] ?? "";
       const subjects = [
-        ...css.matchAll(
+        ...subjectsCss.matchAll(
           new RegExp(
             `^${escape(prefix)}\\[data-subject="([a-z_]+)"\\],[^{]*\\{--type:([^;]+);--type-soft:([^}]+)\\}`,
             "gm",
@@ -134,7 +147,7 @@ describe("identidade da Comunidade", () => {
 
 describe("iniciais de quem não tem foto", () => {
   it("fecham 4,5:1 nos quatro tons dos dois temas", () => {
-    const lines = css
+    const lines = mural
       .split("\n")
       .filter((line) => line.includes(".community-avatar"));
     expect(lines).toHaveLength(8);

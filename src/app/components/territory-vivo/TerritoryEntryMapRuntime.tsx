@@ -168,7 +168,7 @@ export default function TerritoryEntryMapRuntime({
     }
     const root = getComputedStyle(document.documentElement);
     const brand = root.getPropertyValue("--territory-brand").trim();
-    const sun = root.getPropertyValue("--territory-sun").trim();
+    const sun = root.getPropertyValue("--territory-brand").trim();
     return brand ? `hsl(${brand})` : sun ? `hsl(${sun})` : NEIGHBORHOOD_COLORS[1];
   }, [boundaryStarted]);
 

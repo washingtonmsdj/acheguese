@@ -8,17 +8,16 @@ const read = (path: string) => readFileSync(resolve(root, path), "utf8");
 describe("Achegue-se public app routing boundary", () => {
   it("serves the Achegue-se application at root and visitor routes", () => {
     const rootEntry = read("src/app/routes/RootRouteEntry.tsx");
-    const entryPage = read("src/app/pages/TerritoryEntryPage.tsx");
+    const entryPage = read("src/app/pages/NordesteHomePage.tsx");
     const config = JSON.parse(read("vercel.json")) as {
       redirects?: Array<{ source?: string; destination?: string; permanent?: boolean }>;
       rewrites?: Array<{ source?: string; destination?: string }>;
     };
 
     // Raiz unificada (merge PC x VM, 13/12/2026): a entrada roteada e o portal
-    // do Nordeste; TerritoryEntryPage permanece no repo, sem ser roteada.
+    // do Nordeste.
     expect(rootEntry).toContain('import("@/app/pages/NordesteHomePage")');
     expect(rootEntry).toContain("LazyNordesteHomePage");
-    expect(rootEntry).not.toContain("return <TerritoryEntryPage />");
     expect(rootEntry).not.toContain("window.location");
     expect(config.redirects ?? []).toEqual([]);
     expect(config.rewrites).toEqual([

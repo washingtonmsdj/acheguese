@@ -1,5 +1,8 @@
 # Guia para conferir e aplicar os conceitos
 
+> Os conceitos deste catálogo valem pelo fluxo e pelo conteúdo. Cores e letra
+> dos desenhos são da fase anterior: use `ACHEGUE-SE-VISUAL-IDENTITY.md`.
+
 ## Comece aqui
 1. Leia README.md e abra index.html para localizar a página.
 2. Leia o README e os documentos da página. Compare referências atuais, complementos e histórico. Não misture layouts incompatíveis.

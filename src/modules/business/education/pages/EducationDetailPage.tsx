@@ -426,7 +426,7 @@ export function EducationDetailPage() {
                       </Badge>
                     )}
                   {profile.enrollment_open === true && (
-                    <Badge className="border-territory-sun/50 bg-territory-sun/25 text-territory-on-image backdrop-blur-sm">
+                    <Badge className="border-territory-brand/50 bg-territory-brand/25 text-territory-on-image backdrop-blur-sm">
                       <Star className="mr-1 h-3 w-3" aria-hidden="true" />
                       Matrículas abertas
                     </Badge>

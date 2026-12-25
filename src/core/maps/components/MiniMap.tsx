@@ -82,7 +82,7 @@ export function MiniMap({
 
       const resolvedMarkerColor = markerColor ?? resolveCssColorToken('--territory-brand', containerRef.current);
       const resolvedRouteColor = routeColor ?? resolveCssColorToken('--territory-brand-strong', containerRef.current);
-      const resolvedRouteStartColor = routeStartColor ?? resolveCssColorToken('--territory-sun', containerRef.current);
+      const resolvedRouteStartColor = routeStartColor ?? resolveCssColorToken('--territory-brand', containerRef.current);
       const resolvedRouteEndColor = routeEndColor ?? resolveCssColorToken('--territory-brand', containerRef.current);
       const resolvedOnImageColor = resolveCssColorToken('--territory-on-image', containerRef.current);
 

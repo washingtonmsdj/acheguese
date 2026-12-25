@@ -1,5 +1,4 @@
 import { useMemo, useRef, useState, type FormEvent } from "react";
-import { AlertTriangle, CheckCircle2, Loader2 } from "lucide-react";
 import { SALVADOR_COMMUNITY_LAUNCH_CLUSTER } from "@/core/community/config/communityLaunch";
 import {
   LAUNCH_CITY_PATH,
@@ -14,7 +13,6 @@ import { TurnstileWidget } from "@/shared/components/security/TurnstileWidget";
 import { Button } from "@/shared/components/ui/button";
 import { Input } from "@/shared/components/ui/input";
 import { Label } from "@/shared/components/ui/label";
-import { cn } from "@/shared/utils/cn";
 import { slugifyTerritory } from "@/shared/utils/slugify";
 import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
@@ -273,7 +271,7 @@ export default function PreLaunchWaitlist() {
         />
       </div>
 
-      <div className="space-y-1.5">
+      <div>
         <Label htmlFor="waitlist-name" className="prelaunch-label">
           Nome
         </Label>
@@ -288,9 +286,9 @@ export default function PreLaunchWaitlist() {
         />
       </div>
 
-      <div className="space-y-1.5">
+      <div>
         <Label htmlFor="waitlist-contact" className="prelaunch-label">
-          Email ou WhatsApp
+          E-mail ou WhatsApp
         </Label>
         <Input
           id="waitlist-contact"
@@ -298,7 +296,7 @@ export default function PreLaunchWaitlist() {
           onChange={(event) => update("contact", event.target.value)}
           autoComplete="email"
           inputMode="text"
-          placeholder="Email ou WhatsApp"
+          placeholder="voce@exemplo.com ou (71) 9…"
           className="prelaunch-field"
           aria-describedby="waitlist-contact-help"
           required
@@ -309,7 +307,7 @@ export default function PreLaunchWaitlist() {
       </div>
 
       <div className="prelaunch-field-row">
-        <div className="space-y-1.5">
+        <div>
           <Label htmlFor="waitlist-bairro" className="prelaunch-label">
             Bairro
           </Label>
@@ -329,7 +327,7 @@ export default function PreLaunchWaitlist() {
           </select>
         </div>
 
-        <div className="space-y-1.5">
+        <div>
           <Label htmlFor="waitlist-role" className="prelaunch-label">
             Perfil
           </Label>
@@ -351,12 +349,11 @@ export default function PreLaunchWaitlist() {
       </div>
 
       {turnstileEnabled ? (
-        <div className="rounded-2xl border border-territory-border bg-territory-raised/55 p-2">
+        <div>
           <TurnstileWidget
             key={turnstileGeneration}
             siteKey={TURNSTILE_SITE_KEY}
             action={COMMUNITY_INTEREST_ANTI_ABUSE_CONFIG.turnstileAction}
-            theme="light"
             className="min-h-[65px]"
             onVerify={(token) => {
               setTurnstileToken(token);
@@ -370,25 +367,14 @@ export default function PreLaunchWaitlist() {
           />
         </div>
       ) : TURNSTILE_REQUIRED ? (
-        <p className="flex items-start gap-2 rounded-2xl border border-territory-error/20 bg-territory-error/10 px-3 py-2 text-sm leading-5 text-territory-error">
-          <AlertTriangle
-            className="mt-0.5 h-4 w-4 shrink-0"
-            aria-hidden="true"
-          />
+        <p className="prelaunch-message" data-tone="erro">
           Cadastro temporariamente indisponível: proteção anti-spam não
           configurada.
         </p>
       ) : null}
 
       {turnstileError ? (
-        <p
-          role="alert"
-          className="flex items-start gap-2 rounded-2xl border border-territory-warning/20 bg-territory-warning/10 px-3 py-2 text-sm leading-5 text-territory-warning"
-        >
-          <AlertTriangle
-            className="mt-0.5 h-4 w-4 shrink-0"
-            aria-hidden="true"
-          />
+        <p role="alert" className="prelaunch-message" data-tone="erro">
           {turnstileError}
         </p>
       ) : null}
@@ -397,24 +383,9 @@ export default function PreLaunchWaitlist() {
         <p
           role="status"
           aria-live="polite"
-          className={cn(
-            "flex items-start gap-2 rounded-2xl px-3 py-2 text-sm leading-5",
-            submitState.status === "success"
-              ? "border border-territory-success/20 bg-territory-success/10 text-territory-success"
-              : "border border-territory-error/20 bg-territory-error/10 text-territory-error",
-          )}
+          className="prelaunch-message"
+          data-tone={submitState.status === "success" ? "ok" : "erro"}
         >
-          {submitState.status === "success" ? (
-            <CheckCircle2
-              className="mt-0.5 h-4 w-4 shrink-0"
-              aria-hidden="true"
-            />
-          ) : (
-            <AlertTriangle
-              className="mt-0.5 h-4 w-4 shrink-0"
-              aria-hidden="true"
-            />
-          )}
           {submitState.message}
         </p>
       ) : null}
@@ -424,10 +395,7 @@ export default function PreLaunchWaitlist() {
         disabled={!canSubmit || !turnstileSatisfied}
         className="prelaunch-submit"
       >
-        {submitting ? (
-          <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
-        ) : null}
-        Quero ser avisado
+        {submitting ? "Enviando…" : "Quero ser avisado"}
       </Button>
     </form>
   );

@@ -1,4 +1,4 @@
-import type { FormEvent } from "react";
+import type { FormEvent, ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { MapPin, Menu, Search } from "lucide-react";
 import { AUTH_PATHS } from "@/core/auth/constants/authFlow";
@@ -19,6 +19,8 @@ interface PublicBrandHeaderProps {
   scopeLabel?: string;
   accountHref?: string;
   onSearchSubmit?: (event: FormEvent<HTMLFormElement>) => void;
+  /** Atalhos de quem está na conta. Com eles, a conta fica na barra de abas. */
+  tools?: ReactNode;
 }
 
 /** Shared public brand/navigation surface; callers supply their browsing context. */
@@ -27,6 +29,7 @@ export function PublicBrandHeader({
   scopeLabel,
   accountHref,
   onSearchSubmit,
+  tools,
 }: PublicBrandHeaderProps) {
   return (
     <header className="pt-header">
@@ -58,6 +61,7 @@ export function PublicBrandHeader({
           <Link to={urls.business}>Empresas</Link>
           <Link to="/como-funciona">Como funciona</Link>
         </nav>
+        {tools ? <div className="pt-tools">{tools}</div> : null}
         <Link className="pt-login" to={accountHref ?? AUTH_PATHS.login}>
           {accountHref ? "Minha conta" : "Entrar"}
         </Link>

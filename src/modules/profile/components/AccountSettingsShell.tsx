@@ -20,7 +20,9 @@ import {
   AvatarFallback,
   AvatarImage,
 } from "@/shared/components/ui/avatar";
+import { AchegueMark } from "@/shared/components/branding/AchegueMark";
 import { cn } from "@/shared/utils/cn";
+import "@/modules/profile/styles/accountPages.css";
 
 interface SettingsNavItem {
   label: string;
@@ -167,119 +169,117 @@ export function AccountSettingsShell({
   const showDedicatedMobileEyebrow = eyebrow !== "Minha conta";
 
   return (
-    <div className="territory-vivo min-h-[100dvh] bg-territory-canvas text-territory-ink">
-      <div className="mx-auto flex min-h-[100dvh] w-full max-w-[1536px] bg-territory-surface lg:border-x lg:border-territory-border">
-        <aside className="hidden w-[220px] shrink-0 bg-[hsl(var(--territory-brand))] px-3 py-5 text-white lg:sticky lg:top-0 lg:block lg:h-[100dvh] lg:overflow-y-auto xl:w-[224px]">
-          <Link
-            to="/"
-            className="mb-8 inline-flex px-3 font-heading text-[1.55rem] font-bold tracking-[-0.06em] text-white"
-            aria-label="Achegue-se — início"
-          >
-            achegue-se<span className="text-territory-sun">.</span>
-          </Link>
-          <nav aria-label="Configurações da conta" className="space-y-1">
-            {settingsItems.map(({ label, href, icon: Icon, exact, hashes, excludeHashes, search, excludeSearch, dividerBefore, extraPaths }) => {
-              const active = isActive(
-                location.pathname,
-                location.hash,
-                location.search,
-                href,
-                exact,
-                hashes,
-                excludeHashes,
-                search,
-                excludeSearch,
-                extraPaths,
-              );
-              return (
-                <div key={label} className={dividerBefore ? "mt-3 border-t border-white/15 pt-3" : undefined}>
-                  <Link
-                    to={href}
-                    aria-current={active ? "page" : undefined}
-                    className={cn(
-                      "relative flex min-h-11 items-center gap-3 rounded-lg px-3 text-[0.82rem] font-medium text-white/90 transition-colors hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-territory-sun",
-                      active && "bg-white/15 font-semibold text-white",
-                    )}
-                  >
-                    {active ? (
-                      <span className="absolute inset-y-2 left-0 w-1 rounded-r-full bg-territory-sun" aria-hidden="true" />
-                    ) : null}
-                    <Icon className={cn("h-[18px] w-[18px] shrink-0", active && "text-territory-sun")} aria-hidden="true" />
-                    <span>{label}</span>
-                  </Link>
-                </div>
-              );
-            })}
-          </nav>
-        </aside>
-
-        <div className="min-w-0 flex-1 bg-territory-canvas">
-          <header className="hidden h-16 items-center justify-end border-b border-territory-border bg-territory-surface px-6 lg:sticky lg:top-0 lg:z-20 lg:flex xl:px-8">
-            <Link
-              to={ACCOUNT_PATHS.profiles}
-              className="flex min-h-11 max-w-xs items-center gap-2 rounded-full px-2 text-sm font-semibold text-territory-ink hover:bg-territory-raised focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-territory-brand"
-              aria-label={`Abrir Meus perfis${activeProfile ? ` — perfil ativo ${activeProfileName}` : ""}`}
-            >
-              <Avatar className="h-8 w-8 border border-territory-border bg-territory-raised">
-                <AvatarImage src={activeProfile?.avatar_url || undefined} alt="" />
-                <AvatarFallback className="bg-territory-brand/10 text-xs font-bold text-territory-brand">
-                  {profilesLoading ? "…" : getInitials(activeProfileName)}
-                </AvatarFallback>
-              </Avatar>
-              <span className="max-w-48 truncate">{profilesLoading ? "Carregando perfil..." : activeProfileName}</span>
-            </Link>
-          </header>
-
-          <div className="sticky top-0 z-30 flex min-h-[calc(3.5rem+env(safe-area-inset-top))] items-end justify-center border-b border-territory-border bg-territory-surface/95 px-4 pb-2 pt-[calc(env(safe-area-inset-top)+0.5rem)] backdrop-blur lg:hidden">
-            {showBack ? (
-              <button
-                type="button"
-                aria-label={backLabel}
-                onClick={() => navigate(resolvedBackTo)}
-                className="absolute bottom-1 left-2 flex h-11 w-11 items-center justify-center rounded-full text-territory-ink hover:bg-territory-raised focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-territory-brand"
-              >
-                <ArrowLeft className="h-5 w-5" aria-hidden="true" />
-              </button>
-            ) : null}
-            <Link
-              to="/"
-              aria-label="Achegue-se — início"
-              className="flex min-h-11 items-center font-heading text-[1.35rem] font-bold tracking-[-0.06em] text-territory-brand"
-            >
-              achegue-se<span className="text-territory-sun">.</span>
-            </Link>
-          </div>
-
-          <main id="main-content" tabIndex={-1} className="focus:outline-none">
-            <div
-              className={cn(
-                "mx-auto w-full max-w-[1100px] px-4 pt-4 sm:px-6 sm:pb-12 sm:pt-6 lg:px-7 xl:px-8",
-                hasMobileAccountNav
-                  ? "pb-[calc(env(safe-area-inset-bottom)+6rem)]"
-                  : "pb-[calc(env(safe-area-inset-bottom)+2rem)]",
-              )}
-            >
-              <div className={cn("mb-4 sm:mb-6", hideMobileHeading && "hidden lg:block")}>
-                {showDedicatedMobileEyebrow ? (
-                  <p className="mb-2 text-sm font-medium text-territory-ink lg:hidden">{eyebrow}</p>
-                ) : null}
-                <p className="hidden text-[0.72rem] font-semibold text-territory-brand lg:block">{eyebrow}</p>
-                <h1 className="font-heading text-[1.72rem] font-bold leading-tight tracking-[-0.04em] text-territory-ink sm:text-3xl lg:mt-1">
-                  <span className="lg:hidden">{resolvedMobileTitle}</span>
-                  <span className="hidden lg:inline">{resolvedDesktopTitle}</span>
-                </h1>
-                {resolvedMobileDescription || resolvedDesktopDescription ? (
-                  <p className="mt-1 text-sm leading-5 text-territory-muted sm:text-[0.95rem]">
-                    {resolvedMobileDescription ? <span className="lg:hidden">{resolvedMobileDescription}</span> : null}
-                    {resolvedDesktopDescription ? <span className="hidden lg:inline">{resolvedDesktopDescription}</span> : null}
-                  </p>
-                ) : null}
+    <div className="min-h-[100dvh] bg-territory-canvas text-territory-ink lg:flex">
+      <aside className="hidden w-60 shrink-0 border-r border-territory-border px-4 py-5 lg:sticky lg:top-0 lg:block lg:h-[100dvh] lg:overflow-y-auto">
+        <BrandLink className="mb-6 px-2" />
+        <nav aria-label="Configurações da conta">
+          {settingsItems.map(({ label, href, icon: Icon, exact, hashes, excludeHashes, search, excludeSearch, dividerBefore, extraPaths }) => {
+            const active = isActive(
+              location.pathname,
+              location.hash,
+              location.search,
+              href,
+              exact,
+              hashes,
+              excludeHashes,
+              search,
+              excludeSearch,
+              extraPaths,
+            );
+            return (
+              <div key={label} className={dividerBefore ? "mt-2 border-t border-territory-border pt-2" : undefined}>
+                <Link
+                  to={href}
+                  aria-current={active ? "page" : undefined}
+                  className={cn(
+                    "flex min-h-11 items-center gap-3 rounded-xl px-3 text-[0.9375rem] text-territory-muted-strong transition-colors hover:bg-territory-raised",
+                    active && "bg-accent font-semibold text-accent-foreground hover:bg-accent",
+                  )}
+                >
+                  <Icon className="h-5 w-5 shrink-0" aria-hidden="true" />
+                  <span>{label}</span>
+                </Link>
               </div>
-              {children}
-            </div>
-          </main>
+            );
+          })}
+        </nav>
+      </aside>
+
+      <div className="min-w-0 flex-1">
+        <header className="hidden h-16 items-center justify-end px-8 lg:flex">
+          <Link
+            to={ACCOUNT_PATHS.profiles}
+            className="flex min-h-11 max-w-xs items-center gap-2 rounded-full px-2 font-medium hover:bg-territory-raised"
+            aria-label={`Abrir Meus perfis${activeProfile ? ` — perfil ativo ${activeProfileName}` : ""}`}
+          >
+            <Avatar className="h-8 w-8">
+              <AvatarImage src={activeProfile?.avatar_url || undefined} alt="" />
+              <AvatarFallback className="bg-accent text-[0.8125rem] font-semibold text-accent-foreground">
+                {profilesLoading ? "…" : getInitials(activeProfileName)}
+              </AvatarFallback>
+            </Avatar>
+            <span className="max-w-48 truncate">{profilesLoading ? "Carregando perfil…" : activeProfileName}</span>
+          </Link>
+        </header>
+
+        <div className="sticky top-0 z-30 flex h-[calc(3.5rem+env(safe-area-inset-top))] items-center justify-center bg-territory-canvas px-14 pt-[env(safe-area-inset-top)] lg:hidden">
+          {showBack ? (
+            <button
+              type="button"
+              aria-label={backLabel}
+              onClick={() => navigate(resolvedBackTo)}
+              className="absolute bottom-1.5 left-2 flex h-11 w-11 items-center justify-center rounded-full hover:bg-territory-raised"
+            >
+              <ArrowLeft className="h-6 w-6" aria-hidden="true" />
+            </button>
+          ) : null}
+          <BrandLink />
         </div>
+
+        <main id="main-content" tabIndex={-1} className="focus:outline-none">
+          <div
+            className={cn(
+              "account-body mx-auto w-full max-w-[60rem] px-4 pt-3 sm:px-6 lg:px-8 lg:pt-2",
+              hasMobileAccountNav
+                ? "pb-[calc(env(safe-area-inset-bottom)+6rem)]"
+                : "pb-[calc(env(safe-area-inset-bottom)+3rem)]",
+            )}
+          >
+            <div className={cn("mb-5", hideMobileHeading && "hidden lg:block")}>
+              {showDedicatedMobileEyebrow ? (
+                <p className="mb-1 text-territory-muted-strong lg:hidden">{eyebrow}</p>
+              ) : null}
+              <h1 className="text-balance text-[1.75rem] font-semibold leading-tight tracking-[-0.02em]">
+                <span className="lg:hidden">{resolvedMobileTitle}</span>
+                <span className="hidden lg:inline">{resolvedDesktopTitle}</span>
+              </h1>
+              {resolvedMobileDescription || resolvedDesktopDescription ? (
+                <p className="mt-1.5 max-w-2xl text-territory-muted-strong">
+                  {resolvedMobileDescription ? <span className="lg:hidden">{resolvedMobileDescription}</span> : null}
+                  {resolvedDesktopDescription ? <span className="hidden lg:inline">{resolvedDesktopDescription}</span> : null}
+                </p>
+              ) : null}
+            </div>
+            {children}
+          </div>
+        </main>
       </div>
     </div>
+  );
+}
+
+function BrandLink({ className }: { className?: string }) {
+  return (
+    <Link
+      to="/"
+      aria-label="Achegue-se — início"
+      className={cn(
+        "inline-flex min-h-11 items-center gap-2 text-xl font-medium tracking-[-0.02em]",
+        className,
+      )}
+    >
+      <AchegueMark className="h-7 w-7 fill-territory-brand" />
+      achegue-se
+    </Link>
   );
 }

@@ -20,7 +20,7 @@ describe("AI search territory visual SSOT", () => {
       "bg-territory-surface",
       "text-territory-muted",
       "text-territory-ink",
-      "bg-territory-sun",
+      "text-territory-on-brand",
     ]) {
       expect(box).toContain(token);
     }

@@ -29,11 +29,11 @@ const BRAND = "Achegue-se";
 const DEFAULT_OG_IMAGE = "/og-image.png";
 
 const DEFAULT_SEO = {
-  title: `${BRAND} - Comunidade hiperlocal`,
+  title: `${BRAND} | Seu lugar, mais perto.`,
   description:
-    "Conecte-se com sua comunidade local. Descubra empresas, serviços, mobilidade e muito mais no seu bairro.",
+    "Descubra empresas locais, explore o mapa, veja o que está perto e busque no seu território. Achegue-se: seu lugar, mais perto.",
   keywords:
-    "comunidade local, bairro, empresas locais, serviços, mobilidade urbana, hiperlocal",
+    "bairro, empresas locais, comércio de bairro, gastronomia, serviços, mapa do bairro",
   type: "website" as const,
 };
 

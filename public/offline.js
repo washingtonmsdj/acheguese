@@ -46,29 +46,6 @@
     }
   });
 
-  const DEFAULT_CONTACTS = {
-    portaria: '(27) 3333-4444',
-    sindico: '(27) 9999-8888',
-  };
-
-  function textValue(value, fallback = '') {
-    return typeof value === 'string' && value.trim() ? value.trim() : fallback;
-  }
-
-  function setPhone(id, value) {
-    const element = document.getElementById(id);
-    if (!element) return;
-
-    element.textContent = value;
-    const digits = value.replace(/\D/g, '');
-    if (digits) {
-      element.setAttribute(
-        'href',
-        digits.startsWith('55') ? `tel:+${digits}` : `tel:+55${digits}`,
-      );
-    }
-  }
-
   // A região aria-live só é reescrita quando o estado muda: o intervalo de
   // 5s re-renderizando o mesmo texto fazia o leitor de tela repetir
   // "Você está offline" sem parar.
@@ -83,12 +60,9 @@
     if (!statusElement) return;
 
     statusElement.className = isOnline ? 'status online' : 'status';
-    statusElement.replaceChildren();
-
-    const dot = document.createElement('span');
-    dot.className = 'pulse-dot';
-    dot.setAttribute('aria-hidden', 'true');
-    statusElement.append(dot, document.createTextNode(isOnline ? ' Conexão restaurada!' : ' Você está offline'));
+    statusElement.textContent = isOnline
+      ? 'A internet voltou. Abrindo o Achegue-se…'
+      : 'Você está offline. Quando a conexão voltar, o Achegue-se abre sozinho.';
   }
 
   function goHomeSoon() {
@@ -107,60 +81,6 @@
     }
   }
 
-  function renderAlerts(alerts) {
-    const alertsContainer = document.getElementById('alerts-container');
-    const alertsList = document.getElementById('alerts-list');
-    if (!alertsContainer || !alertsList || !Array.isArray(alerts) || alerts.length === 0) {
-      return;
-    }
-
-    alertsContainer.hidden = false;
-    alertsList.replaceChildren();
-
-    alerts.forEach((alert) => {
-      const item = document.createElement('div');
-      item.className = 'info-item';
-
-      const title = document.createElement('span');
-      title.className = 'info-label';
-      title.textContent = textValue(alert?.title, 'Aviso');
-
-      const date = document.createElement('span');
-      date.className = 'info-value';
-      date.textContent = textValue(alert?.date, 'Sem data');
-
-      item.append(title, date);
-      alertsList.append(item);
-    });
-  }
-
-  async function loadCriticalData() {
-    setPhone('portaria-phone', DEFAULT_CONTACTS.portaria);
-    setPhone('sindico-phone', DEFAULT_CONTACTS.sindico);
-
-    if (!('caches' in window)) {
-      return;
-    }
-
-    try {
-      const cache = await caches.open('localconnect-critical-v1');
-      const contactsResponse = await cache.match('/offline-data/emergency-contacts');
-
-      if (contactsResponse) {
-        const contacts = await contactsResponse.json();
-        setPhone('portaria-phone', textValue(contacts?.portaria, DEFAULT_CONTACTS.portaria));
-        setPhone('sindico-phone', textValue(contacts?.sindico, DEFAULT_CONTACTS.sindico));
-      }
-
-      const alertsResponse = await cache.match('/offline-data/important-alerts');
-      if (alertsResponse) {
-        renderAlerts(await alertsResponse.json());
-      }
-    } catch (error) {
-      console.error('Erro ao carregar dados críticos:', error);
-    }
-  }
-
   function tryReconnect() {
     if (navigator.onLine) {
       window.location.assign('/');
@@ -171,7 +91,7 @@
     const feedback = document.getElementById('reconnect-feedback');
     if (feedback) {
       feedback.textContent =
-        'Ainda sem conexão. Tente novamente em alguns instantes.';
+        'Ainda sem conexão. Tente de novo daqui a pouco.';
     }
   }
 
@@ -182,6 +102,5 @@
   document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('reconnect-button')?.addEventListener('click', tryReconnect);
     updateConnectionStatus();
-    void loadCriticalData();
   });
 })();

@@ -48,15 +48,4 @@ describe("public root auth-return runtime boundary", () => {
     expect(routedRuntime).not.toContain("SessionService");
   });
 
-  it("reuses canonical auth paths for public root account actions", () => {
-    const entry = read("src/app/pages/TerritoryEntryPage.tsx");
-
-    expect(entry).toContain("AUTH_PATHS");
-    expect(entry).toContain("buildLoginPath");
-    expect(entry).toContain("ACCOUNT_PATHS");
-    expect(entry).toContain("buildLoginPath(ACCOUNT_PATHS.home)");
-    expect(entry).not.toContain('const ACCOUNT_PATH = "/conta";');
-    expect(entry).not.toContain('<a href="/login">');
-    expect(entry).not.toContain('href="/cadastro"');
-  });
 });

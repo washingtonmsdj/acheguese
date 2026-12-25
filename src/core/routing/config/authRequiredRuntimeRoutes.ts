@@ -54,7 +54,6 @@ const PUBLIC_RUNTIME_EXACT_PATHS = new Set<string>([
   "/termos",
   "/privacidade",
   "/dpo",
-  "/status",
   "/servicos",
   "/comercio",
   "/gastronomia",
@@ -62,7 +61,6 @@ const PUBLIC_RUNTIME_EXACT_PATHS = new Set<string>([
   "/cultura",
   "/populacao",
   "/oportunidades",
-  "/home-nordeste",
 ]);
 
 /**
@@ -72,9 +70,8 @@ const PUBLIC_RUNTIME_EXACT_PATHS = new Set<string>([
  * deixava a raiz em fallback vazio (onda 175). Areas espelham AREAS em
  * pages/nordeste/areas.ts (importar de la inverteria routing -> pages).
  *
- * Os descendentes aceitos sao apenas os que o portal realmente roteia:
- * `/gastronomia/:slug` (um segmento, fora os reservados favoritos/pedidos)
- * e `/home-nordeste/<area real>` (mais o lugar legado de gastronomia).
+ * O unico descendente aceito e o que o portal realmente roteia:
+ * `/gastronomia/:slug` (um segmento, fora os reservados favoritos/pedidos).
  * Um prefixo aberto em `/gastronomia/` classificava a URL aposentada
  * module-first de gastronomia (modulo antes de estado/cidade) como
  * superficie enxuta: ela nao
@@ -82,16 +79,6 @@ const PUBLIC_RUNTIME_EXACT_PATHS = new Set<string>([
  * (BottomNav -> useSessionContext) — e quebrava no ErrorBoundary em vez de
  * responder o 404 canonico das demais URLs aposentadas.
  */
-const PUBLIC_RUNTIME_AREAS = new Set<string>([
-  "servicos",
-  "comercio",
-  "gastronomia",
-  "agenda",
-  "cultura",
-  "populacao",
-  "oportunidades",
-]);
-
 // Segmentos do motor de Gastronomia (favoritos/pedidos) sao telas de conta,
 // nao slug de estabelecimento: fora do runtime publico.
 const GASTRONOMY_RESERVED_SEGMENTS = new Set<string>(["favoritos", "pedidos"]);
@@ -106,9 +93,5 @@ export function isPublicRuntimeRoute(pathname: string): boolean {
   if (PUBLIC_RUNTIME_EXACT_PATHS.has(normalized)) return true;
   // Profundidade exata da rota real (/gastronomia/:slug): prefixo livre
   // liberava favoritos/pedidos e qualquer lixo profundo sem runtime.
-  if (isPublicGastronomyPlacePath(normalized)) return true;
-  const legacyArea = normalized.match(/^\/home-nordeste\/([^/]+)$/);
-  if (legacyArea) return PUBLIC_RUNTIME_AREAS.has(legacyArea[1].toLowerCase());
-  const legacyPlace = normalized.match(/^\/home-nordeste(\/gastronomia\/[^/]+)$/);
-  return legacyPlace !== null && isPublicGastronomyPlacePath(legacyPlace[1]);
+  return isPublicGastronomyPlacePath(normalized);
 }

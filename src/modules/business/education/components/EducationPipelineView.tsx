@@ -22,7 +22,7 @@ const PIPELINE_STAGES: {
   { status: 'new', label: 'Novo', className: 'border-territory-info/25 bg-territory-info/10' },
   { status: 'contacted', label: 'Contactado', className: 'border-territory-brand/25 bg-territory-brand/10' },
   { status: 'visit_scheduled', label: 'Visita', className: 'border-territory-warning/25 bg-territory-warning/10' },
-  { status: 'proposal_sent', label: 'Proposta', className: 'border-territory-sun/45 bg-territory-sun/20' },
+  { status: 'proposal_sent', label: 'Proposta', className: 'border-territory-brand/45 bg-territory-brand/20' },
   { status: 'enrolled', label: 'Matriculado', className: 'border-territory-success/25 bg-territory-success/10' },
   { status: 'lost', label: 'Perdido', className: 'border-territory-error/25 bg-territory-error/10' },
 ];

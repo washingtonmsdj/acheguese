@@ -47,9 +47,6 @@ describe("territorial route patterns", () => {
 
   it("builds non-module territorial aliases after the territory", () => {
     expect(
-      buildTerritorialRoutePath(TERRITORIAL_ROUTE_STATIC_SEGMENTS.searchAlias),
-    ).toBe("/:state/:city/buscar");
-    expect(
       buildTerritorialRoutePath(
         TERRITORIAL_ROUTE_STATIC_SEGMENTS.communication,
         [TERRITORIAL_ROUTE_PARAMS.channelSlug],

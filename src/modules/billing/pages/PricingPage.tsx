@@ -66,7 +66,7 @@ export default function PricingPage() {
       {pricingSeo}
       <div className="mx-auto max-w-6xl">
         <header className="mx-auto mb-8 max-w-2xl text-center sm:mb-10">
-          <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-territory-sun/35 text-territory-ink">
+          <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-territory-brand/35 text-territory-ink">
             <Sparkles className="h-6 w-6" aria-hidden="true" />
           </span>
           <h1 className="mt-4 font-heading text-3xl font-bold tracking-tight sm:text-4xl">Planos do Achegue-se</h1>
@@ -85,7 +85,7 @@ export default function PricingPage() {
               const current = planCode === plan.code;
               return (
                 <Card key={plan.code} className={`relative border-territory-border bg-territory-surface text-territory-ink shadow-sm ${plan.isFeatured ? "ring-2 ring-territory-brand/30" : ""}`}>
-                  {plan.isFeatured ? <Badge className="absolute right-4 top-4 bg-territory-sun text-territory-ink hover:bg-territory-sun">Recomendado</Badge> : null}
+                  {plan.isFeatured ? <Badge className="absolute right-4 top-4 bg-territory-brand text-territory-on-brand hover:bg-territory-brand-strong">Recomendado</Badge> : null}
                   <CardHeader>
                     <CardTitle className="font-heading text-xl">{plan.name}</CardTitle>
                     <CardDescription className="text-territory-muted">{plan.description}</CardDescription>
@@ -105,7 +105,7 @@ export default function PricingPage() {
                     </ul>
                   </CardContent>
                   <CardFooter>
-                    <Button className={`w-full ${plan.isFeatured ? "bg-territory-sun text-territory-ink hover:bg-territory-sun/90" : "border-territory-border bg-territory-surface text-territory-ink hover:bg-territory-raised"}`} variant={plan.isFeatured ? "default" : "outline"} disabled={current || loadingPlan === plan.code} onClick={() => void handleSelectPlan(plan.code)}>
+                    <Button className={`w-full ${plan.isFeatured ? "bg-territory-brand text-territory-on-brand hover:bg-territory-brand-strong" : "border-territory-border bg-territory-surface text-territory-on-brand hover:bg-territory-raised"}`} variant={plan.isFeatured ? "default" : "outline"} disabled={current || loadingPlan === plan.code} onClick={() => void handleSelectPlan(plan.code)}>
                       {loadingPlan === plan.code ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" /> : null}
                       {current ? "Plano atual" : plan.code === "free" ? "Plano gratuito" : "Escolher plano"}
                     </Button>

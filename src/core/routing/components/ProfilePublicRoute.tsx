@@ -16,6 +16,10 @@
 import { logger } from "@/shared/utils/logger";
 import { useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
+import {
+  NoticeLoading,
+  NoticePage,
+} from "@/shared/components/states/NoticePage";
 import { profileService } from "@/core/profiles/services/ProfileService";
 import { buildPublicProfileUrl } from "@/core/profiles/utils/publicProfileUrl";
 import { ProfilePublicPage } from "@/core/profiles/pages/ProfilePublicPage";
@@ -107,16 +111,7 @@ export default function ProfilePublicRoute() {
     staleTime: 1000 * 60 * 5, // 5 minutos.
   });
 
-  if (isLoading) {
-    return (
-      <main className="territory-vivo flex min-h-[70dvh] items-center justify-center bg-territory-canvas">
-        <div className="text-center">
-          <div className="mx-auto mb-4 h-10 w-10 animate-spin rounded-full border-2 border-territory-brand border-t-transparent" />
-          <p className="text-territory-muted">Carregando perfil...</p>
-        </div>
-      </main>
-    );
-  }
+  if (isLoading) return <NoticeLoading label="Carregando perfil…" />;
 
   if (error) {
     logger.error("[ProfilePublicRoute] Failed to load public profile", {
@@ -125,24 +120,17 @@ export default function ProfilePublicRoute() {
     });
 
     return (
-      <main className="territory-vivo flex min-h-[70dvh] items-center justify-center bg-territory-canvas px-4">
-        <div className="max-w-md rounded-territory-highlight border border-territory-border bg-territory-surface p-6 text-center sm:p-8" role="alert">
-          <p className="text-lg font-semibold text-foreground">
-            Não foi possível carregar o perfil
-          </p>
-          <p className="mt-2 text-sm text-muted-foreground">
-            Não conseguimos consultar os dados agora. Tente novamente.
-          </p>
-          <button
-            type="button"
-            className="mt-4 inline-block text-sm font-semibold text-territory-brand underline underline-offset-4 disabled:opacity-50"
-            disabled={isFetching}
-            onClick={() => void refetch()}
-          >
-            Tentar novamente
-          </button>
-        </div>
-      </main>
+      <NoticePage
+        alert
+        title="Não foi possível carregar o perfil"
+        primary={{
+          label: "Tentar novamente",
+          onClick: () => void refetch(),
+          busy: isFetching,
+        }}
+      >
+        Não conseguimos consultar os dados agora.
+      </NoticePage>
     );
   }
 
@@ -156,23 +144,12 @@ export default function ProfilePublicRoute() {
     }
 
     return (
-      <main className="territory-vivo flex min-h-[70dvh] items-center justify-center bg-territory-canvas px-4">
-        <div className="max-w-md rounded-territory-highlight border border-territory-border bg-territory-surface p-6 text-center sm:p-8">
-          <p className="text-4xl font-semibold text-territory-muted">404</p>
-          <p className="mt-2 text-lg font-semibold text-foreground">
-            Perfil não encontrado
-          </p>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Este identificador não corresponde a um perfil pessoal público.
-          </p>
-          <a
-            href="/"
-            className="mt-4 inline-block text-sm font-semibold text-territory-brand underline underline-offset-4"
-          >
-            Voltar para início
-          </a>
-        </div>
-      </main>
+      <NoticePage
+        title="Perfil não encontrado"
+        primary={{ label: "Voltar para o início", to: "/" }}
+      >
+        Confira se o endereço está certo ou peça o link de novo à pessoa.
+      </NoticePage>
     );
   }
 

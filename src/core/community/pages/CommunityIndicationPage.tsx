@@ -16,6 +16,7 @@ import { COMMUNITY_INTEREST_ANTI_ABUSE_CONFIG } from "@/shared/config/security.c
 import { TurnstileWidget } from "@/shared/components/security/TurnstileWidget";
 import { slugifyTerritory } from "@/shared/utils/slugify";
 import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
+import "./CommunityIndicationPage.css";
 
 const TURNSTILE_SITE_KEY = (import.meta.env.VITE_TURNSTILE_SITE_KEY ?? "").trim();
 const TURNSTILE_REQUIRED =

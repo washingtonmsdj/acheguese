@@ -6,21 +6,9 @@ import {
   readBodyText,
 } from "./support/publicRouteAssertions";
 
-// Onda E2E 14: as mesmas 9 superfícies públicas da onda 13 (rodada
-// mobile 360px) agora em 320x800 e 768x1024 — os dois viewports que
-// o mobile-core-layout já usa pras rotas dele (raiz em 320px, rotas
-// em 768px) e que faltavam pra esta família. 320px é a largura
-// crítica de overflow (aparelhos estreitos) e 768px é a fronteira
-// tablet onde o layout troca de regime.
-//
-// Contratos medidos na sonda da onda (Chromium real contra o
-// preview, log e2e-onda14-run1-sonda.log): as 18 combinações
-// (9 rotas x 2 viewports) assentam no mesmo estado honesto do
-// desktop/360px e NENHUMA tem overflow horizontal (scrollWidth =
-// innerWidth medido nas 18). Os landmarks repetem o 360px:
-// /perto-de-mim e a 404 com dois <main>, /status com <main> sem o
-// id, /q e /u sem <main> — divergências registradas desde as ondas
-// 9/11/13, provadas aqui sem fingir unicidade nem landmark.
+// As mesmas superfícies públicas de mobile-discovery-public em 320x800
+// (aparelho estreito, onde a rolagem lateral aparece primeiro) e
+// 768x1024 (fronteira em que o layout troca de regime).
 const VIEWPORTS = [
   { width: 320, height: 800 },
   { width: 768, height: 1024 },
@@ -38,7 +26,7 @@ for (const viewport of VIEWPORTS) {
       await expectMobilePublicSurface(page, {
         path: "/mapa",
         expectedUrlPart: "/mapa",
-        readyPattern: /Explore o território/i,
+        readyPattern: /Buscar no mapa|lugares|Mapa/i,
         mainSelector: "main#main-content",
         viewport,
       });
@@ -58,10 +46,10 @@ for (const viewport of VIEWPORTS) {
         viewport,
       });
       await expect(
-        page.getByRole("button", { name: /Usar endereço/i }),
+        page.getByRole("button", { name: "Buscar", exact: true }),
       ).toBeVisible({ timeout: 30_000 });
       await expect(
-        page.getByRole("button", { name: /Usar GPS/i }),
+        page.getByRole("button", { name: /Usar minha localização/i }),
       ).toBeVisible({ timeout: 30_000 });
     });
 
@@ -71,31 +59,15 @@ for (const viewport of VIEWPORTS) {
       await expectMobilePublicSurface(page, {
         path: "/como-funciona",
         expectedUrlPart: "/como-funciona",
-        readyPattern: /Primeiro você conhece\./i,
+        readyPattern: /Primeiro você olha\./i,
         mainSelector: "main#main-content",
         viewport,
       });
       await expect(
         page.getByRole("heading", {
-          name: /Primeiro você conhece\. Depois, encontra\./i,
+          name: "Como funciona",
+          exact: true,
         }),
-      ).toBeVisible({ timeout: 30_000 });
-    });
-
-    test(`/status em ${label} publishes the honest unpublished state`, async ({
-      page,
-    }) => {
-      await expectMobilePublicSurface(page, {
-        path: "/status",
-        expectedUrlPart: "/status",
-        // A StatusPage usa <main> sem o id main-content (registrado na
-        // onda 9): a spec prova o landmark que existe.
-        readyPattern: /Status da plataforma/i,
-        mainSelector: "main",
-        viewport,
-      });
-      await expect(
-        page.getByText(/ainda não possui uma fonte pública dedicada/i),
       ).toBeVisible({ timeout: 30_000 });
     });
 
@@ -105,13 +77,10 @@ for (const viewport of VIEWPORTS) {
       await expectMobilePublicSurface(page, {
         path: "/br",
         expectedUrlPart: "/br",
-        readyPattern: /Nenhum estado disponível no momento/i,
-        mainSelector: "main#main-content",
+        readyPattern: /Ainda não há estado no ar|Não foi possível carregar os estados/i,
+        mainSelector: "main",
         viewport,
       });
-      await expect(
-        page.getByRole("heading", { name: "Brasil", exact: true }),
-      ).toBeVisible({ timeout: 30_000 });
     });
 
     test(`unknown route em ${label} renders the not-found page with a way back home`, async ({
@@ -121,33 +90,12 @@ for (const viewport of VIEWPORTS) {
         path: "/rota-que-nao-existe-onda14",
         expectedUrlPart: "/rota-que-nao-existe-onda14",
         readyPattern: /Página não encontrada/i,
-        mainSelector: "main#main-content",
+        mainSelector: "main",
         viewport,
       });
       await expect(
         page.getByRole("link", { name: /Voltar para o início/i }),
       ).toBeVisible({ timeout: 30_000 });
-    });
-
-    test(`/offline-settings em ${label} renders the offline shell with save still unreachable`, async ({
-      page,
-    }) => {
-      await expectMobilePublicSurface(page, {
-        path: "/offline-settings",
-        expectedUrlPart: "/offline-settings",
-        readyPattern: /Contatos, avisos e dados essenciais no aparelho/i,
-        mainSelector: "main#main-content",
-        viewport,
-      });
-      await expect(
-        page.getByRole("heading", { name: "Modo offline", exact: true }),
-      ).toBeVisible({ timeout: 30_000 });
-      // O defeito da onda 12 vale igual em 320/768px: sem service
-      // worker registrado no boot, "Salvar offline" nasce desabilitado
-      // e nunca habilita numa visita fresca.
-      await expect(
-        page.getByRole("button", { name: /Salvar offline/i }),
-      ).toBeDisabled({ timeout: 30_000 });
     });
 
     test(`/q em ${label} renders the invalid-QR error state without overflow`, async ({
@@ -160,14 +108,10 @@ for (const viewport of VIEWPORTS) {
 
       await expect
         .poll(async () => readBodyText(page), { timeout: 120_000 })
-        .toMatch(/QR Code Inválido/i);
-      const text = await readBodyText(page);
-      expect(text).toMatch(/QR Code não encontrado/i);
+        .toMatch(/QR Code inválido|Ainda não conseguimos verificar/i);
       await expect(
-        page.getByRole("link", { name: /Voltar para página inicial/i }),
+        page.getByRole("link", { name: /Voltar para o início/i }),
       ).toBeVisible({ timeout: 30_000 });
-      // Página enxuta sem <main> (onda 11): a garantia aqui é o
-      // overflow, medido explicitamente.
       await expectNoHorizontalOverflow(page, viewport.width);
     });
 

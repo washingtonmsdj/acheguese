@@ -651,7 +651,7 @@ export default function BuscaPage({ embedded = false }: { embedded?: boolean } =
         {query ? (
           <Link
             to={moduleUrls.map}
-            className="fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+1.25rem)] z-30 mx-auto inline-flex min-h-12 w-fit items-center gap-2 rounded-full bg-territory-brand px-5 font-semibold !text-[hsl(var(--on-brand))] shadow-territory-highlight hover:bg-territory-brand-strong xl:hidden"
+            className="fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+1.25rem)] z-30 mx-auto inline-flex min-h-12 w-fit items-center gap-2 rounded-full bg-territory-brand px-5 font-semibold text-territory-on-brand shadow-territory-highlight hover:bg-territory-brand-strong xl:hidden"
           >
             <Map className="h-4 w-4" aria-hidden="true" />
             Ver no mapa

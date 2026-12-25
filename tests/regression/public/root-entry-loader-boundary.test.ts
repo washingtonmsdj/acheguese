@@ -30,7 +30,6 @@ describe("public root loading boundary", () => {
     const rootSources = [
       "src/app/components/AppRuntime.tsx",
       "src/app/routes/RootRouteEntry.tsx",
-      "src/app/pages/TerritoryEntryPage.tsx",
       "src/app/components/territory-vivo/TerritoryEntryMapRuntime.tsx",
       "src/app/components/territory-vivo/TerritoryEntryMapArrival.tsx",
     ].map(read);

@@ -33,11 +33,13 @@ describe("public root static metadata identity", () => {
     expect(readRootDescription(html)).toContain("veja o que está perto");
 
     // index.html serves every SPA route: never publish a root canonical there.
-    // Onda 7: canonical da raiz vive no Helmet da TerritoryEntryPage (remove
+    // Onda 7: canonical da raiz vive no Helmet da página inicial (remove
     // ao navegar); injeção no boot vazava pra rota interna na navegação SPA.
     expect(html).not.toContain('rel="canonical"');
     expect(main).not.toContain("publicRootCanonical");
-    expect(read("src/app/pages/TerritoryEntryPage.tsx")).toContain('<SEO url="/" />');
+    expect(read("src/app/pages/NordesteHomePage.tsx")).toContain(
+      "url={NORDESTE_HOME}",
+    );
   });
 
   it("keeps browser and PWA chrome on the canonical visual identity and MVP scope", () => {
@@ -52,12 +54,10 @@ describe("public root static metadata identity", () => {
     const identity = read("docs/04-design/ACHEGUE-SE-VISUAL-IDENTITY.md");
     const css = read("src/index.css");
 
-    expect(identity).toContain("#123E3D");
-    expect(identity).toContain("#FAFBF7");
-    expect(css).toContain("--brand-petroleum: 178.636 55% 15.686%; /* #123E3D */");
-    expect(css).toContain("--brand-surface: 75 33.333% 97.647%; /* #FAFBF7 */");
-    expect(identity).toContain("178.636 55% 15.686%");
-    expect(identity).toContain("75 33.333% 97.647%");
+    expect(identity).toContain("#0F4FFF");
+    expect(identity).toContain("224 100% 53%");
+    expect(css).toContain("--territory-brand: 224 100% 53%");
+    expect(css).toContain("--territory-canvas: 0 0% 100%");
     expect(html).toContain(
       'name="theme-color" media="(prefers-color-scheme: light)" content="#FFFFFF"',
     );

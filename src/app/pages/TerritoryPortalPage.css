@@ -2,8 +2,7 @@
  * Portal do território: topo, visão geral e a moldura das telas de empresas,
  * mapa, perto de mim e busca.
  *
- * O topo e a marca também servem as páginas da conta, fora do escopo da nova
- * identidade; por isso tudo aqui sai de tokens --territory-*.
+ * Tudo aqui sai de tokens --territory-*.
  */
 .pt-page {
   --pt-star: 36 95% 44%;
@@ -20,12 +19,7 @@ html:not(.light) .pt-page {
   --pt-star: 42 95% 62%;
   --pt-ok: 142 55% 68%;
 }
-/* papel branco nas telas públicas do portal */
-.pt-page.community-scope {
-  --territory-canvas: var(--background);
-  background: hsl(var(--territory-canvas));
-}
-.pt-page a {
+:where(.pt-page, .pt-header) a {
   color: inherit;
   text-decoration: none;
 }
@@ -49,13 +43,8 @@ html:not(.light) .pt-page {
   position: sticky;
   z-index: 40;
   top: 0;
-  border-bottom: 1px solid hsl(var(--territory-border));
-  background: hsl(var(--territory-surface));
-  color: hsl(var(--territory-ink));
-}
-.pt-page.community-scope .pt-header {
-  border-bottom: 0;
   background: hsl(var(--territory-canvas));
+  color: hsl(var(--territory-ink));
 }
 .pt-header-inner {
   display: flex;
@@ -102,9 +91,28 @@ html:not(.light) .pt-page {
   font-weight: 600;
   white-space: nowrap;
 }
-.pt-page .pt-login,
 .pt-header .pt-login {
   color: hsl(var(--territory-brand));
+}
+.pt-tools {
+  display: flex;
+}
+.pt-tools a {
+  display: grid;
+  width: 2.75rem;
+  height: 2.75rem;
+  place-items: center;
+  border-radius: 50%;
+}
+.pt-tools a:hover {
+  background: hsl(var(--territory-raised));
+}
+.pt-tools svg {
+  width: 1.375rem;
+  height: 1.375rem;
+}
+.pt-tools + .pt-login {
+  display: none;
 }
 .pt-mobile-menu {
   position: relative;
@@ -303,7 +311,7 @@ html:not(.light) .pt-page {
   border-radius: 999px;
   background: hsl(var(--territory-brand));
   padding: 0 1.25rem;
-  color: hsl(var(--on-brand, var(--primary-foreground)));
+  color: hsl(var(--on-brand));
   font-weight: 600;
 }
 .pt-home-nearby a svg {
@@ -424,13 +432,15 @@ html:not(.light) .pt-page {
     background: transparent;
     font: inherit;
   }
+  .pt-tools + .pt-login {
+    display: flex;
+  }
   .pt-login {
     background: hsl(var(--territory-brand));
     padding: 0 1.25rem;
   }
-  .pt-page .pt-login,
   .pt-header .pt-login {
-    color: hsl(var(--on-brand, var(--primary-foreground)));
+    color: hsl(var(--on-brand));
   }
   .pt-mobile-menu {
     display: none;

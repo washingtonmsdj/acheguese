@@ -293,7 +293,7 @@ export function EducationExplorerPage() {
                   <SheetTrigger asChild>
                     <Button
                       size="sm"
-                      className="rounded-xl bg-territory-brand text-territory-on-image hover:bg-territory-brand/90 lg:hidden"
+                      className="rounded-xl bg-territory-brand text-territory-on-brand hover:bg-territory-brand/90 lg:hidden"
                       type="button"
                       aria-label="Abrir filtros"
                     >
@@ -441,7 +441,7 @@ export function EducationExplorerPage() {
               </p>
               <Button
                 onClick={() => refetch()}
-                className="mt-4 rounded-full bg-territory-brand text-territory-on-image hover:bg-territory-brand/90"
+                className="mt-4 rounded-full bg-territory-brand text-territory-on-brand hover:bg-territory-brand/90"
               >
                 Tentar novamente
               </Button>

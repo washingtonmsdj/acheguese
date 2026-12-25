@@ -305,10 +305,10 @@ export function EducationPlansPage() {
                     isCurrent
                       ? 'border-territory-brand ring-2 ring-territory-brand/20'
                       : ''
-                  } ${plan.isFeatured ? 'border-territory-sun/60' : ''}`}
+                  } ${plan.isFeatured ? 'border-territory-brand/60' : ''}`}
                 >
                   {plan.isFeatured && (
-                    <div className="bg-territory-sun px-2 py-1 text-center text-xs font-semibold text-territory-ink">
+                    <div className="bg-territory-brand px-2 py-1 text-center text-xs font-semibold text-territory-on-brand">
                       Mais popular
                     </div>
                   )}
@@ -367,7 +367,7 @@ export function EducationPlansPage() {
                       className={
                         isCurrent
                           ? 'w-full border-territory-border bg-territory-raised text-territory-muted'
-                          : 'w-full bg-territory-brand text-territory-on-image hover:bg-territory-brand/90'
+                          : 'w-full bg-territory-brand text-territory-on-brand hover:bg-territory-brand/90'
                       }
                       disabled={
                         isCurrent || loadingAccess || !canManageBilling

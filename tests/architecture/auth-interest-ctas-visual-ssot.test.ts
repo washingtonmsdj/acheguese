@@ -25,7 +25,6 @@ describe("auth interest CTAs visual SSOT", () => {
   it("uses territorial semantic tones without legacy category palettes", () => {
     expect(source).toContain("territory-brand");
     expect(source).toContain("territory-info");
-    expect(source).toContain("territory-sun");
     expect(source).toContain("territory-success");
     expect(source).toContain("territory-border");
 

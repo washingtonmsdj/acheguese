@@ -39,22 +39,22 @@ describe("Category Business visual SSOT", () => {
       "border-territory-border",
       "bg-territory-brand",
       "text-territory-brand",
-      "text-territory-on-image",
+      "text-territory-on-brand",
       "text-territory-ink",
       "text-territory-muted",
       "text-territory-muted-strong",
       "focus:ring-territory-focus",
-      "bg-territory-sun/90",
     ]) {
       expect(source, territoryUtility).toContain(territoryUtility);
     }
   });
 
-  it("preserves semantic status styling instead of flattening it into territory identity", () => {
+  it("shows a rating only when there are reviews, and no invented praise", () => {
     const source = read("src/core/business/pages/CategoryBusinessPage.tsx");
+    const filters = read("src/core/business/config/categoryFilters.ts");
 
-    expect(source).toContain("bg-success/90");
-    expect(source).toContain("bg-destructive/90");
-    expect(source).toContain("bg-warning");
+    expect(source).toContain("business.total_reviews > 0 ?");
+    expect(source).toContain("text-territory-success");
+    expect(filters).not.toMatch(/melhores|recomendad/i);
   });
 });

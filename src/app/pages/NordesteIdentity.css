@@ -7,16 +7,14 @@
  */
 .nh-page,
 .nh-page .community-subject {
-  --territory-canvas: var(--background);
-  --territory-sun: var(--type-soft);
-  --territory-sun-ink: var(--type);
+  --nh-tint: var(--type-soft);
+  --nh-tint-ink: var(--type);
   --territory-on-image: var(--type-on);
 }
 .accessibility-high-contrast .nh-page,
 .accessibility-high-contrast .nh-page .community-subject {
-  --territory-canvas: 0 0% 100%;
-  --territory-sun: 48 100% 50%;
-  --territory-sun-ink: 0 0% 0%;
+  --nh-tint: 0 0% 90%;
+  --nh-tint-ink: 0 0% 0%;
   --territory-on-image: 0 0% 100%;
 }
 .nh-page {
@@ -217,8 +215,8 @@
   cursor: pointer;
 }
 .nh-quick-chip:hover {
-  background: hsl(var(--territory-sun));
-  color: hsl(var(--territory-sun-ink));
+  background: hsl(var(--nh-tint));
+  color: hsl(var(--nh-tint-ink));
 }
 .nh-page .nh-hill {
   background: linear-gradient(
@@ -310,7 +308,7 @@
   line-height: 1.25;
 }
 .nh-hood-count {
-  color: hsl(var(--territory-sun-ink));
+  color: hsl(var(--nh-tint-ink));
   font-size: 0.9375rem;
   font-weight: 500;
 }
@@ -394,8 +392,8 @@
 }
 .nh-page .nh-see-all {
   border: 0;
-  background: hsl(var(--territory-sun));
-  color: hsl(var(--territory-sun-ink));
+  background: hsl(var(--nh-tint));
+  color: hsl(var(--nh-tint-ink));
 }
 .nh-page .nh-see-all:hover {
   background: hsl(var(--territory-brand));
@@ -405,11 +403,11 @@
   text-transform: uppercase;
 }
 .nh-page .nh-pop-hero {
-  background: hsl(var(--territory-sun));
+  background: hsl(var(--nh-tint));
   color: hsl(var(--territory-ink));
 }
 .nh-page .nh-pop-total {
-  color: hsl(var(--territory-sun-ink));
+  color: hsl(var(--nh-tint-ink));
 }
 .nh-page .nh-pop-total-label {
   color: hsl(var(--territory-muted-strong));
@@ -425,17 +423,17 @@
 }
 /* emergência: número grande no tom da área, sem bloco pesado */
 .nh-page .nh-emergency-item {
-  background: hsl(var(--territory-sun));
+  background: hsl(var(--nh-tint));
   color: hsl(var(--territory-ink));
 }
 .nh-page .nh-emergency-num {
-  color: hsl(var(--territory-sun-ink));
+  color: hsl(var(--nh-tint-ink));
 }
 .nh-page .nh-emergency-item::after {
-  background: hsl(var(--territory-sun-ink));
+  background: hsl(var(--nh-tint-ink));
 }
 .nh-page .nh-bus {
-  background: hsl(var(--territory-sun));
+  background: hsl(var(--nh-tint));
   color: hsl(var(--territory-ink));
 }
 .nh-page .nh-bus :is(.nh-bus-note, .nh-bus-count, .nh-bus-empty) {
@@ -452,8 +450,8 @@
   margin-bottom: 0.375rem;
 }
 .nh-page .nh-tl-tag {
-  background: hsl(var(--territory-sun));
-  color: hsl(var(--territory-sun-ink));
+  background: hsl(var(--nh-tint));
+  color: hsl(var(--nh-tint-ink));
 }
 .nh-page .nh-tl::after {
   background: hsl(var(--territory-brand));
@@ -463,11 +461,11 @@
   content: none;
 }
 .nh-page .nh-area-card-go {
-  color: hsl(var(--territory-sun-ink));
+  color: hsl(var(--nh-tint-ink));
 }
 .nh-page .nh-area-card {
   border-color: transparent;
-  background: hsl(var(--territory-sun));
+  background: hsl(var(--nh-tint));
   box-shadow: none;
 }
 
@@ -475,13 +473,13 @@
 html:not(.light) .nh-page .nh-circuit {
   --territory-on-image: var(--territory-ink);
   --territory-brand: var(--type-soft);
-  --territory-sun: var(--type);
-  --territory-sun-ink: var(--type-on);
+  --nh-tint: var(--type);
+  --nh-tint-ink: var(--type-on);
 }
 
 /* ── Páginas de área: a cor da casa toma a capa ── */
 .nh-page .nh-area-hero {
-  background: hsl(var(--territory-sun));
+  background: hsl(var(--nh-tint));
   color: hsl(var(--territory-ink));
   padding-bottom: 5.5rem;
 }

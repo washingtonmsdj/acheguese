@@ -13,7 +13,6 @@ import { messagingRoutes } from "@/core/messaging/routes/messagingRoutes";
 import { notificationRoutes } from "@/core/notifications/routes/notificationRoutes";
 import { ProtectedRoute } from "@/core/routing/components/ProtectedRoute";
 import { ACCOUNT_PATHS } from "@/core/routing/config/account";
-import { OFFLINE_SETTINGS_PATH } from "@/core/routing/config/platformSettings";
 import {
   TERRITORIAL_ROUTE_PARAMS,
   TERRITORIAL_ROUTE_STATIC_SEGMENTS,
@@ -168,29 +167,15 @@ export function AppLayoutRoutes() {
               element={<P.BuscaPage />}
             />
             <Route
-              path={`/${TERRITORIAL_STATIC.searchAlias}`}
-              element={<P.BuscarPage />}
-            />
-            <Route
               path={buildTerritorialModuleRoutePath(APP_MODULE_SLUGS.search)}
               element={<P.ActiveTerritorialLayout />}
             >
               <Route index element={<P.TerritorialSearchPortalPage />} />
             </Route>
-            <Route
-              path={buildTerritorialRoutePath(TERRITORIAL_STATIC.searchAlias)}
-              element={<P.BuscarPage />}
-            />
-            <Route
-              path={buildScopedTerritorialRoutePath(TERRITORIAL_STATIC.searchAlias)}
-              element={<P.BuscarPage />}
-            />
           </>
         ) : null}
 
         {renderPublicMobilityRoutes()}
-
-        <Route path={OFFLINE_SETTINGS_PATH} element={<P.OfflineSettingsPage />} />
 
         {renderAppLayoutRouteDescriptors(APP_LAYOUT_TERRITORIAL_DOMAIN_ROUTES)}
 

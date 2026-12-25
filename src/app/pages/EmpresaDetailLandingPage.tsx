@@ -1,8 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
-import { ArrowLeft, Store } from "lucide-react";
-import { Button } from "@/shared/components/ui/button";
+import { NoticePage } from "@/shared/components/states/NoticePage";
 import { Skeleton } from "@/shared/components/ui/skeleton";
 import BusinessSEO from "@/core/business/components/seo/BusinessSEO";
 import { BusinessService } from "@/core/business/services/BusinessService";
@@ -316,50 +315,24 @@ export default function EmpresaDetailLandingPage(
   // "Empresa nao encontrada"; dado ja carregado vence refetch falho.
   if (isError && !snapshot) {
     return (
-      <div className="community-scope min-h-screen bg-territory-canvas flex flex-col items-center justify-center px-4 text-center">
-        <Store className="h-16 w-16 text-territory-muted/30 mb-4" />
-        <h1 className="text-2xl font-semibold text-territory-ink mb-2">Não foi possível carregar a empresa</h1>
-        <p className="text-territory-muted mb-6">
-          Houve uma falha na consulta. Isso não significa que a empresa não exista.
-        </p>
-        <Button
-          onClick={() => void refetch()}
-          className="bg-territory-sun hover:bg-territory-sun/90 text-territory-ink font-semibold rounded-lg"
-        >
-          Tentar novamente
-        </Button>
-      </div>
+      <NoticePage
+        alert
+        title="Não foi possível carregar a empresa"
+        primary={{ label: "Tentar novamente", onClick: () => void refetch() }}
+      >
+        Houve uma falha na consulta. Isso não significa que a empresa não exista.
+      </NoticePage>
     );
   }
 
   if (!snapshot || !snapshotBusiness) {
     return (
-      <div className="community-scope min-h-screen bg-territory-canvas flex flex-col">
-        <nav className="sticky top-0 z-50 bg-territory-surface/95 backdrop-blur-md border-b border-territory-border">
-          <div className="max-w-5xl mx-auto px-4 sm:px-6 flex items-center h-14">
-            <button
-              onClick={() => navigate(-1)}
-              className="flex items-center gap-2 text-territory-muted hover:text-territory-ink transition-colors"
-            >
-              <ArrowLeft className="h-5 w-5" />
-              <span className="text-sm font-medium">Voltar</span>
-            </button>
-          </div>
-        </nav>
-        <div className="flex-1 flex flex-col items-center justify-center px-4 text-center">
-          <Store className="h-16 w-16 text-territory-muted/30 mb-4" />
-          <h1 className="text-2xl font-semibold text-territory-ink mb-2">Empresa não encontrada</h1>
-          <p className="text-territory-muted mb-6">
-            A empresa que você procura não existe ou foi removida.
-          </p>
-          <Button
-            onClick={() => navigate(LAUNCH_URLS.business)}
-            className="bg-territory-sun hover:bg-territory-sun/90 text-territory-ink font-semibold rounded-lg"
-          >
-            <ArrowLeft className="h-4 w-4 mr-2" /> Ver empresas
-          </Button>
-        </div>
-      </div>
+      <NoticePage
+        title="Empresa não encontrada"
+        primary={{ label: "Ver empresas", to: LAUNCH_URLS.business }}
+      >
+        A empresa que você procura não existe ou foi removida.
+      </NoticePage>
     );
   }
 

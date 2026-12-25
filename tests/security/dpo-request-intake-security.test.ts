@@ -65,7 +65,7 @@ describe("DPO request intake broker", () => {
     expect(privacyContacts).toContain("VITE_DPO_NAME");
     expect(privacyContacts).toContain("getDpoName");
     expect(page).toContain("getDpoName");
-    expect(page).toContain("Identidade do encarregado");
+    expect(page).toContain("Encarregado de dados: ${dpoName}.");
     expect(deployVerifier).toContain("'VITE_DPO_NAME'");
     expect(deployVerifier).toContain("'VITE_DPO_EMAIL'");
     expect(deployVerifier).toContain("'VITE_CONTACT_EMAIL'");

@@ -38,24 +38,14 @@ describe("Território Vivo navigation SSOT", () => {
     expect(registry).toContain("isTerritoryNavigationModeActive");
   });
 
-  it("keeps adaptive and core mobile renderers as consumers, not authorities", () => {
-    const adaptive = read(
-      "src/app/components/territory-vivo/TerritoryAdaptiveNavigation.tsx",
-    );
+  it("keeps the mobile tab bar as a consumer, not an authority", () => {
     const bottom = read("src/core/navigation/BottomNav.tsx");
 
-    for (const source of [adaptive, bottom]) {
-      expect(source).toContain("buildTerritoryNavigationModes");
-      expect(source).toContain("isTerritoryNavigationModeActive");
-      expect(source).not.toContain('label: "Hoje"');
-      expect(source).not.toContain('label: "Explorar"');
-      expect(source).not.toContain('label: "Community"');
-    }
-
-    expect(adaptive).not.toContain('label: "Publicar"');
-    expect(adaptive).not.toContain('label: "Conversas"');
-    expect(adaptive).not.toContain("mobileItems");
-    expect(adaptive).toContain("navigationModes.map");
+    expect(bottom).toContain("buildTerritoryNavigationModes");
+    expect(bottom).toContain("isTerritoryNavigationModeActive");
+    expect(bottom).not.toContain('label: "Hoje"');
+    expect(bottom).not.toContain('label: "Explorar"');
+    expect(bottom).not.toContain('label: "Community"');
   });
 
   it("does not recreate the retired app BottomNav wrapper", () => {

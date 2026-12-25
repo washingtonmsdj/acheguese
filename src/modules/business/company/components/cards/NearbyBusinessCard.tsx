@@ -58,7 +58,7 @@ export function NearbyBusinessCard({
 
             {business.rating > 0 ? (
               <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-territory-on-image/10 bg-territory-on-image/[0.03] px-2 py-0.5 text-[11px] font-medium text-territory-on-image/72">
-                <Star className="h-3 w-3 fill-territory-sun text-territory-sun" />
+                <Star className="h-3 w-3 fill-territory-star text-territory-star" />
                 {business.rating.toFixed(1)}
               </span>
             ) : null}

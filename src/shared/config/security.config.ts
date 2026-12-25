@@ -35,20 +35,6 @@ export const SECURITY_DOMAINS = {
     justification: 'Blocks known compromised passwords without sending the password or full hash',
     alternatives: 'Supabase leaked-password protection when the hosted plan supports it',
   },
-  GOOGLE_FONTS_CSS: {
-    url: 'https://fonts.googleapis.com',
-    purpose: 'Font stylesheets',
-    risk: 'LOW',
-    justification: 'Typography',
-    alternatives: 'Self-host fonts (recommended)',
-  },
-  GOOGLE_FONTS_FILES: {
-    url: 'https://fonts.gstatic.com',
-    purpose: 'Font files (woff2, ttf)',
-    risk: 'LOW',
-    justification: 'Typography',
-    alternatives: 'Self-host fonts (recommended)',
-  },
   OPENSTREETMAP_NOMINATIM: {
     url: 'https://nominatim.openstreetmap.org',
     purpose: 'Geocoding and reverse geocoding',
@@ -254,12 +240,10 @@ export const CSP_DIRECTIVES = {
   'style-src': [
     "'self'",
     "'unsafe-inline'",
-    SECURITY_DOMAINS.GOOGLE_FONTS_CSS.url,
   ],
   'font-src': [
     "'self'",
     'data:',
-    SECURITY_DOMAINS.GOOGLE_FONTS_FILES.url,
   ],
   'img-src': ["'self'", 'data:', 'https:', 'blob:'],
   'connect-src': [

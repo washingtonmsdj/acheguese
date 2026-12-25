@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 const PUBLIC_COPY_FILES = [
-  "src/app/pages/TerritoryEntryPage.tsx",
+  "src/app/pages/NordesteHomePage.tsx",
   "src/app/pages/TerritoryHomePage.tsx",
   "src/app/pages/TerritoryPortalPage.tsx",
   "src/app/pages/ComoFuncionaPage.tsx",

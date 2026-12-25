@@ -37,9 +37,9 @@ describe("unavailable surface ownership", () => {
 
   it("keeps inactive and restricted territory states fail-closed in TerritorialLayout", () => {
     expect(territorialLayout).toContain('if (status === "inactive")');
-    expect(territorialLayout).toContain('title="Território inativo"');
+    expect(territorialLayout).toMatch(/Este território está pausado/);
     expect(territorialLayout).toContain('if (status === "restricted")');
-    expect(territorialLayout).toContain('title="Território indisponível"');
+    expect(territorialLayout).toMatch(/Território indisponível/);
     expect(territorialLayout).not.toContain("TerritoryUnavailablePage");
   });
 });

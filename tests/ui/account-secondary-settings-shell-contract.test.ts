@@ -32,10 +32,9 @@ describe("secondary account settings shell contract", () => {
   it("uses the mobile viewport owned by each account shell without phantom navigation space", () => {
     expect(shell).toContain("const hasMobileAccountNav = location.pathname === ACCOUNT_PATHS.home");
     expect(shell).toContain('"pb-[calc(env(safe-area-inset-bottom)+6rem)]"');
-    expect(shell).toContain('"pb-[calc(env(safe-area-inset-bottom)+2rem)]"');
+    expect(shell).toContain('"pb-[calc(env(safe-area-inset-bottom)+3rem)]"');
     expect(shell).toContain("sticky top-0 z-30");
-    expect(shell).toContain("bg-territory-surface/95");
-    expect(shell).toContain("backdrop-blur");
+    expect(shell).toContain("bg-territory-canvas");
   });
 
   it("names mobile back controls by their real parent destination", () => {
@@ -78,8 +77,8 @@ describe("secondary account settings shell contract", () => {
     expect(preferences).toContain('title: "Endereços e território"');
     expect(preferences).toContain('hrefKey: "addresses"');
     expect(addresses).toContain("<ResidenceManager />");
-    expect(addresses).toContain("Seu endereço detalhado permanece privado");
-    expect(addresses).toContain("Cobertura profissional");
-    expect(addresses).toContain("Abrir Central profissional");
+    expect(addresses).toContain("Rua, número e referências ficam só com você.");
+    expect(addresses).toContain("Endereço da sua empresa");
+    expect(addresses).toContain("não muda sua residência");
   });
 });

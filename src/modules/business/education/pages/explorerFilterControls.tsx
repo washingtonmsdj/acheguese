@@ -346,7 +346,7 @@ function CheckOption({
         className={cn(
           'mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded border-2 transition',
           active
-            ? 'border-territory-brand bg-territory-brand text-territory-on-image'
+            ? 'border-territory-brand bg-territory-brand text-territory-on-brand'
             : 'border-territory-border bg-territory-surface',
         )}
       >
@@ -398,7 +398,7 @@ function FilterPill({
           />
           <span>{label}</span>
           {typeof count === 'number' && count > 0 && (
-            <span className="ml-0.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-territory-brand px-1.5 text-[10px] font-bold text-territory-on-image">
+            <span className="ml-0.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-territory-brand px-1.5 text-[10px] font-bold text-territory-on-brand">
               {count}
             </span>
           )}
@@ -724,7 +724,7 @@ export function FilterBar({
                 className={cn(
                   'rounded-lg p-1.5 transition',
                   view === 'grid'
-                    ? 'bg-territory-brand text-territory-on-image shadow-sm'
+                    ? 'bg-territory-brand text-territory-on-brand shadow-sm'
                     : 'text-territory-muted hover:bg-territory-raised',
                 )}
                 aria-label="Grade"
@@ -737,7 +737,7 @@ export function FilterBar({
                 className={cn(
                   'rounded-lg p-1.5 transition',
                   view === 'list'
-                    ? 'bg-territory-brand text-territory-on-image shadow-sm'
+                    ? 'bg-territory-brand text-territory-on-brand shadow-sm'
                     : 'text-territory-muted hover:bg-territory-raised',
                 )}
                 aria-label="Lista"
@@ -774,7 +774,7 @@ export function FilterBar({
                 className={cn(
                   'inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-1.5 text-xs font-semibold transition',
                   filters.niches.length === 0
-                    ? 'border-territory-brand bg-territory-brand text-territory-on-image'
+                    ? 'border-territory-brand bg-territory-brand text-territory-on-brand'
                     : 'border-territory-border bg-territory-surface text-territory-muted hover:border-territory-brand/40 hover:text-territory-ink',
                 )}
               >
@@ -803,7 +803,7 @@ export function FilterBar({
                     className={cn(
                       'inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-1.5 text-xs font-semibold transition',
                       active
-                        ? 'border-territory-brand bg-territory-brand text-territory-on-image shadow-sm'
+                        ? 'border-territory-brand bg-territory-brand text-territory-on-brand shadow-sm'
                         : 'border-territory-border bg-territory-surface text-territory-muted hover:border-territory-brand/40 hover:text-territory-ink',
                     )}
                   >

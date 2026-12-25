@@ -18,7 +18,10 @@ import { Helmet } from "react-helmet-async";
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import { QrCodeService, type QrResolveErrorKind } from "../QrCodeService";
-import { Loader2 } from "lucide-react";
+import {
+  NoticeLoading,
+  NoticePage,
+} from "@/shared/components/states/NoticePage";
 import {
   getAllowedRedirectOriginsFromEnv,
   navigateToSafeRedirect,
@@ -46,9 +49,6 @@ interface QrResolverError {
   kind: QrResolverErrorKind;
   message: string;
 }
-
-const HOME_LINK_CLASS =
-  "inline-flex min-h-11 items-center justify-center rounded-md px-4 text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2";
 
 export function QrResolverPage() {
   const { token } = useParams<{ token: string }>();
@@ -155,64 +155,48 @@ export function QrResolverPage() {
 
   if (error) {
     const unavailable = error.kind === "unavailable";
+    const home = { label: "Voltar para o início", to: "/" };
     return (
-      <main className="flex min-h-screen items-center justify-center bg-background px-4">
+      <>
         <QrResolverNoIndex />
-        <div role="alert" className="max-w-md text-center">
-          <h1 className="mb-2 text-2xl font-bold text-foreground">
-            {unavailable
+        <NoticePage
+          alert
+          className="min-h-[100dvh]"
+          title={
+            unavailable
               ? "Ainda não conseguimos verificar este QR Code"
               : error.kind === "blocked"
                 ? "Destino bloqueado por segurança"
-                : "QR Code inválido"}
-          </h1>
-          <p id="qr-resolver-error-hint" className="mb-4 text-muted-foreground">
-            {unavailable
-              ? "Não presuma que ele é inválido: a leitura falhou e nenhum destino foi confirmado."
-              : error.message}
-          </p>
-          <div className="flex flex-wrap items-center justify-center gap-2">
-            {unavailable ? (
-              <button
-                type="button"
-                disabled={retrying}
-                aria-busy={retrying}
-                aria-describedby="qr-resolver-error-hint"
-                onClick={() => {
-                  setRetrying(true);
-                  setAttempt((value) => value + 1);
-                }}
-                className="inline-flex min-h-11 items-center justify-center rounded-md bg-primary px-4 font-medium text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:opacity-60"
-              >
-                {retrying ? "Verificando novamente…" : "Tentar verificar de novo"}
-              </button>
-            ) : null}
-            <a href="/" className={HOME_LINK_CLASS}>
-              Voltar para página inicial
-            </a>
-          </div>
-        </div>
-      </main>
+                : "QR Code inválido"
+          }
+          primary={
+            unavailable
+              ? {
+                  label: retrying
+                    ? "Verificando novamente…"
+                    : "Tentar verificar de novo",
+                  busy: retrying,
+                  onClick: () => {
+                    setRetrying(true);
+                    setAttempt((value) => value + 1);
+                  },
+                }
+              : home
+          }
+          secondary={unavailable ? home : undefined}
+        >
+          {unavailable
+            ? "Isso não quer dizer que ele é inválido: a leitura falhou e nenhum destino foi confirmado."
+            : error.message}
+        </NoticePage>
+      </>
     );
   }
 
   return (
-    <main
-      role="status"
-      aria-busy="true"
-      className="flex min-h-screen items-center justify-center bg-background px-4"
-    >
+    <>
       <QrResolverNoIndex />
-      <div className="text-center">
-        <Loader2
-          aria-hidden="true"
-          className="mx-auto mb-4 h-8 w-8 animate-spin text-primary motion-reduce:animate-none"
-        />
-        <p className="text-muted-foreground">
-          Verificando este QR Code… não presuma o destino até o servidor
-          responder.
-        </p>
-      </div>
-    </main>
+      <NoticeLoading label="Verificando este QR Code…" />
+    </>
   );
 }

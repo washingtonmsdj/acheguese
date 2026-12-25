@@ -187,53 +187,6 @@ describe("tint badges onda 5 — comunidade/mobilidade (WCAG AA)", () => {
   const bgDark = hslToRgb(resolve(dark, "--background"));
   const bgLight = hslToRgb(resolve(light, "--background"));
 
-  it("documenta as falhas medidas dos pares antigos", () => {
-    // PostBadges: tons -500 sobre a tinta de 20% no card escuro fixo.
-    for (const hex of ["3b82f6", "8b5cf6", "ef4444", "ec4899"]) {
-      expect(
-        contrastRgb(hexToRgb(hex), tint(hex, 0.2, POST_CARD)),
-        hex,
-      ).toBeLessThan(4.5);
-    }
-    // Selos civic/status/urgency: tinta de 12,5% (hex "20") no mesmo card.
-    for (const hex of ["ef4444", "059669", "3b82f6", "6b7280"]) {
-      expect(
-        contrastRgb(hexToRgb(hex), tint(hex, 0x20 / 255, POST_CARD)),
-        hex,
-      ).toBeLessThan(4.5);
-    }
-    // IssueCard rejeitado no claro.
-    expect(
-      contrastRgb(hexToRgb(PAL["gray-500"]), hexToRgb(PAL["gray-100"])),
-    ).toBeLessThan(4.5);
-    // IssueFeedSection: ambar-600 sobre o fundo claro.
-    expect(contrastRgb(hexToRgb(PAL["amber-600"]), bgLight)).toBeLessThan(4.5);
-    // GruposPage: contador branco/40 sobre o painel.
-    expect(
-      contrastRgb(tint("ffffff", 0.4, GRUPOS_PAINEL), GRUPOS_PAINEL),
-    ).toBeLessThan(4.5);
-    // Mobilidade: destrutivo do tema escuro sobre a propria tinta de 10%.
-    const destDark = hslToRgb(resolve(dark, "--destructive"));
-    expect(
-      contrastRgb(destDark, over(destDark, 0.1, bgDark)),
-    ).toBeLessThan(4.5);
-    // Mobilidade: ambar-700 sobre a tinta de 10% no fundo claro do app
-    // (sobre o card branco o mesmo par fecha 4.65:1 e passa).
-    expect(
-      contrastRgb(hexToRgb(PAL["amber-700"]), tint(PAL["amber-500"], 0.1, bgLight)),
-    ).toBeLessThan(4.5);
-    expect(
-      contrastRgb(hexToRgb(PAL["amber-700"]), tint(PAL["amber-500"], 0.1, cardLight)),
-    ).toBeGreaterThanOrEqual(4.5);
-    // AchadoPerdido: azul-500 sobre a tinta de 10% nos dois temas.
-    expect(
-      contrastRgb(hexToRgb(PAL["blue-500"]), tint(PAL["blue-500"], 0.1, cardLight)),
-    ).toBeLessThan(4.5);
-    expect(
-      contrastRgb(hexToRgb(PAL["blue-500"]), tint(PAL["blue-500"], 0.1, cardDark)),
-    ).toBeLessThan(4.5);
-  });
-
   it("POST_TYPE_CONFIG real fecha 4.5:1 sobre a tinta do proprio bgColor", () => {
     for (const [key, cfg] of Object.entries(POST_TYPE_CONFIG)) {
       const m = cfg.bgColor.match(

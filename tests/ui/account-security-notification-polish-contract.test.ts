@@ -14,7 +14,7 @@ describe("account security and notification concept polish", () => {
   it("shows dedicated nested-flow eyebrow copy on mobile without adding Minha conta noise everywhere", () => {
     expect(shell).toContain('const showDedicatedMobileEyebrow = eyebrow !== "Minha conta"');
     expect(shell).toContain("showDedicatedMobileEyebrow ? (");
-    expect(shell).toContain('className="mb-2 text-sm font-medium text-territory-ink lg:hidden"');
+    expect(shell).toContain('className="mb-1 text-territory-muted-strong lg:hidden"');
     expect(security).toContain('eyebrow="Configurar autenticação"');
     expect(security).toContain('title="Adicione uma camada de proteção"');
   });

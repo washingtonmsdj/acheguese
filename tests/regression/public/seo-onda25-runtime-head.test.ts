@@ -3,10 +3,10 @@ import { describe, expect, it } from "vitest";
 
 // Onda 25: trava estatica da extensao da prova de runtime pras
 // superficies publicas restantes (home /, /sobre, /como-funciona,
-// /contato, /status). A prova de runtime vive em
+// /contato). A prova de runtime vive em
 // tests/e2e/seo-onda25-runtime-head.spec.ts; esta trava garante que
 // (1) cada pagina segue emitindo o <SEO> com titulo/url que a spec
-// espera em runtime, (2) a spec cobre as 5 rotas e (3) o helper de
+// espera em runtime, (2) a spec cobre as 4 rotas e (3) o helper de
 // head estabilizado e compartilhado com a onda 24 (sem copia local).
 describe("SEO onda 25 — o runtime unificado fornece o HelmetProvider da home", () => {
   // Historico: a onda 7 pos o <SEO> (Helmet) na pagina de entrada e a raiz
@@ -28,7 +28,7 @@ describe("SEO onda 25 — o runtime unificado fornece o HelmetProvider da home",
   });
 });
 
-describe("SEO onda 25 — spec de runtime cobre as 5 rotas reusando o helper", () => {
+describe("SEO onda 25 — spec de runtime cobre as 4 rotas reusando o helper", () => {
   const spec = readFileSync(
     "tests/e2e/seo-onda25-runtime-head.spec.ts",
     "utf8",
@@ -38,13 +38,12 @@ describe("SEO onda 25 — spec de runtime cobre as 5 rotas reusando o helper", (
     expect(spec).toContain('from "./seo-runtime-head-helper"');
   });
 
-  it("spec cobre /, /sobre, /como-funciona, /contato e /status", () => {
+  it("spec cobre /, /sobre, /como-funciona e /contato", () => {
     for (const route of [
       '"/"',
       '"/sobre"',
       '"/como-funciona"',
       '"/contato"',
-      '"/status"',
     ]) {
       expect(spec).toContain(route);
     }

@@ -18,21 +18,15 @@ describe("public root font source boundary", () => {
     expect(postcss).not.toContain("fonts.googleapis.com");
   });
 
-  it("keeps the optional font owned by the deferred public bootstrap", () => {
+  it("keeps every font on our own origin", () => {
     const html = read("index.html");
     const main = read("src/main.tsx");
 
-    expect(html).toContain("data-public-font-stylesheet");
-    expect(html).toContain(
-      "Plus+Jakarta+Sans:wght@400;500;600;700;800&display=optional",
-    );
-    expect(html.match(/wght@400;500;600;700;800&display=optional/g)).toHaveLength(2);
-    expect(main).toContain('meta[data-public-font-stylesheet]');
-    expect(main).toContain('stylesheet.rel = "stylesheet"');
-    expect(main).toContain("deferLoad(loadOptionalFontStylesheet)");
-    expect(main).not.toContain(
-      "scheduleAfterPublicRootMap(loadOptionalFontStylesheet",
-    );
+    expect(html).not.toMatch(/fonts\.(googleapis|gstatic)\.com/);
+    expect(main).not.toMatch(/fonts\.(googleapis|gstatic)\.com/);
+    expect(
+      fs.statSync(path.join(ROOT, "src/styles/fonts/figtree-latin.woff2")).size,
+    ).toBeLessThan(60_000);
     expect(main).not.toContain("DEFAULT_TILE_STYLE");
     expect(main).not.toContain("OPENFREEMAP_TILEJSON_URL");
   });

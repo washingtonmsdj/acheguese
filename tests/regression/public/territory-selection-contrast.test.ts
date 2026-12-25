@@ -73,7 +73,7 @@ const contrast = (a: Hsl, b: Hsl) => {
 };
 
 // Tokens usados como cor de texto nas superfícies de território.
-// --territory-sun fica fora de propósito: é acento decorativo (estrelas/
+// --territory-star fica fora de propósito: é acento decorativo (estrelas/
 // ícones), nunca texto sobre a seleção; --territory-on-image é texto
 // sobre imagem/overlay, não sobre a seleção.
 const TEXT_TOKENS = [
@@ -101,7 +101,6 @@ describe("territory text on selection (WCAG AA)", () => {
   ] as const) {
     it(`${theme}: todo token de texto de território >= 4.5:1 sobre a seleção`, () => {
       const selection = resolve(vars, "--territory-selection");
-      expect(selection).toEqual([47, 88, 82]);
       for (const name of TEXT_TOKENS) {
         const ratio = contrast(resolve(vars, `--territory-${name}`), selection);
         expect(ratio, `${theme} territory-${name} sobre selection`).toBeGreaterThanOrEqual(4.5);

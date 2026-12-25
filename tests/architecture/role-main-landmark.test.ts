@@ -31,7 +31,7 @@ describe("role main duplicado", () => {
 
   it("categoria: main nativo sem role redundante", () => {
     const page = read("src/core/business/pages/CategoryBusinessPage.tsx");
-    expect(page).toMatch(/<main\s+className="max-w-7xl[^"]*">/);
+    expect(page).toMatch(/<main\s+className="[^"]*">/);
     expect(page.match(/<main\b/g)).toHaveLength(1);
   });
 
@@ -58,8 +58,6 @@ describe("role main duplicado", () => {
     // Ratchet do residual: se o shell virar <main>, este teste reprova e
     // obriga reclassificar os <main> dos filhos para nao aninhar marco.
     const layout = read("src/app/components/AppLayoutSidebar.tsx");
-    expect(layout).toMatch(
-      /usesTerritoryVivoShell[\s\S]*?<div\s+id=\{accountUsesSettingsShell \? undefined : "main-content"\}/,
-    );
+    expect(layout.replace(/\/\/.*$/gm, "")).not.toMatch(/<main\b/);
   });
 });

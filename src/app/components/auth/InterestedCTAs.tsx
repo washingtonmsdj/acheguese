@@ -69,7 +69,7 @@ const ITEMS: CTAItem[] = [
 const TONE_STYLES: Record<CTAItem["tone"], string> = {
   primary: "border-territory-brand/30 bg-territory-brand/10 text-territory-brand",
   business: "border-territory-info/30 bg-territory-info/10 text-territory-info",
-  partner: "border-territory-sun/40 bg-territory-sun/12 text-territory-ink",
+  partner: "border-territory-brand/40 bg-territory-brand/12 text-territory-ink",
   support: "border-territory-success/30 bg-territory-success/10 text-territory-success",
 };
 

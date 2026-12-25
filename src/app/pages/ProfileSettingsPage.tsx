@@ -112,7 +112,7 @@ export default function ProfileSettingsPage() {
           description="Privacidade, vínculos e permissões do perfil em uso."
           backTo={ACCOUNT_PATHS.preferences}
         >
-          <section className="flex min-h-40 items-center justify-center rounded-2xl border border-territory-border bg-territory-surface p-5">
+          <section className="acc-section flex min-h-40 items-center justify-center">
             <div className="text-center" role="status">
               <Loader2 className="mx-auto h-7 w-7 animate-spin text-territory-brand" aria-hidden="true" />
               <p className="mt-2 text-sm text-territory-muted">Carregando identidade...</p>
@@ -137,7 +137,7 @@ export default function ProfileSettingsPage() {
         >
           <section className="rounded-2xl border border-territory-border bg-territory-surface p-5 text-center sm:p-6">
             <Users className="mx-auto h-8 w-8 text-territory-brand" aria-hidden="true" />
-            <h2 className="mt-3 font-heading text-base font-bold text-territory-ink">Nenhum perfil ativo encontrado</h2>
+            <h2 className="mt-3 font-heading text-base font-semibold text-territory-ink">Nenhum perfil ativo encontrado</h2>
             <p className="mt-1 text-sm leading-5 text-territory-muted">
               Escolha uma identidade antes de alterar privacidade, vínculos ou membros.
             </p>
@@ -170,15 +170,15 @@ export default function ProfileSettingsPage() {
         description="Privacidade, vínculos e permissões do perfil que está em uso."
         backTo={ACCOUNT_PATHS.preferences}
       >
-        <section className="rounded-2xl border border-territory-border bg-territory-surface p-4 sm:p-5">
+        <section className="acc-section">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex min-w-0 items-start gap-3">
               <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-territory-brand/10 text-territory-brand">
                 <CurrentIcon className="h-5 w-5" aria-hidden="true" />
               </span>
               <div className="min-w-0">
-                <p className="text-xs font-semibold text-territory-brand">{currentMeta.eyebrow}</p>
-                <h2 className="mt-1 font-heading text-lg font-bold tracking-[-0.025em] text-territory-ink sm:text-xl">
+                <p className="text-[0.8125rem] font-semibold text-territory-brand">{currentMeta.eyebrow}</p>
+                <h2 className="mt-1 font-heading text-lg font-semibold text-territory-ink sm:text-xl">
                   {currentMeta.title}
                 </h2>
                 <p className="mt-1 max-w-2xl text-sm leading-5 text-territory-muted">
@@ -187,7 +187,7 @@ export default function ProfileSettingsPage() {
               </div>
             </div>
 
-            <div className="rounded-xl border border-territory-border bg-territory-raised px-3 py-3 sm:min-w-[230px]">
+            <div className="rounded-xl bg-territory-raised px-3 py-3 sm:min-w-[230px]">
               <p className="truncate text-sm font-semibold text-territory-ink">
                 {activeProfile.display_name}
               </p>
@@ -202,7 +202,7 @@ export default function ProfileSettingsPage() {
         </section>
 
         <Tabs value={activeTab} onValueChange={handleTabChange} className="mt-4">
-          <TabsList className="flex h-auto w-full gap-2 overflow-x-auto rounded-2xl border border-territory-border bg-territory-surface p-2">
+          <TabsList className="acc-section flex h-auto w-full gap-2 overflow-x-auto p-2">
             <TabsTrigger
               value="privacy"
               className="min-h-11 min-w-fit gap-2 rounded-xl px-4"
@@ -229,20 +229,20 @@ export default function ProfileSettingsPage() {
           </TabsList>
 
           <TabsContent value="privacy" className="mt-4">
-            <div className="rounded-2xl border border-territory-border bg-territory-surface p-4 sm:p-5">
+            <div className="acc-section">
               <PrivacySettings profile={activeProfile} onUpdate={() => {}} />
             </div>
           </TabsContent>
 
           <TabsContent value="links" className="mt-4">
-            <div className="rounded-2xl border border-territory-border bg-territory-surface p-4 sm:p-5">
+            <div className="acc-section">
               <ProfileLinksManager profileId={activeProfile.id} />
             </div>
           </TabsContent>
 
           {canHaveMembers ? (
             <TabsContent value="members" className="mt-4">
-              <div className="rounded-2xl border border-territory-border bg-territory-surface p-4 sm:p-5">
+              <div className="acc-section">
                 <ProfileMembersManager
                   profileId={activeProfile.id}
                   profileType={
@@ -254,7 +254,7 @@ export default function ProfileSettingsPage() {
           ) : null}
         </Tabs>
 
-        <section className="mt-4 rounded-2xl border border-territory-border bg-territory-raised p-4 sm:p-5">
+        <section className="mt-4 rounded-2xl bg-territory-raised p-4 sm:p-5">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <p className="text-sm font-semibold text-territory-ink">Ajustes gerais da conta</p>

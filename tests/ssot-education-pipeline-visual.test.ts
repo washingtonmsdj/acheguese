@@ -17,7 +17,6 @@ describe("Education pipeline visual SSOT", () => {
       "territory-info",
       "territory-brand",
       "territory-warning",
-      "territory-sun",
       "territory-success",
       "territory-error",
       "territory-surface",

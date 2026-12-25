@@ -2,9 +2,6 @@
    Keep presentation here instead of coupling editorial artwork sizing to icon styles. */
 
 .auth-concept-canvas {
-  --territory-canvas: var(--background);
-  --territory-sun: var(--territory-brand);
-  --territory-sun-ink: var(--on-brand);
   background-color: hsl(var(--territory-canvas));
   color: hsl(var(--territory-ink));
 }
@@ -15,11 +12,6 @@
 }
 .auth-concept-canvas h1 {
   text-wrap: balance;
-}
-.accessibility-high-contrast .auth-concept-canvas {
-  --territory-canvas: 0 0% 100%;
-  --territory-sun: 0 0% 0%;
-  --territory-sun-ink: 0 0% 100%;
 }
 
 /* O botão flutuante de acessibilidade não cobre o último link. */
@@ -75,21 +67,3 @@ main#main-content:has(#cadastro-password) input:autofill {
 }
 
 /* O morro das telas de conta: faixa no topo do celular, desenho inteiro no computador. */
-.auth-hill {
-  border-bottom: 1px solid hsl(var(--territory-border));
-}
-.auth-hill__wall {
-  fill: hsl(var(--type));
-  stroke: hsl(var(--territory-canvas));
-  stroke-width: 1.5;
-}
-.auth-hill__roof {
-  fill: hsl(var(--type));
-  opacity: 0.72;
-}
-.auth-hill__window {
-  fill: hsl(var(--type-on) / 0.22);
-}
-.auth-hill__window--lit {
-  fill: hsl(var(--type-on) / 0.72);
-}

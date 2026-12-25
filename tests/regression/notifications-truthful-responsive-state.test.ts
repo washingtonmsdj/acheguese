@@ -14,30 +14,19 @@ describe("Notifications active MVP surface", () => {
 
     expect(center).toContain("error,");
     expect(center).toContain("refresh,");
-    expect(center).toContain("if (error)");
+    expect(center).toContain(") : error ? (");
     expect(center).toContain("Não foi possível carregar suas notificações");
-    expect(center).toContain("Sua caixa de entrada não foi tratada como vazia.");
+    expect(center).toContain("Pode haver avisos que você ainda não viu.");
     expect(center).toContain("onClick={() => void refresh()}");
     expect(center).toContain("Tentar novamente");
   });
 
-  it("keeps long notification actions responsive on narrow screens", () => {
-    const center = readProjectFile(
-      "src/app/components/notifications/NotificationCenter.tsx",
+  it("keeps long notification text inside narrow screens", () => {
+    const item = readProjectFile(
+      "src/app/components/notifications/NotificationItem.tsx",
     );
-    const page = readProjectFile("src/app/pages/NotificationsPage.tsx");
 
-    expect(center).toContain(
-      "flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between",
-    );
-    expect(center).toContain("w-full border-territory-border");
-    expect(center).toContain("sm:w-auto");
-
-    expect(page).toContain(
-      "flex flex-col gap-4 rounded-3xl border border-territory-border",
-    );
-    expect(page).toContain("sm:flex-row sm:items-start sm:justify-between");
-    expect(page).toContain("w-full border-territory-border");
-    expect(page).toContain("sm:w-auto");
+    expect(item).toContain("min-w-0");
+    expect(item).toMatch(/break-words|overflow-wrap/);
   });
 });

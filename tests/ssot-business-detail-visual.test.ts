@@ -31,10 +31,8 @@ describe("public Business detail visual SSOT", () => {
     const source = read(PAGE);
 
     expect(source).toContain("bg-territory-canvas");
-    expect(source).toContain("bg-territory-surface/95");
-    expect(source).toContain("border-territory-border");
-    expect(source).toContain("text-territory-muted");
-    expect(source).toContain("text-territory-ink");
-    expect(source).toContain("bg-territory-sun hover:bg-territory-sun/90 text-territory-ink");
+    expect(source.match(/<NoticePage\b/g)).toHaveLength(2);
+    expect(source).toContain("Empresa não encontrada");
+    expect(source).toContain("Não foi possível carregar a empresa");
   });
 });

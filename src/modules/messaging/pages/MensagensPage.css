@@ -28,41 +28,51 @@
   height: 100%;
 }
 
-.messaging-inbox__profile {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  max-width: 80rem;
-  margin-inline: auto;
-  padding: 10px 16px;
-  flex-shrink: 0;
-  border-bottom: 1px solid hsl(var(--border));
-  background: hsl(var(--card));
+.messaging-inbox :is(h1, h2, p) {
+  margin: 0;
 }
-
-.messaging-inbox__profile > section {
-  width: 100%;
+.messaging-inbox h1 {
+  font-size: 1.75rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
 }
-
-.messaging-inbox > div {
-  flex: 1;
-  height: auto;
+.messaging-inbox__as {
+  color: hsl(var(--muted-foreground));
+}
+.messaging-inbox__as strong {
+  color: hsl(var(--foreground));
+  font-weight: 500;
+}
+.messaging-inbox__panes {
+  display: grid;
   min-height: 0;
+  flex: 1;
+}
+.messaging-inbox__filter {
+  min-height: 2.75rem;
+  border: 1px solid hsl(var(--border));
+  border-radius: 999px;
+  padding: 0 1rem;
+  color: hsl(var(--muted-foreground));
+  font-weight: 500;
+}
+.messaging-inbox__filter[aria-pressed="true"] {
+  border-color: transparent;
+  background: hsl(var(--accent));
+  color: hsl(var(--accent-foreground));
+}
+.messaging-inbox__threads button {
+  min-height: 76px;
+}
+.messaging-inbox__threads button[aria-pressed="true"] {
+  background: hsl(var(--accent));
 }
 
 .messaging-inbox > div,
 .messaging-inbox aside,
 .messaging-inbox section {
   min-width: 0;
-}
-
-.messaging-inbox aside {
-  background: hsl(var(--card));
-}
-
-.messaging-inbox aside button {
-  min-height: 76px;
 }
 
 .messaging-inbox button:focus-visible {
@@ -73,7 +83,7 @@
 .messaging-inbox section > header,
 .messaging-inbox section > form {
   flex-shrink: 0;
-  background: hsl(var(--card));
+  background: hsl(var(--background));
 }
 
 .messaging-inbox section > header button,
@@ -98,7 +108,7 @@
   border: 1px solid hsl(var(--border));
   border-radius: 12px;
   padding: 10px 12px;
-  background: hsl(var(--card));
+  background: hsl(var(--background));
   color: hsl(var(--foreground));
   font: inherit;
   font-size: 16px;
@@ -123,24 +133,21 @@
   scrollbar-gutter: stable;
 }
 
-.messaging-inbox aside button[aria-pressed="true"] {
-  box-shadow: inset 3px 0 hsl(var(--primary));
-}
-
 .messaging-inbox section > form {
   padding-bottom: max(12px, env(safe-area-inset-bottom));
 }
 
 @media (min-width: 768px) {
   .messaging-inbox {
-    padding: 20px;
+    height: calc(100dvh - 4.25rem);
+    border-top: 1px solid hsl(var(--border));
   }
 
-  .messaging-inbox > div {
-    overflow: hidden;
-    border: 1px solid hsl(var(--border));
-    border-radius: 16px;
-    background: hsl(var(--card));
-    grid-template-columns: minmax(260px, 30%) minmax(0, 1fr);
+  .messaging-inbox__panes {
+    grid-template-columns: minmax(18rem, 24rem) minmax(0, 1fr);
+  }
+
+  .messaging-inbox__list {
+    border-right: 1px solid hsl(var(--border));
   }
 }

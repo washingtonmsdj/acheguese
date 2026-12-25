@@ -77,7 +77,7 @@ export function CadastrarServicoStepIndicator({
                 onClick={() => onStepChange(item.key)}
                 className={`flex min-w-[7.25rem] items-center gap-2 rounded-full border px-3 py-2 text-left text-xs font-medium transition-all ${
                   step === item.key
-                    ? "border-territory-brand/30 bg-territory-brand text-territory-on-image shadow-sm"
+                    ? "border-territory-brand/30 bg-territory-brand text-territory-on-brand shadow-sm"
                     : index < currentStepIdx
                       ? "border-territory-brand/20 bg-territory-brand/10 text-territory-brand"
                       : "border-territory-border bg-territory-surface text-territory-muted"
@@ -145,14 +145,14 @@ export function CadastrarServicoNavigation({
 
         {step !== "review" ? (
           <Button
-            className="h-11 w-full bg-territory-brand text-territory-on-image hover:bg-territory-brand/90 sm:flex-1"
+            className="h-11 w-full bg-territory-brand text-territory-on-brand hover:bg-territory-brand/90 sm:flex-1"
             onClick={onNext}
           >
             Próximo
           </Button>
         ) : (
           <Button
-            className="h-11 w-full bg-territory-brand text-territory-on-image hover:bg-territory-brand/90 sm:flex-1"
+            className="h-11 w-full bg-territory-brand text-territory-on-brand hover:bg-territory-brand/90 sm:flex-1"
             onClick={onSubmit}
             disabled={loading}
           >

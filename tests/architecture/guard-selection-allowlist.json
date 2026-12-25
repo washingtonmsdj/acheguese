@@ -1,6 +1,6 @@
 {
  "ceilings": {
-  "tests/architecture": 209,
+  "tests/architecture": 206,
   "tests/security": 262
  },
  "entries": [
@@ -30,14 +30,6 @@
   },
   {
    "path": "tests/architecture/analytics-consent-boundary.test.ts",
-   "reason": "diagnostics-only"
-  },
-  {
-   "path": "tests/architecture/app-sidebar-visual-ssot.test.ts",
-   "reason": "diagnostics-only"
-  },
-  {
-   "path": "tests/architecture/app-topbar-visual-ssot.test.ts",
    "reason": "diagnostics-only"
   },
   {
@@ -694,10 +686,6 @@
   },
   {
    "path": "tests/architecture/public-services-truthfulness.test.ts",
-   "reason": "diagnostics-only"
-  },
-  {
-   "path": "tests/architecture/public-status-boundary.test.ts",
    "reason": "diagnostics-only"
   },
   {

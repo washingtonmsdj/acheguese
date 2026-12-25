@@ -51,13 +51,10 @@ export interface CategoryConfig {
 const COMMON_FILTERS: FilterOption[] = [
   { id: "open_now", label: "Aberto agora", icon: Clock, filterKey: "openNow" },
   { id: "verified", label: "Verificados", icon: BadgeCheck, filterKey: "verified" },
-  { id: "premium", label: "Premium", icon: Flame, filterKey: "premium" },
-  { id: "nearby", label: "Perto de mim", icon: MapPin, filterKey: "nearby" },
 ];
 
 const COMMON_SORTS: SortOption[] = [
   { id: "rating", label: "Melhor avaliação" },
-  { id: "distance", label: "Mais perto" },
   { id: "recent", label: "Mais recentes" },
   { id: "name_az", label: "A-Z" },
 ];
@@ -68,13 +65,13 @@ const RESTAURANTE_CONFIG: CategoryConfig = {
   slug: "restaurante",
   label: "Restaurante",
   labelPlural: "Restaurantes",
-  description: "Descubra os melhores restaurantes da sua região. Comida de verdade, recomendada por vizinhos.",
+  description: "Onde comer e pedir comida da sua região.",
   icon: Utensils,
   showOpenStatus: true,
   showDeliveryBadge: true,
   filters: [
     ...COMMON_FILTERS,
-    { id: "delivery", label: "Delivery", icon: Truck, filterKey: "delivery" },
+    { id: "delivery", label: "Entrega", icon: Truck, filterKey: "delivery" },
     { id: "accepts_card", label: "Aceita cartão", icon: CreditCard, filterKey: "acceptsCard" },
     { id: "accepts_pix", label: "Aceita PIX", icon: DollarSign, filterKey: "acceptsPix" },
     { id: "wifi", label: "Wi-Fi", icon: Wifi, filterKey: "wifi" },
@@ -89,13 +86,13 @@ const MERCADO_CONFIG: CategoryConfig = {
   slug: "mercado",
   label: "Mercado",
   labelPlural: "Mercados",
-  description: "Mercados, mercearias e minimercados da sua região. Produtos frescos do dia a dia.",
+  description: "Mercados, mercearias e minimercados da sua região. As compras do dia a dia.",
   icon: ShoppingBag,
   showOpenStatus: true,
   showDeliveryBadge: true,
   filters: [
     ...COMMON_FILTERS,
-    { id: "delivery", label: "Delivery", icon: Truck, filterKey: "delivery" },
+    { id: "delivery", label: "Entrega", icon: Truck, filterKey: "delivery" },
     { id: "accepts_card", label: "Aceita cartão", icon: CreditCard, filterKey: "acceptsCard" },
   ],
   sortOptions: COMMON_SORTS,
@@ -105,14 +102,13 @@ const FARMACIA_CONFIG: CategoryConfig = {
   slug: "farmacia",
   label: "Farmácia",
   labelPlural: "Farmácias",
-  description: "Farmácias e drogarias da sua região. Medicamentos, cosméticos e atendimento especializado.",
+  description: "Farmácias e drogarias da sua região. Remédio e higiene sem ir longe.",
   icon: Heart,
   showOpenStatus: true,
   showDeliveryBadge: true,
   filters: [
     ...COMMON_FILTERS,
-    { id: "delivery", label: "Delivery", icon: Truck, filterKey: "delivery" },
-    { id: "24h", label: "24 horas", icon: Clock, filterKey: "is24h" },
+    { id: "delivery", label: "Entrega", icon: Truck, filterKey: "delivery" },
   ],
   sortOptions: COMMON_SORTS,
 };
@@ -130,10 +126,7 @@ const SAUDE_CONFIG: CategoryConfig = {
     { id: "accessibility", label: "Acessibilidade", icon: Accessibility, filterKey: "accessibility" },
     { id: "online", label: "Atendimento online", icon: Globe, filterKey: "online" },
   ],
-  sortOptions: [
-    ...COMMON_SORTS,
-    { id: "specialty", label: "Por especialidade" },
-  ],
+  sortOptions: COMMON_SORTS,
 };
 
 const EDUCACAO_CONFIG: CategoryConfig = {
@@ -147,7 +140,6 @@ const EDUCACAO_CONFIG: CategoryConfig = {
   filters: [
     ...COMMON_FILTERS,
     { id: "online", label: "Online / EAD", icon: Globe, filterKey: "online" },
-    { id: "kids", label: "Infantil", icon: Baby, filterKey: "kids" },
   ],
   sortOptions: COMMON_SORTS,
 };
@@ -178,7 +170,6 @@ const LAZER_CONFIG: CategoryConfig = {
   showDeliveryBadge: false,
   filters: [
     ...COMMON_FILTERS,
-    { id: "pets", label: "Pet friendly", icon: Dog, filterKey: "pets" },
     { id: "accessibility", label: "Acessibilidade", icon: Accessibility, filterKey: "accessibility" },
   ],
   sortOptions: COMMON_SORTS,

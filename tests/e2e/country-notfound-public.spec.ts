@@ -12,7 +12,7 @@ import {
 //
 // Contratos medidos na sonda da onda (Chromium real contra o preview,
 // sem backend):
-// - /br resolve dentro do AppLayout com main#main-content e, sem
+// - /br resolve dentro do AppLayout com main e, sem
 //   backend, o estado honesto é "Nenhum estado disponível no momento"
 //   — a página NÃO inventa estados ativos.
 // - /brasil é a vitrine nacional gateada (useBrasilShowcaseAdminAccess):
@@ -30,14 +30,8 @@ test.describe("country and not-found public routes", () => {
 
     await expectRouteReady(page, {
       expectedUrlPart: "/br",
-      readyPattern: /Nenhum estado disponível no momento/i,
-      mainSelector: "main#main-content",
-    });
-    await expect(
-      page.getByRole("heading", { name: "Brasil", exact: true }),
-    ).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByText(/Em breve novas regiões/i)).toBeVisible({
-      timeout: 30_000,
+      readyPattern: /Ainda não há estado no ar|Não foi possível carregar os estados/i,
+      mainSelector: "main",
     });
   });
 
@@ -52,7 +46,7 @@ test.describe("country and not-found public routes", () => {
       .poll(() => new URL(page.url()).pathname, { timeout: 60_000 })
       .toBe("/");
     await expectRouteReady(page, {
-      readyPattern: /A praça digital do seu bairro/i,
+      readyPattern: /O seu bairro inteiro, em um só lugar/i,
     });
   });
 
@@ -66,7 +60,7 @@ test.describe("country and not-found public routes", () => {
     await expectRouteReady(page, {
       expectedUrlPart: "/rota-que-nao-existe-onda10",
       readyPattern: /Página não encontrada/i,
-      mainSelector: "main#main-content",
+      mainSelector: "main",
     });
     await expect(
       page.getByRole("link", { name: /Voltar para o início/i }),

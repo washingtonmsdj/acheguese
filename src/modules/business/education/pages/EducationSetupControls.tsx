@@ -184,7 +184,7 @@ export function EducationSetupActions({
         data-testid="education-save-setup"
         disabled={isSaving}
         onClick={onSave}
-        className="flex-1 gap-2 bg-territory-brand text-territory-on-image hover:bg-territory-brand/90"
+        className="flex-1 gap-2 bg-territory-brand text-territory-on-brand hover:bg-territory-brand/90"
       >
         <Save className="h-4 w-4" />
         {isSaving ? 'Salvando...' : 'Salvar configurações'}

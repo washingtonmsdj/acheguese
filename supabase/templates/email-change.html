@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="X-UA-Compatible" content="IE=edge">
+  <title>Confirme o novo e-mail | Achegue-se</title>
+</head>
+<body style="margin:0; background-color:#FFFFFF; font-family:Figtree, Arial, Helvetica, sans-serif;">
+  <span style="display:none; max-height:0; overflow:hidden; opacity:0; font-family:Figtree, Arial, Helvetica, sans-serif; font-size:1px; line-height:1px; color:#FFFFFF;">
+    Confirme a troca de e-mail da sua conta.
+  </span>
+
+  <table width="100%" cellpadding="0" cellspacing="0" border="0" role="presentation" style="width:100%; background-color:#FFFFFF;">
+    <tr>
+      <td align="center" style="padding:32px 20px;">
+        <table width="100%" cellpadding="0" cellspacing="0" border="0" role="presentation" style="width:100%; max-width:520px;">
+          <tr>
+            <td style="padding-bottom:28px;">
+              <table cellpadding="0" cellspacing="0" border="0" role="presentation">
+                <tr>
+                  <td valign="middle" style="padding-right:8px;"><table cellpadding="0" cellspacing="2" border="0" role="presentation"><tr><td width="12" height="12" bgcolor="#0F4FFF" style="width:12px; height:12px; background-color:#0F4FFF; border-radius:3px; font-size:1px; line-height:1px;">&nbsp;</td><td width="12" height="12" bgcolor="#A9C0FF" style="width:12px; height:12px; background-color:#A9C0FF; border-radius:3px; font-size:1px; line-height:1px;">&nbsp;</td></tr><tr><td width="12" height="12" bgcolor="#A9C0FF" style="width:12px; height:12px; background-color:#A9C0FF; border-radius:3px; font-size:1px; line-height:1px;">&nbsp;</td><td width="12" height="12" bgcolor="#0F4FFF" style="width:12px; height:12px; background-color:#0F4FFF; border-radius:3px; font-size:1px; line-height:1px;">&nbsp;</td></tr></table></td>
+                  <td valign="middle" style="font-family:Figtree, Arial, Helvetica, sans-serif; font-size:21px; line-height:28px; font-weight:500; color:#161B27; letter-spacing:-0.4px;">achegue-se</td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <h1 style="margin:0 0 12px; font-family:Figtree, Arial, Helvetica, sans-serif; font-size:28px; line-height:34px; font-weight:600; color:#161B27; letter-spacing:-0.5px;">
+                Confirme a troca de e-mail
+              </h1>
+              <p style="margin:0 0 26px; font-family:Figtree, Arial, Helvetica, sans-serif; font-size:16px; line-height:25px; color:#3D4451;">
+                A conta do Achegue-se vai passar a usar o endereço {{ .NewEmail }}.
+              </p>
+              <table cellpadding="0" cellspacing="0" border="0" role="presentation">
+                <tr>
+                  <td bgcolor="#0F4FFF" align="center" style="background-color:#0F4FFF; border-radius:999px;">
+                    <a href="{{ .ConfirmationURL }}" style="display:inline-block; padding:14px 28px; font-family:Figtree, Arial, Helvetica, sans-serif; font-size:16px; line-height:22px; font-weight:600; color:#FFFFFF; text-decoration:none; border-radius:999px;">
+                      Confirmar a troca
+                    </a>
+                  </td>
+                </tr>
+              </table>
+              <p style="margin:28px 0 0; font-family:Figtree, Arial, Helvetica, sans-serif; font-size:14px; line-height:22px; color:#575E6B;">
+                Se não foi você que pediu, não toque no botão e troque sua senha.
+              </p>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding-top:28px;">
+              <table width="100%" cellpadding="0" cellspacing="0" border="0" role="presentation" style="width:100%; border-top:1px solid #DEE1E7;">
+                <tr>
+                  <td style="padding-top:16px; font-family:Figtree, Arial, Helvetica, sans-serif; font-size:14px; line-height:20px; color:#575E6B;">
+                    O seu bairro inteiro, em um só lugar. acheguese.com.br
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>

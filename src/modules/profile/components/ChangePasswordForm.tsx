@@ -78,7 +78,7 @@ export function ChangePasswordForm({
           <KeyRound className="h-5 w-5" aria-hidden="true" />
         </span>
         <div>
-          <h2 className="font-heading text-base font-bold text-territory-ink">
+          <h2 className="font-heading text-base font-semibold text-territory-ink">
             Defina uma nova senha
           </h2>
           <p className="mt-1 text-sm leading-5 text-territory-muted">
@@ -137,7 +137,7 @@ export function ChangePasswordForm({
                 />
               ))}
             </div>
-            <p className="text-xs font-semibold text-territory-muted">
+            <p className="text-[0.8125rem] font-semibold text-territory-muted">
               Força: <span className="text-territory-ink">{passwordStrength.label}</span>
             </p>
           </div>
@@ -174,10 +174,10 @@ export function ChangePasswordForm({
         ) : null}
       </div>
 
-      <div className="rounded-xl border border-territory-border bg-territory-raised p-4">
+      <div className="rounded-xl bg-territory-raised p-4">
         <div className="flex items-center gap-2">
           <ShieldCheck className="h-4 w-4 text-territory-brand" aria-hidden="true" />
-          <p className="text-xs font-bold uppercase tracking-[0.1em] text-territory-muted">
+          <p className="text-[0.8125rem] font-bold text-territory-muted">
             Requisitos
           </p>
         </div>
@@ -211,7 +211,7 @@ export function ChangePasswordForm({
         <Button
           type="submit"
           disabled={isSubmitting || !passwordsMatch}
-          className="min-h-11 w-full bg-territory-sun text-territory-ink hover:bg-territory-sun/90 sm:min-w-40 sm:w-auto"
+          className="min-h-11 w-full bg-territory-brand text-territory-on-brand hover:bg-territory-brand-strong sm:min-w-40 sm:w-auto"
         >
           {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" /> : null}
           {isSubmitting ? "Salvando..." : "Salvar nova senha"}

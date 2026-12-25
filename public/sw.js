@@ -8,10 +8,10 @@
  * - Image caching (Stale-While-Revalidate)
  * - Offline fallback
  *
- * @version 2.0.9
+ * @version 2.1.0
  */
 
-const SW_VERSION = '2.0.9';
+const SW_VERSION = '2.1.0';
 const IS_LOCALHOST =
   self.location.hostname === 'localhost' ||
   self.location.hostname === '127.0.0.1' ||

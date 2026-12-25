@@ -28,20 +28,20 @@
  * comunidade e do portal): em alto contraste, a paleta acessível vence. */
 .accessibility-high-contrast
   :is(.community-scope, .community-subject[class][class]),
-.accessibility-high-contrast {
-  --background: 0 0% 0%;
-  --foreground: 0 0% 100%;
-  --card: 0 0% 10%;
-  --card-foreground: 0 0% 100%;
-  --popover: 0 0% 10%;
-  --popover-foreground: 0 0% 100%;
-  --primary: 0 0% 100%;
-  --primary-foreground: 0 0% 0%;
-  --secondary: 0 0% 20%;
-  --secondary-foreground: 0 0% 100%;
-  --muted: 0 0% 20%;
-  --muted-foreground: 0 0% 80%;
-  --accent: 48 100% 50%;
+html.accessibility-high-contrast {
+  --background: 0 0% 100%;
+  --foreground: 0 0% 0%;
+  --card: 0 0% 100%;
+  --card-foreground: 0 0% 0%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 0 0% 0%;
+  --primary: 0 0% 0%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 0 0% 94%;
+  --secondary-foreground: 0 0% 0%;
+  --muted: 0 0% 94%;
+  --muted-foreground: 0 0% 20%;
+  --accent: 0 0% 90%;
   --accent-foreground: 0 0% 0%;
   --destructive: 0 100% 40%;
   --destructive-foreground: 0 0% 100%;
@@ -51,25 +51,22 @@
   --warning-foreground: 0 0% 100%;
   --info: 210 100% 35%;
   --info-foreground: 0 0% 100%;
-  --border: 0 0% 55%;
+  --border: 0 0% 20%;
   --input: 0 0% 20%;
-  --ring: 48 100% 50%;
+  --ring: 220 100% 35%;
   --radius: 0.5rem;
 
-  --sidebar-background: 0 0% 0%;
-  --sidebar-foreground: 0 0% 100%;
-  --sidebar-primary: 0 0% 100%;
-  --sidebar-primary-foreground: 0 0% 0%;
-  --sidebar-accent: 0 0% 20%;
-  --sidebar-accent-foreground: 0 0% 100%;
-  --sidebar-border: 0 0% 55%;
-  --sidebar-ring: 48 100% 50%;
+  --sidebar-background: 0 0% 100%;
+  --sidebar-foreground: 0 0% 0%;
+  --sidebar-primary: 0 0% 0%;
+  --sidebar-primary-foreground: 0 0% 100%;
+  --sidebar-accent: 0 0% 94%;
+  --sidebar-accent-foreground: 0 0% 0%;
+  --sidebar-border: 0 0% 20%;
+  --sidebar-ring: 220 100% 35%;
 
-  /* Territory surfaces have their own semantic palette. Keep it complete here
-   * so enabling high contrast also affects the community-first root and every
-   * `territory-vivo` screen instead of only generic shadcn tokens. A light
-   * high-contrast territory palette preserves the existing sun/ink and
-   * brand/on-image foreground contracts without per-component exceptions. */
+  /* Papel branco e letra preta em tudo: a paleta genérica e a do território
+     são a mesma, então nenhuma tela mistura as duas. */
   --territory-canvas: 0 0% 100%;
   --territory-surface: 0 0% 100%;
   --territory-surface-raised: 0 0% 94%;
@@ -80,7 +77,9 @@
   --territory-brand: 0 0% 0%;
   --territory-brand-strong: 0 0% 0%;
   --territory-warm: 35 100% 28%; /* 4.93:1 sobre a seleção HC (48 100% 75%); a 30% ficava 4.44:1 */
-  --territory-sun: 48 100% 50%;
+  --on-brand: 0 0% 100%;
+  --territory-star: 35 100% 28%;
+  --territory-on-status: 0 0% 100%;
   --territory-border: 0 0% 20%;
   --territory-focus: 220 100% 35%;
   --territory-error: 0 100% 35%;

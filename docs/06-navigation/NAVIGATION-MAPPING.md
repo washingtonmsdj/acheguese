@@ -23,18 +23,16 @@ Legenda de situação:
 
 ---
 
-## 1. TerritoryEntryPage
+## 1. NordesteHomePage
 
-| Item             | Valor                                                                                                                        |
-| ---------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| Nomes removidos  | `AchegueSeHomePage`, `AchegueSeHomePageMap`, `TerritorySelectorPage`                                                         |
-| Nome canônico    | `TerritoryEntryPage`                                                                                                         |
-| Responsabilidade | Apresentar a entrada territorial do MVP e os quatro módulos ativos. **Não é Home de conteúdo nem catálogo de módulos pausados.** |
-| Rotas            | `/`; a entrada deriva URLs territoriais de Empresas/Mapa e mantém Perto de mim como capacidade própria. |
-| Arquivo canônico | `src/app/pages/TerritoryEntryPage.tsx`                                                                                       |
-| Dependências     | `TERRITORY_CONFIG`/`LAUNCH_URLS`, catálogo `locations`, boundary canônica e mapa territorial                                 |
-| Situação         | **Migrado em G157/G159** — implementação única consumida por `RootRouteEntry`.                                               |
-| Regra de retorno | `/` sempre mostra a entrada do MVP, salvo lockdown explícito de pré-lançamento; território lembrado não pode pular essa tela. |
+| Item | Valor |
+| --- | --- |
+| Nomes removidos | `AchegueSeHomePage`, `AchegueSeHomePageMap`, `TerritorySelectorPage`, `TerritoryEntryPage` |
+| Nome canônico | `NordesteHomePage` |
+| Responsabilidade | Início do portal do Complexo: busca, bairros, comércio, comida, serviços, agenda e cultura. |
+| Rotas | `/`; as áreas ficam em `/<área>` (`src/app/pages/nordeste/areas.ts`). |
+| Arquivo canônico | `src/app/pages/NordesteHomePage.tsx` |
+| Regra de retorno | `/` sempre mostra o início, salvo lockdown explícito de pré-lançamento; território lembrado não pode pular essa tela. |
 
 ### Regra vigente da raiz
 
@@ -56,11 +54,11 @@ foram aposentados em 2026-09-09 após prova de zero caller de rota.
 Owners atuais do MVP:
 
 - Home territorial: `TerritoryHomePage`;
-- entrada pública: `TerritoryEntryPage`;
+- entrada pública: `NordesteHomePage`;
 - Empresas: `EmpresasLandingPage` + owner `core/business`;
 - Mapa: `MapaPageV4`;
 - Perto de mim: `core/nearby/pages/NearbyPage.tsx`;
-- Busca: `BuscaPage` + owner `core/search`, com `/buscar` assistida sob o mesmo lifecycle.
+- Busca: `BuscaPage` + owner `core/search`. `/buscar` (protótipo assistido) foi aposentado.
 
 `BuscaPage` permanece ativa no MVP e consome somente providers habilitados pelo lifecycle. Community permanece preservada para pós-MVP e `paused` no lifecycle. `CidadeLandingPage` foi removida após migração dos
 callers e não é compatibilidade ativa.
@@ -186,7 +184,7 @@ Esses arquivos não são camadas de compatibilidade e não devem ser recriados.
 
 1. O corte MVP não mantém redirect de compatibilidade. Rota antiga sem contrato externo público comprovado é removida e retorna 404. Navegação de guard para login/autorização é controle de acesso, não alias.
 2. Arquivo antigo só é removido após prova de ausência de import/caller ativo.
-3. Nova refatoração deve importar sempre o owner canônico (`TerritoryHomePage`, `TerritoryEntryPage`, etc.), nunca recriar alias como autoridade.
+3. Nova refatoração deve importar sempre o owner canônico (`TerritoryHomePage`, `NordesteHomePage`, etc.), nunca recriar alias como autoridade.
 4. A navegação global é adaptativa: bottom navigation no mobile, rail no tablet e sidebar no desktop; todos consomem o mesmo registry global.
 5. Community não monta shell global paralelo.
 6. Módulos pausados ficam invisíveis na navegação **e** bloqueados em URL direta.

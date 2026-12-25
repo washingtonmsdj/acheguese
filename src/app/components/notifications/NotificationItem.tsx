@@ -3,14 +3,11 @@ import { ptBR } from "@/shared/utils/dateLocale";
 import {
   Check,
   Trash2,
-  ExternalLink,
   Info,
   CheckCircle,
   AlertTriangle,
   XCircle,
 } from "lucide-react";
-import { Button } from "@/shared/components/ui/button";
-import { Card } from "@/shared/components/ui/card";
 import type { Notification } from "@/core/notifications";
 import { cn } from "@/shared/utils/cn";
 import { SafeLink } from "@/shared/components/security";
@@ -22,6 +19,16 @@ interface NotificationItemProps {
   onDelete: (notificationId: string) => Promise<void>;
   onMarkAsRead: (notificationId: string) => Promise<void>;
 }
+
+const TYPE_LOOK = {
+  success: { icon: CheckCircle, tone: "bg-territory-success/10 text-territory-success" },
+  warning: { icon: AlertTriangle, tone: "bg-territory-warning/10 text-territory-warning" },
+  error: { icon: XCircle, tone: "bg-territory-error/10 text-territory-error" },
+  info: { icon: Info, tone: "bg-territory-info/10 text-territory-info" },
+} as const;
+
+const ACTION_CLASS =
+  "h-11 w-11 rounded-full text-territory-muted hover:bg-territory-raised hover:text-territory-ink disabled:opacity-50";
 
 export function NotificationItem({
   notification,
@@ -44,113 +51,72 @@ export function NotificationItem({
     notification.action_label,
   );
 
-  const getIcon = () => {
-    switch (notification.type) {
-      case "success":
-        return <CheckCircle className="h-5 w-5 text-territory-success" />;
-      case "warning":
-        return <AlertTriangle className="h-5 w-5 text-territory-warning" />;
-      case "error":
-        return <XCircle className="h-5 w-5 text-territory-error" />;
-      default:
-        return <Info className="h-5 w-5 text-territory-info" />;
-    }
-  };
-
-  const getBackgroundColor = () => {
-    if (notification.read) return "";
-
-    switch (notification.type) {
-      case "success":
-        return "bg-territory-success/10 border-territory-success/25";
-      case "warning":
-        return "bg-territory-warning/10 border-territory-warning/25";
-      case "error":
-        return "bg-territory-error/10 border-territory-error/25";
-      default:
-        return "bg-territory-info/10 border-territory-info/25";
-    }
-  };
+  const { icon: Icon, tone } = TYPE_LOOK[notification.type as keyof typeof TYPE_LOOK] ?? TYPE_LOOK.info;
 
   return (
-    <Card
-      className={cn(
-        "border-territory-border bg-territory-surface text-territory-ink transition-colors",
-        !notification.read && getBackgroundColor(),
-      )}
-    >
-      <div className="p-4">
-        <div className="flex items-start gap-3">
-          <div className="mt-0.5 shrink-0">{getIcon()}</div>
+    <li className="flex items-start gap-3 py-4 text-territory-ink">
+      <span className={cn("grid h-10 w-10 shrink-0 place-items-center rounded-xl", tone)}>
+        <Icon className="h-5 w-5" aria-hidden="true" />
+      </span>
 
-          <div className="min-w-0 flex-1">
-            <div className="flex items-start justify-between gap-2">
-              <div className="flex-1">
-                <h4
-                  className={cn(
-                    "text-sm font-semibold",
-                    !notification.read && "font-bold",
-                  )}
-                >
-                  {notification.title}
-                </h4>
-                <p className="mt-1 text-sm text-territory-muted">
-                  {notification.message}
-                </p>
-                {notification.created_at ? (
-                  <p className="mt-2 text-xs text-territory-muted">
-                    {formatDistanceToNow(new Date(notification.created_at), {
-                      addSuffix: true,
-                      locale: ptBR,
-                    })}
-                  </p>
-                ) : null}
-              </div>
-
-              <div className="flex shrink-0 items-center gap-1">
-                {!notification.read && (
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="h-11 w-11 text-territory-muted hover:bg-territory-raised hover:text-territory-ink"
-                    onClick={handleMarkAsRead}
-                    disabled={isPending}
-                    aria-label="Marcar notificação como lida"
-                    title="Marcar como lida"
-                  >
-                    <Check className="h-4 w-4" />
-                  </Button>
-                )}
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="h-11 w-11 text-territory-muted hover:bg-territory-raised hover:text-territory-ink"
-                  onClick={handleDelete}
-                  disabled={isPending}
-                  aria-label="Remover notificação"
-                  title="Remover notificação"
-                >
-                  <Trash2 className="h-4 w-4" />
-                </Button>
-              </div>
-            </div>
-
-            {actionTarget && (
-              <Button
-                variant="outline"
-                size="sm"
-                className="mt-3 border-territory-border bg-territory-surface text-territory-ink hover:bg-territory-raised"
-                asChild
-              >
-                <SafeLink href={actionTarget.href} allowInternal>
-                  {actionTarget.label}
-                  <ExternalLink className="ml-2 h-3 w-3" />
-                </SafeLink>
-              </Button>
-            )}
-          </div>
-        </div>
+      <div className="min-w-0 flex-1 break-words">
+        <h2
+          className={cn(
+            "mb-0 mt-0 text-base leading-snug",
+            notification.read ? "font-medium" : "font-semibold",
+          )}
+        >
+          {notification.title}
+          {notification.read ? null : (
+            <span className="ml-2 inline-block h-2 w-2 rounded-full bg-territory-brand align-middle">
+              <span className="sr-only">Não lida</span>
+            </span>
+          )}
+        </h2>
+        <p className="mb-0 mt-0.5 text-territory-muted-strong">{notification.message}</p>
+        {notification.created_at ? (
+          <p className="mb-0 mt-1 text-sm text-territory-muted">
+            {formatDistanceToNow(new Date(notification.created_at), {
+              addSuffix: true,
+              locale: ptBR,
+            })}
+          </p>
+        ) : null}
+        {actionTarget ? (
+          <SafeLink
+            href={actionTarget.href}
+            allowInternal
+            className="mt-1 inline-flex min-h-11 items-center font-semibold text-territory-brand"
+          >
+            {actionTarget.label}
+          </SafeLink>
+        ) : null}
       </div>
-    </Card>
+
+      <div className="-mr-2 flex shrink-0">
+        {notification.read ? null : (
+          <button
+            type="button"
+            className={ACTION_CLASS}
+            onClick={handleMarkAsRead}
+            disabled={isPending}
+            aria-label="Marcar notificação como lida"
+            title="Marcar como lida"
+          >
+            <Check className="h-5 w-5" aria-hidden="true" />
+          </button>
+        )}
+        <button
+          type="button"
+          className={ACTION_CLASS}
+          onClick={handleDelete}
+          disabled={isPending}
+          aria-label="Remover notificação"
+          title="Remover notificação"
+        >
+          <Trash2 className="h-5 w-5" aria-hidden="true" />
+        </button>
+      </div>
+    </li>
   );
 }

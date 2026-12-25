@@ -86,10 +86,10 @@ function AccessRow({
       </span>
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-2">
-          <h2 className="font-heading text-base font-bold text-territory-ink">{title}</h2>
+          <h2 className="font-heading text-base font-semibold text-territory-ink">{title}</h2>
           {meta}
         </div>
-        {value ? <p className="mt-1 break-all text-sm leading-5 text-territory-muted">{value}</p> : null}
+        {value ? <p className="mt-1 text-sm leading-5 text-territory-muted [overflow-wrap:anywhere]">{value}</p> : null}
         {action ? <div className="mt-2">{action}</div> : null}
       </div>
     </div>
@@ -98,7 +98,7 @@ function AccessRow({
 
 function StepNumber({ children }: { children: ReactNode }) {
   return (
-    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-territory-sun/35 text-sm font-bold text-territory-ink">
+    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-territory-brand/35 text-sm font-bold text-territory-ink">
       {children}
     </span>
   );
@@ -528,7 +528,7 @@ export default function ContaSegurancaPage() {
             <div className="flex items-start gap-3">
               <Mail className="mt-0.5 h-5 w-5 shrink-0 text-territory-brand" aria-hidden="true" />
               <div className="min-w-0 flex-1">
-                <h2 className="font-heading text-base font-bold text-territory-ink">E-mail atual</h2>
+                <h2 className="font-heading text-base font-semibold text-territory-ink">E-mail atual</h2>
                 <p className="mt-1 break-all text-sm text-territory-muted">{user.email}</p>
               </div>
             </div>
@@ -567,7 +567,7 @@ export default function ContaSegurancaPage() {
                 ) : null}
                 <Button
                   type="button"
-                  className="mt-4 min-h-11 w-full bg-territory-sun text-territory-ink hover:bg-territory-sun/90"
+                  className="mt-4 min-h-11 w-full bg-territory-brand text-territory-on-brand hover:bg-territory-brand-strong"
                   onClick={handleUpdateEmail}
                   disabled={updatingEmail || !newEmail.trim()}
                 >
@@ -602,7 +602,7 @@ export default function ContaSegurancaPage() {
                   <LockKeyhole className="h-5 w-5" aria-hidden="true" />
                 </span>
                 <div className="min-w-0 flex-1">
-                  <h2 className="font-heading text-base font-bold text-territory-ink">Confirme que é você</h2>
+                  <h2 className="font-heading text-base font-semibold text-territory-ink">Confirme que é você</h2>
                   <p className="mt-1 text-sm leading-5 text-territory-muted">
                     Por segurança, enviamos um código de 6 dígitos para <span className="font-medium text-territory-ink">{user.email}</span>. Sua nova senha continua preenchida abaixo.
                   </p>
@@ -626,7 +626,7 @@ export default function ContaSegurancaPage() {
                   aria-invalid={Boolean(passwordReauthError)}
                   aria-describedby={passwordReauthError ? "password-reauth-error" : undefined}
                   placeholder="000000"
-                  className="mt-2 h-12 text-lg tracking-[0.28em]"
+                  className="mt-2 h-12 text-lg"
                 />
                 {passwordReauthError ? (
                   <p id="password-reauth-error" className="mt-2 text-sm font-medium text-destructive" role="alert">
@@ -654,7 +654,7 @@ export default function ContaSegurancaPage() {
             <div className="flex items-start gap-3">
               <Mail className="mt-0.5 h-5 w-5 shrink-0 text-territory-brand" aria-hidden="true" />
               <div className="min-w-0 flex-1">
-                <h2 className="font-heading text-base font-bold text-territory-ink">Recuperação por e-mail</h2>
+                <h2 className="font-heading text-base font-semibold text-territory-ink">Recuperação por e-mail</h2>
                 <p className="mt-1 break-all text-sm text-territory-muted">{user.email}</p>
               </div>
             </div>
@@ -700,8 +700,8 @@ export default function ContaSegurancaPage() {
                       <summary className="inline-flex min-h-9 cursor-pointer list-none items-center text-sm font-medium text-territory-brand underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-territory-brand [&::-webkit-details-marker]:hidden">
                         Não consigo escanear
                       </summary>
-                      <div className="mt-2 rounded-xl border border-territory-border bg-territory-raised p-3 text-left">
-                        <p className="text-xs text-territory-muted">Digite esta chave manualmente no autenticador:</p>
+                      <div className="mt-2 rounded-xl bg-territory-raised p-3 text-left">
+                        <p className="text-[0.8125rem] text-territory-muted">Digite esta chave manualmente no autenticador:</p>
                         <code className="mt-1 block break-all text-sm text-territory-ink">{enrollment.secret}</code>
                       </div>
                     </details>
@@ -720,17 +720,17 @@ export default function ContaSegurancaPage() {
                       value={verificationCode}
                       onChange={(event) => setVerificationCode(event.target.value.replace(/\D/g, "").slice(0, 6))}
                       placeholder="000000"
-                      className="mt-2 h-12 text-lg tracking-[0.28em]"
+                      className="mt-2 h-12 text-lg"
                     />
                   </div>
                 </div>
 
-                <Button type="button" className="min-h-12 w-full bg-territory-sun text-territory-ink hover:bg-territory-sun/90" onClick={handleVerifyMfa} disabled={verificationCode.length !== 6 || verifying || cancellingEnrollment}>
+                <Button type="button" className="min-h-12 w-full bg-territory-brand text-territory-on-brand hover:bg-territory-brand-strong" onClick={handleVerifyMfa} disabled={verificationCode.length !== 6 || verifying || cancellingEnrollment}>
                   {verifying ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" /> : null}
                   {verifying ? "Confirmando..." : "Confirmar ativação"}
                 </Button>
-                <p className="text-center text-xs leading-4 text-territory-muted">A proteção só será ativada depois da confirmação do código.</p>
-                <Button type="button" variant="ghost" className="min-h-10 w-full text-xs text-territory-muted" onClick={() => void handleCancelMfaEnrollment()} disabled={verifying || cancellingEnrollment}>
+                <p className="text-center text-sm leading-5 text-territory-muted">A proteção só será ativada depois da confirmação do código.</p>
+                <Button type="button" variant="ghost" className="min-h-10 w-full text-[0.8125rem] text-territory-muted" onClick={() => void handleCancelMfaEnrollment()} disabled={verifying || cancellingEnrollment}>
                   {cancellingEnrollment ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" /> : null}
                   {cancellingEnrollment ? "Cancelando..." : "Cancelar configuração"}
                 </Button>
@@ -760,7 +760,7 @@ export default function ContaSegurancaPage() {
                   <CheckCircle2 className="h-6 w-6" aria-hidden="true" />
                 </span>
                 <div>
-                  <h2 className="font-heading text-base font-bold text-territory-ink">Proteção já ativada</h2>
+                  <h2 className="font-heading text-base font-semibold text-territory-ink">Proteção já ativada</h2>
                   <p className="mt-1 text-sm leading-5 text-territory-muted">Sua conta já tem um aplicativo autenticador cadastrado. {MFA_SCOPE_NOTE}</p>
                 </div>
               </div>
@@ -775,11 +775,11 @@ export default function ContaSegurancaPage() {
                   <LockKeyhole className="h-5 w-5" aria-hidden="true" />
                 </span>
                 <div>
-                  <h2 className="font-heading text-base font-bold text-territory-ink">Começar configuração</h2>
+                  <h2 className="font-heading text-base font-semibold text-territory-ink">Começar configuração</h2>
                   <p className="mt-1 text-sm leading-5 text-territory-muted">O QR code só será criado quando você iniciar a configuração.</p>
                 </div>
               </div>
-              <Button type="button" className="mt-5 min-h-12 w-full bg-territory-sun text-territory-ink hover:bg-territory-sun/90" onClick={() => void handleStartMfa()}>
+              <Button type="button" className="mt-5 min-h-12 w-full bg-territory-brand text-territory-on-brand hover:bg-territory-brand-strong" onClick={() => void handleStartMfa()}>
                 Gerar código de configuração
               </Button>
             </Surface>
@@ -835,9 +835,9 @@ export default function ContaSegurancaPage() {
                 title="E-mail de acesso"
                 value={user.email}
                 meta={user.emailConfirmed ? (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-success/15 px-2 py-1 text-xs font-semibold text-success"><CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" /> Confirmado</span>
+                  <span className="inline-flex items-center gap-1 rounded-full bg-success/15 px-2 py-1 text-[0.8125rem] font-semibold text-success"><CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" /> Confirmado</span>
                 ) : (
-                  <span className="rounded-full bg-warning/15 px-2 py-1 text-xs font-semibold text-warning-foreground">Confirmação pendente</span>
+                  <span className="rounded-full bg-warning/15 px-2 py-1 text-[0.8125rem] font-semibold text-warning">Confirmação pendente</span>
                 )}
                 action={(
                   <button type="button" className="inline-flex min-h-9 items-center gap-1 text-sm font-semibold text-territory-brand underline-offset-4 hover:underline" onClick={() => navigate(ACCOUNT_PATHS.email)}>
@@ -893,7 +893,7 @@ export default function ContaSegurancaPage() {
                   </button>
                 ) : null}
               />
-              <div className="mx-4 mb-4 flex items-start gap-2 rounded-xl bg-territory-raised px-3 py-2.5 text-xs leading-4 text-territory-muted lg:mx-0 lg:mb-4">
+              <div className="mx-4 mb-4 flex items-start gap-2 rounded-xl bg-territory-raised px-3 py-2.5 text-sm leading-5 text-territory-muted lg:mx-0 lg:mb-4">
                 <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-territory-brand" aria-hidden="true" />
                 <span>Não remova seu único método de acesso.</span>
               </div>
@@ -932,13 +932,13 @@ export default function ContaSegurancaPage() {
               <span className="flex h-9 w-9 shrink-0 items-center justify-center text-territory-ink lg:h-10 lg:w-10 lg:rounded-xl lg:bg-territory-brand/10 lg:text-territory-brand"><ShieldCheck className="h-5 w-5" aria-hidden="true" /></span>
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="font-heading text-base font-bold text-territory-ink">Autenticação em duas etapas</h2>
+                  <h2 className="font-heading text-base font-semibold text-territory-ink">Autenticação em duas etapas</h2>
                   {!mfaLoading && isMFAStatusResolved ? (
                     <span className={`rounded-full px-2 py-1 text-xs font-semibold ${isMFAEnabled ? "bg-success/15 text-success" : "bg-destructive/10 text-destructive"}`}>
                       {isMFAEnabled ? "Ativada" : "Não ativada"}
                     </span>
                   ) : !mfaLoading && mfaError ? (
-                    <span className="rounded-full bg-territory-raised px-2 py-1 text-xs font-semibold text-territory-muted">Indisponível</span>
+                    <span className="rounded-full bg-territory-raised px-2 py-1 text-[0.8125rem] font-semibold text-territory-muted">Indisponível</span>
                   ) : null}
                 </div>
                 <p className="mt-2 text-sm leading-5 text-territory-muted">Use um aplicativo autenticador para proteger as ações administrativas da sua conta. {MFA_SCOPE_NOTE}</p>
@@ -956,7 +956,7 @@ export default function ContaSegurancaPage() {
             ) : null}
 
             {isMFAStatusResolved && !isMFAEnabled ? (
-              <Button type="button" className="mt-5 min-h-11 w-full bg-territory-sun text-territory-ink hover:bg-territory-sun/90" onClick={() => void handleStartMfa(true)} disabled={mfaLoading}>
+              <Button type="button" className="mt-5 min-h-11 w-full bg-territory-brand text-territory-on-brand hover:bg-territory-brand-strong" onClick={() => void handleStartMfa(true)} disabled={mfaLoading}>
                 {mfaLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" /> : null}
                 Configurar autenticação
               </Button>
@@ -990,7 +990,7 @@ export default function ContaSegurancaPage() {
                 <KeyRound className="h-5 w-5 shrink-0 text-territory-brand" aria-hidden="true" />
                 <span className="min-w-0 flex-1">
                   <span className="block text-sm font-semibold text-territory-ink">{passwordActionLabel}</span>
-                  <span className="mt-0.5 hidden text-xs text-territory-muted lg:block">
+                  <span className="mt-0.5 hidden text-[0.8125rem] text-territory-muted lg:block">
                     {providersResolved && !hasPassword
                       ? "Adicione uma senha como alternativa ao acesso social."
                       : "Atualize sua senha ou acesse a recuperação por e-mail."}
@@ -1002,16 +1002,16 @@ export default function ContaSegurancaPage() {
           </div>
 
           <section className="lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:rounded-2xl lg:border lg:border-territory-border lg:bg-territory-surface lg:p-5">
-            <h2 className="mb-2 font-heading text-lg font-bold text-territory-ink lg:hidden">Acessos à conta</h2>
+            <h2 className="mb-2 font-heading text-lg font-semibold text-territory-ink lg:hidden">Acessos à conta</h2>
             <div className="hidden items-start gap-3 lg:flex">
               <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-territory-brand/10 text-territory-brand"><Laptop className="h-5 w-5" aria-hidden="true" /></span>
               <div>
-                <h2 className="font-heading text-base font-bold text-territory-ink">Acessos à conta</h2>
+                <h2 className="font-heading text-base font-semibold text-territory-ink">Acessos à conta</h2>
                 <p className="mt-2 text-sm leading-5 text-territory-muted">Encerre outras sessões sem desconectar o navegador que está usando agora.</p>
               </div>
             </div>
 
-            <div className="flex items-center gap-3 rounded-xl border border-territory-border bg-territory-raised p-3 text-territory-muted lg:mt-4">
+            <div className="flex items-center gap-3 rounded-xl bg-territory-raised p-3 text-territory-muted lg:mt-4">
               <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-territory-surface text-territory-brand">
                 <Laptop className="h-4 w-4" aria-hidden="true" />
               </span>
@@ -1022,7 +1022,7 @@ export default function ContaSegurancaPage() {
               {revokingSessions ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" /> : null}
               {revokingSessions ? "Encerrando..." : "Sair dos outros dispositivos"}
             </Button>
-            <p className="mt-2 text-center text-xs text-territory-muted">Este dispositivo permanece conectado quando a operação é concluída.</p>
+            <p className="mt-2 text-center text-[0.8125rem] text-territory-muted">Este dispositivo permanece conectado quando a operação é concluída.</p>
           </section>
         </div>
 

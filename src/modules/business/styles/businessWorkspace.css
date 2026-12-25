@@ -5,8 +5,6 @@
  * categoria da empresa (data-subject), a mesma da página pública dela.
  */
 .biz-scope {
-  /* papel branco; o alto contraste tem o par dele logo abaixo */
-  --territory-canvas: var(--background);
   --biz-field: hsl(var(--territory-muted) / 0.5);
   --biz-ok: 142 70% 27%;
   --biz-wait: 32 95% 30%;
@@ -21,31 +19,6 @@ html:not(.light) .biz-scope {
   --biz-ok: 142 55% 68%;
   --biz-wait: 40 90% 66%;
   --biz-star: 42 95% 62%;
-}
-/*
- * Alto contraste: a paleta do território é clara e a genérica é escura. Nestas
- * telas as duas convivem, então a genérica acompanha o papel branco.
- */
-.accessibility-high-contrast
-  :is(.community-scope:has(.biz-scope), .biz-scope)[class][class][class] {
-  --territory-canvas: 0 0% 100%;
-  --background: 0 0% 100%;
-  --foreground: 0 0% 0%;
-  --card: 0 0% 100%;
-  --card-foreground: 0 0% 0%;
-  --popover: 0 0% 100%;
-  --popover-foreground: 0 0% 0%;
-  --primary: 0 0% 0%;
-  --primary-foreground: 0 0% 100%;
-  --secondary: 0 0% 94%;
-  --secondary-foreground: 0 0% 0%;
-  --muted: 0 0% 94%;
-  --muted-foreground: 0 0% 20%;
-  --input: 0 0% 40%;
-  --biz-ok: 142 80% 20%;
-  --biz-wait: 32 95% 24%;
-  background-color: hsl(var(--territory-canvas));
-  color: hsl(var(--territory-ink));
 }
 
 .biz-scope :is(h1, h2, h3, p, ul, ol, dl, dd, fieldset) {

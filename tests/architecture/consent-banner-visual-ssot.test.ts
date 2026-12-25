@@ -14,7 +14,7 @@ describe("consent banner visual SSOT", () => {
       "text-territory-brand",
       "text-territory-ink",
       "text-territory-muted",
-      "text-territory-on-image",
+      "text-territory-on-brand",
       "hover:bg-territory-raised",
     ]) {
       expect(banner).toContain(token);

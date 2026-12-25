@@ -1,8 +1,5 @@
-import { AlertCircle, CheckCircle, Edit2, MapPin } from "lucide-react";
-import { Badge } from "@/shared/components/ui/badge";
-import { Button } from "@/shared/components/ui/button";
-import { Card } from "@/shared/components/ui/card";
 import type { UserResidenceWithRelations } from "@/core/residence/services/ResidenceService";
+import { Button } from "@/shared/components/ui/button";
 
 interface ResidenceSummaryCardProps {
   residence: UserResidenceWithRelations;
@@ -17,60 +14,54 @@ export function ResidenceSummaryCard({
   onEdit,
   onRequestVerification,
 }: ResidenceSummaryCardProps) {
+  const { address } = residence;
+  const inReview = !residence.is_verified && residence.verification_requested_at;
+  const status = residence.is_verified
+    ? "Endereço confirmado"
+    : inReview
+      ? "Confirmação em análise"
+      : "Endereço ainda não confirmado";
+
   return (
-    <Card className="p-4">
-      <div className="flex items-start justify-between">
-        <div className="flex-1">
-          <div className="flex items-center gap-2 mb-3">
-            <MapPin className="h-4 w-4 text-primary" />
-            <h4 className="font-semibold">Endereço</h4>
-            {residence.is_verified && (
-              <Badge variant="default" className="text-xs">
-                <CheckCircle className="h-3 w-3 mr-1" />
-                Verificado
-              </Badge>
-            )}
-            {!residence.is_verified && residence.verification_requested_at && (
-              <Badge variant="secondary" className="text-xs">
-                <AlertCircle className="h-3 w-3 mr-1" />
-                Em análise
-              </Badge>
-            )}
-          </div>
-
-          <div className="space-y-1 text-sm">
-            <p>
-              {residence.address?.street}, {residence.address?.number}
-              {residence.address?.complement &&
-                ` - ${residence.address.complement}`}
-            </p>
-            <p className="text-muted-foreground">{residence.location?.name}</p>
-            {localNeighborhood ? (
-              <p className="text-muted-foreground">
-                Localidade informada: {localNeighborhood}
-              </p>
-            ) : null}
-            <p className="text-muted-foreground">
-              CEP: {residence.address?.postal_code}
-            </p>
-          </div>
-
-          {!residence.is_verified && !residence.verification_requested_at && (
-            <Button
-              variant="outline"
-              size="sm"
-              className="mt-4"
-              onClick={onRequestVerification}
-            >
-              Solicitar Verificação
-            </Button>
-          )}
-        </div>
-
-        <Button variant="ghost" size="sm" onClick={onEdit}>
-          <Edit2 className="h-4 w-4" />
-        </Button>
+    <div>
+      <div className="flex items-start justify-between gap-4">
+        <h2 className="mb-0 mt-0 text-lg font-semibold">Minha residência</h2>
+        <button
+          type="button"
+          onClick={onEdit}
+          className="-mt-2 px-2 font-semibold text-territory-brand"
+        >
+          Editar
+        </button>
       </div>
-    </Card>
+      <p className="mb-0 mt-1">
+        {address?.street}, {address?.number}
+        {address?.complement ? `, ${address.complement}` : null}
+      </p>
+      <p className="mb-0 text-territory-muted-strong">
+        {[localNeighborhood, residence.location?.name].filter(Boolean).join(", ")}
+      </p>
+      {address?.postal_code ? (
+        <p className="mb-0 text-territory-muted-strong">CEP {address.postal_code}</p>
+      ) : null}
+      <p
+        className={
+          residence.is_verified
+            ? "mb-0 mt-3 font-medium text-territory-success"
+            : "mb-0 mt-3 text-territory-muted-strong"
+        }
+      >
+        {status}
+      </p>
+      {!residence.is_verified && !inReview ? (
+        <Button
+          variant="outline"
+          className="mt-3 min-h-12 rounded-full px-6"
+          onClick={onRequestVerification}
+        >
+          Pedir confirmação
+        </Button>
+      ) : null}
+    </div>
   );
 }

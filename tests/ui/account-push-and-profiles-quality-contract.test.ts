@@ -71,7 +71,7 @@ describe("account push and managed-profile quality contract", () => {
     expect(managedProfiles).toContain('label: "Mobilidade"');
     expect(managedProfiles).toContain('label: "Comunicação"');
     expect(managedProfiles).toContain('role="group"');
-    expect(managedProfiles).toContain('aria-pressed={selected}');
+    expect(managedProfiles).toMatch(/aria-pressed=\{/);
     expect(managedProfiles).not.toContain('role="tablist"');
   });
 
@@ -87,15 +87,11 @@ describe("account push and managed-profile quality contract", () => {
     expect(managedProfiles).not.toContain("owners canônicos");
   });
 
-  it("keeps non-personal profile creation on canonical product flows", () => {
-    expect(managedProfiles).toContain('centralRoutes.empresas.create');
-    expect(managedProfiles).toContain('centralRoutes.profissional.home');
-    expect(managedProfiles).toContain('centralRoutes.motorista.cadastro');
-    expect(managedProfiles).toContain('centralRoutes.motoboy.cadastro');
-    expect(managedProfiles).toContain("Criar ou ativar outro perfil");
-    expect(managedProfiles).toContain("Criar perfil de negócio");
-    expect(managedProfiles).toContain("Ativar perfil profissional");
-    expect(managedProfiles).toContain("Ativar como motorista");
-    expect(managedProfiles).toContain("Ativar como entregador");
+  it("offers only profile creation flows that are on the air", () => {
+    expect(managedProfiles).toContain("centralRoutes.empresas.create");
+    // Motorista, entregador e profissional não têm rota montada na Central.
+    expect(managedProfiles).not.toContain("centralRoutes.motorista");
+    expect(managedProfiles).not.toContain("centralRoutes.motoboy");
+    expect(managedProfiles).not.toContain("centralRoutes.profissional");
   });
 });

@@ -10,10 +10,8 @@ describe("como funciona public experience contract", () => {
   it("guides first-time visitors from territory to participation", () => {
     const page = read("src/app/pages/ComoFuncionaPage.tsx");
 
-    expect(page).toContain("Primeiro você conhece.");
-    expect(page).toContain("Depois, encontra.");
-    expect(page).toContain("Comece pelo território");
-    expect(page).toContain("Descubra o que está perto");
+    expect(page).toContain("Comece pelo bairro");
+    expect(page).toContain("Ache o que está perto");
     expect(page).toContain("Participe quando quiser");
     expect(page).toContain("LAUNCH_URLS.business");
     expect(page).toContain("LAUNCH_URLS.map");
@@ -25,13 +23,12 @@ describe("como funciona public experience contract", () => {
 
   it("keeps the page accessible and responsive in its own visual scope", () => {
     const page = read("src/app/pages/ComoFuncionaPage.tsx");
-    const styles = read("src/app/pages/ComoFuncionaPage.css");
+    const shell = read("src/app/components/public/PublicInfoPageShell.tsx");
+    const styles = read("src/app/components/public/PublicInfoPageShell.css");
 
-    expect(page).toContain('className="ag-guide"');
-    expect(page).toContain('id="main-content"');
-    expect(page).toContain('aria-labelledby="ag-guide-title"');
-    expect(styles).toContain("@media (max-width: 720px)");
-    expect(styles).toContain("overflow: hidden;");
-    expect(styles).toContain("@media (prefers-reduced-motion: reduce)");
+    expect(page).toContain("<PublicInfoPageShell");
+    expect(shell).toContain('id="main-content"');
+    expect(shell).toContain("<h1");
+    expect(styles).toContain("@media");
   });
 });

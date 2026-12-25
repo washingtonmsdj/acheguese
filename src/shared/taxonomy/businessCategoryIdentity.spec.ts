@@ -12,7 +12,7 @@ describe("cor de cada categoria de empresa", () => {
   });
 
   it("só usa assuntos que existem na identidade", () => {
-    const css = readFileSync("src/core/community-feed/styles/communityIdentity.css", "utf8");
+    const css = readFileSync("src/styles/subjects.css", "utf8");
     // "pergunta" é o azul padrão, sem seletor próprio.
     for (const subject of subjects.filter((item) => item !== "pergunta")) {
       expect(css, subject).toContain(`[data-subject="${subject}"]`);

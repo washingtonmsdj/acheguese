@@ -2,78 +2,84 @@
 
 ## Fonte de verdade
 
-A autoridade executável da identidade visual é `src/index.css`. Esse arquivo possui os primitivos de marca, a família tipográfica, tokens semânticos, aliases territoriais, estados e temas. `tailwind.config.ts` apenas expõe essas variáveis em classes utilitárias; `src/styles/theme.ts` apenas fornece uma fachada TypeScript sobre a mesma origem. Não deve existir uma segunda paleta ou uma segunda declaração de fonte em componentes, páginas ou configuração do Tailwind.
+A autoridade executável é `src/index.css`: cores, letra, estados e temas moram lá. `tailwind.config.ts` só expõe essas variáveis em classes, e `src/styles/theme.ts` só as expõe para uso programático. Nenhuma tela define cor ou letra própria.
 
-A fonte única do produto é **Plus Jakarta Sans**, incluindo títulos, corpo, formulários, navegação e marca textual. O bootstrap em `index.html` solicita os pesos 400, 500, 600, 700 e 800. O stack canônico é `--font-sans`; `--font-heading` é um alias do mesmo stack. Peso 800 fica reservado a display/wordmark ou hierarquias explicitamente aprovadas no concept.
+A letra é uma só, **Figtree**, em títulos, corpo, formulários, navegação e marca. O arquivo é servido pelo próprio site (`src/styles/fonts/figtree-latin.woff2`, licença ao lado), sem pedir nada a terceiros. O stack é `--font-sans`; `--font-heading` aponta para ele.
 
-## Tokens de marca
+## A ideia
 
-Os HEX abaixo são a referência humana da marca e os HSL são a representação executável correspondente em `src/index.css`.
+Papel branco, tinta escura e um azul de ação. A vida vem do assunto: cada assunto tem uma cor, e ela é a mesma na casa do morro, no selo, na faixa, no botão e na tela aberta. Isso vale para qualquer bairro ou cidade nova, porque a cor é do assunto e não do lugar.
 
-| Uso | Token | HEX | HSL canônico |
-| --- | --- | --- | --- |
-| Ações principais e identidade | `--brand-petroleum` | `#123E3D` | `178.636 55% 15.686%` |
-| Destaque pontual | `--brand-solar` | `#F3CB4C` | `45.629 87.435% 62.549%` |
-| Fundo claro | `--brand-surface` | `#FAFBF7` | `75 33.333% 97.647%` |
-| Texto principal | `--brand-text` | `#203534` | `177.143 24.706% 16.667%` |
-| Texto secundário | `--brand-text-secondary` | `#61736C` | `156.667 8.491% 41.569%` |
-| Texto secundário compacto | `--brand-text-secondary-strong` | variante de contraste | semântico em `src/index.css` |
+## Cores de base
 
-Em superfícies claras, `--primary`, `--accent`, `--background`, `--foreground`, `--card` e seus aliases consomem os primitivos acima conforme sua função. Alterar uma referência de marca deve ser feito em `src/index.css`, nunca página por página.
+| Uso | Token | Claro | HSL claro | Escuro |
+| --- | --- | --- | --- | --- |
+| Papel | `--territory-canvas` | `#FFFFFF` | `0 0% 100%` | `#101319` |
+| Apoio | `--territory-raised` | `#F6F7F9` | `220 24% 97%` | `222 16% 17%` |
+| Tinta | `--territory-ink` | `#161B27` | `222 28% 12%` | `#EDEFF3` |
+| Tinta suave | `--territory-muted` | `#575E6B` | `220 10% 38%` | `#A9AFBC` |
+| Tinta média | `--territory-muted-strong` | `#3D4451` | `220 14% 28%` | `220 14% 80%` |
+| Ação | `--territory-brand` | `#0F4FFF` | `224 100% 53%` | `#7AA2FF` |
+| Texto sobre a ação | `--on-brand` | `#FFFFFF` | `0 0% 100%` | `#0A1229` |
+| Linha | `--territory-border` | `#DEE1E7` | `220 16% 89%` | `222 14% 22%` |
+| Estrela de avaliação | `--territory-star` | ver CSS | ver CSS | `42 96% 62%` |
 
-## Estados, categorias e cores operacionais
+Sobre cor cheia use sempre o par: `bg-territory-brand` com `text-territory-on-brand`, e cor de estado com `text-territory-on-status`. `text-territory-on-image` é só para texto em cima de foto.
 
-Marca não substitui semântica. Erro (`--semantic-error`), sucesso (`--semantic-success`), aviso (`--semantic-warning`), informação (`--semantic-info`), foco (`--semantic-focus`), seleção e estados desabilitados têm tokens próprios. Categorias de conteúdo usam `--category-*` e o helper `src/shared/design-system/contentCategories.ts`.
+## Cores por assunto
 
-Mapas, gráficos e interfaces operacionais podem preservar cores necessárias à leitura dos dados. Nesses casos, a cor deve expressar uma função real e permanecer separada da paleta de marca. Não se deve transformar toda cor funcional em Petróleo ou Solar. O mapa mantém seu estilo cartográfico; a identidade controla moldura, texto, navegação, foco e ações quando aplicável.
+Ficam em `src/styles/subjects.css`, ligadas por `data-subject`. Dentro de `.community-subject`, quem já usa os tokens do site muda de cor sozinho.
+
+| Assunto | Chave | Onde mais aparece |
+| --- | --- | --- |
+| Favor | `favor` | rosa; cultura |
+| Alerta | `alerta` | laranja; gastronomia |
+| Pergunta | `pergunta` | azul; comércio |
+| Recomendação | `recomendacao` | verde; serviços |
+| Evento | `evento` | roxo; agenda |
+| Desapego | `desapego` | azul-petróleo; oportunidades |
+| Achados | `achados` | mostarda; população |
+| Zeladoria | `civic_report` | índigo |
+| Enquete | `enquete` | oliva |
+
+Estado não é assunto: erro, sucesso, aviso, informação e foco usam `--semantic-*`.
 
 ## Temas
 
-- Claro: a identidade de marca é aplicada diretamente às superfícies e aliases semânticos.
-- Escuro: mantém contraste e legibilidade próprios; não deve ser uma simples inversão ou aplicação cega do Petróleo sobre fundo escuro.
-- Alto contraste: `src/styles/accessibility-core.css` sobrescreve os tokens necessários e deve continuar cobrindo componentes genéricos, territoriais e elementos renderizados em portais.
+- Claro e escuro têm valores próprios; o escuro não é uma inversão.
+- Alto contraste: `src/styles/accessibility-core.css` troca os tokens por uma paleta única de preto e branco. Nenhuma tela tem remendo próprio de alto contraste.
+- A barra do navegador acompanha o papel: `#FFFFFF` no claro e `#101319` no escuro.
 
-`--territory-*` é uma camada de aliases de intenção dentro da mesma SSOT, não um tema concorrente. `--territory-raised` é compatibilidade semântica para `--territory-surface-raised` e existe na origem global para que consumidores antigos não apontem para variável inexistente.
+## Forma
+
+- Botão principal: pílula, 48px de altura. Toda área de toque tem no mínimo 44px.
+- Separe com espaço e linha fina, não com caixa dentro de caixa.
+- Sem degradê, sem rótulo em maiúsculas acima do título, texto de leitura a partir de 13px.
+- Pesos: 400 no texto, 500 nos controles, 600 nos títulos.
+- Tela de uma mensagem só (não encontrado, falha, em breve) usa `src/shared/components/states/NoticePage.tsx`.
+- Desenho do morro: `src/shared/components/branding/NeighborhoodHill.tsx`. Marca: `AchegueMark.tsx`.
 
 ## E-mails
 
-Clientes de e-mail não carregam a CSS da aplicação. Por isso `supabase/templates/confirmation.html` e o shell de `src/core/notifications/services/EmailService.ts` usam uma projeção literal e restrita dos mesmos HEX de marca, com Plus Jakarta Sans como primeira opção e fallbacks seguros. Essa projeção não autoriza criar uma segunda paleta. Mudanças de marca exigem atualizar a origem e sua projeção de e-mail no mesmo corte.
+Programas de e-mail não carregam o CSS do site. Por isso `supabase/templates/*.html` e `src/core/notifications/services/EmailService.ts` repetem, de propósito, os HEX da tabela acima. O validador confere que não divergiram.
 
-## Identidade "o morro tem cor" (portal, comunidade e conta)
+## Contraste medido
 
-O portal do Complexo, a comunidade e as telas de conta usam o escopo `.community-scope`, em `src/core/community-feed/styles/communityIdentity.css`: papel branco, letra Figtree servida pelo próprio site e uma cor por assunto (`[data-subject]`). Dentro desse escopo os tokens `--territory-*` são redefinidos, então o componente continua consumindo o mesmo token semântico. As telas fora do escopo seguem com os primitivos acima até serem migradas.
+- `#161B27` sobre `#FFFFFF`: 17,18:1.
+- `#575E6B` sobre `#FFFFFF`: 6,55:1; sobre `#F6F7F9`: 6,09:1.
+- `#0F4FFF` sobre `#FFFFFF`: 5,85:1.
+- `#EDEFF3` sobre `#101319`: 16,15:1; `#A9AFBC`: 8,51:1; `#7AA2FF`: 7,51:1.
+- Os pares de cada assunto são medidos em `src/core/community-feed/styles/communityIdentity.spec.ts`.
 
-A cor da barra do navegador acompanha o papel: `#FFFFFF` no claro e `#101319` no escuro.
+Ainda falta conferir com leitor de tela, zoom de 200% e teclado virtual em aparelho real. Teste automático não substitui isso.
 
 ## Validação automática
 
-`tools/architecture/validate-visual-ssot.ts` protege os primitivos canônicos, o ownership tipográfico, superfícies já migradas e a projeção dos e-mails. `npm run validate:visual:ssot` executa essa regra e `npm run validate:ssot` a inclui junto às demais validações de SSOT.
+`npm run validate:visual:ssot` executa `tools/architecture/validate-visual-ssot.ts`, que também entra em `npm run validate:ssot`.
 
-A migração é incremental e proporcional: superfícies já declaradas no validador não podem receber novamente HEX/RGB arbitrário ou famílias antigas; domínios ainda não migrados são auditados e convertidos conforme sua função para evitar substituição global cega.
+## Regra para mudanças
 
-## Validação de acessibilidade
-
-- Fonte migrada para Plus Jakarta Sans, com 400 para texto, 500–600 para controles, 700 para títulos e 800 reservado a display/wordmark quando o concept exige ênfase extra.
-- Áreas de toque e controles preservam o mínimo de 44px definido pelo sistema de acessibilidade existente.
-- Foco visível usa `--semantic-focus`; movimento reduzido continua desabilitando transições e animações.
-- `#123E3D` sobre `#FAFBF7`: contraste aproximado 11,34:1.
-- `#203534` sobre `#F3CB4C`: contraste aproximado 8,31:1.
-- `#203534` sobre `#FAFBF7`: contraste aproximado 12,47:1.
-- `#61736C` sobre `#FAFBF7`: contraste aproximado 4,84:1; atende AA para texto normal e AAA para texto grande, mas não AAA para texto normal. Textos compactos essenciais devem usar `--brand-text-secondary-strong` ou `--brand-text` quando o contraste real exigir.
-
-Ainda é necessário verificar com leitor de tela, zoom real a 200%, teclado virtual e combinações de navegador/OS antes de declarar conformidade WCAG AAA completa. Testes automáticos não são suficientes para essa declaração.
-
-## Estado de migração
-
-Já consomem o contrato consolidado: shell de autenticação, login, cadastro, confirmação de cadastro, primeiro acesso, aceite de termos, recuperação de senha, confirmação de troca de e-mail, página pública de pré-lançamento e e-mails transacionais. A página de pré-lançamento preserva diferenças editoriais usando tokens de categoria, sem reintroduzir Manrope/Bricolage.
-
-A entrada territorial pública (`TerritoryEntryPage`), o guia público (`ComoFuncionaPage`) e o Portal territorial (`TerritoryPortalPage`) já consomem os tokens canônicos de marca e não mantêm paleta ou fonte locais. O `PublicBrandHeader` também usa apenas os primitivos canônicos. No Portal, estados funcionais permanecem semânticos (por exemplo, sucesso, foco e avaliação), enquanto seletores públicos obsoletos foram removidos em vez de receber novos tokens.
-
-## Regra para novas alterações
-
-1. Defina ou altere o valor em `src/index.css` quando ele for global.
-2. Consuma via Tailwind, `THEME` ou variável CSS semântica; não repita o valor literal.
-3. Use `--category-*` para categorias e tokens operacionais próprios para mapas/dados.
-4. Não carregue outra família tipográfica em uma página.
-5. Ao migrar uma superfície, adicione-a ao gate visual para impedir regressão.
-6. Não declare AAA apenas porque as cores principais passam em contraste; valide a combinação real e a interação completa.
+1. Valor global muda em `src/index.css`; cor de assunto, em `src/styles/subjects.css`.
+2. Consuma por classe do Tailwind, `THEME` ou variável; não repita o valor.
+3. Não carregue outra letra nem peça fonte a terceiros.
+4. Confira claro, escuro e alto contraste antes de dar por pronto.

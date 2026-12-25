@@ -124,9 +124,6 @@ describe("active Central runtime boundary", () => {
   it("keeps primary navigation lifecycle-scoped in the app composition boundary", () => {
     const scope = read("src/app/config/territoryNavigationScope.ts");
     const bottomNav = read("src/core/navigation/BottomNav.tsx");
-    const adaptiveNavigation = read(
-      "src/app/components/territory-vivo/TerritoryAdaptiveNavigation.tsx",
-    );
     const appLayout = read("src/app/components/AppLayoutSidebar.tsx");
     const centralLayout = read(
       "src/modules/central/components/CentralLayout.tsx",
@@ -142,7 +139,6 @@ describe("active Central runtime boundary", () => {
     expect(bottomNav).toContain("visibleModeIdSet.has(tab.id)");
     expect(bottomNav).not.toContain("@/app/config");
 
-    expect(adaptiveNavigation).toContain("filterActiveTerritoryNavigationModes(");
     expect(appLayout).toContain("getActiveTerritoryNavigationModeIds()");
     expect(appLayout).toContain("visibleModeIds={activeNavigationModeIds}");
 

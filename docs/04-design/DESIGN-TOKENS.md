@@ -4,12 +4,9 @@ Documento oficial dos tokens visuais do produto. Toda decisão de cor, tipografi
 espaçamento, raio, sombra e ícone consulta este arquivo. Componentes não devem
 introduzir valores concorrentes ao sistema.
 
-Status: a identidade **Achegue-se / Território Vivo** está consolidada em uma
-única origem executável. Autenticação, onboarding, e-mails, pré-lançamento,
-superfícies selecionadas de comunidade e mobilidade e uma parte ampla do Admin
-já foram migrados e protegidos pelo gate visual. Domínios ainda não listados no
-gate continuam em migração progressiva para preservar cores funcionais de mapas,
-métricas, categorias e estados em vez de aplicar substituições cegas.
+Status: a identidade vale no site inteiro e tem uma única origem executável. O
+porquê de cada escolha está em `ACHEGUE-SE-VISUAL-IDENTITY.md`. Mapas, gráficos e
+categorias mantêm cor própria quando ela carrega significado.
 
 ---
 
@@ -22,9 +19,10 @@ métricas, categorias e estados em vez de aplicar substituições cegas.
 | Fachada tipada | `src/styles/theme.ts` | `THEME`, `INLINE_STYLES`, `TAILWIND_CLASSES`, sempre sobre CSS vars. |
 | Categorias semânticas | `src/shared/design-system/contentCategories.ts` | `getCategoryTokens(type)` — SSOT de cor por tipo de conteúdo. |
 | Alto contraste | `src/styles/accessibility-core.css` | Overrides semânticos do modo de alto contraste. |
-| Bootstrap da fonte | `index.html` | Carrega Plus Jakarta Sans 400/500/600/700/800 sem criar tokens. |
+| Cor por assunto | `src/styles/subjects.css` | `data-subject`: uma cor por assunto, nos dois temas. |
+| Fonte | `src/styles/fonts/figtree-latin.woff2` | Figtree variável, servida pelo próprio site. |
 | Gate visual | `tools/architecture/validate-visual-ssot.ts` | Bloqueia regressões nas superfícies já migradas e na projeção de e-mail. |
-| Empty state SSOT | `src/shared/components/EmptyState.tsx` | Estado vazio contextual em telas legadas. |
+| Empty state SSOT | `src/shared/components/EmptyState.tsx` | Estado vazio dentro de uma tela. |
 | Primitives territoriais | `src/app/components/territory-vivo/` + `src/shared/components/territory-vivo/` | Superfícies territoriais reutilizáveis. |
 
 > Regra: componentes já migrados não usam `#hex`, `rgb()` ou classes arbitrárias
@@ -45,30 +43,19 @@ métricas, categorias e estados em vez de aplicar substituições cegas.
   `contentCategories.ts`/`--category-*`.
 - Para mapa, gráfico ou outro dado operacional cuja cor carregue significado,
   mantenha esse significado e crie/reutilize um token de função quando houver
-  repetição. Não transforme tudo em Petróleo/Solar.
+  repetição. Não transforme tudo em azul de marca.
 - HTML de e-mail não recebe as CSS vars do app. Nesses arquivos, os HEX de marca
   são uma **projeção deliberada da SSOT** e o gate verifica que essa projeção não
   divergiu.
 
 ---
 
-## 2. Primitivos de marca
+## 2. Cores de base
 
-Os HEX são a referência humana. Os HSL abaixo são a representação executável
-**exata** em `src/index.css`.
-
-| Token | Uso | HEX | HSL canônico |
-| --- | --- | --- | --- |
-| `--brand-petroleum` | Marca e ações principais | `#123E3D` | `178.636 55% 15.686%` |
-| `--brand-solar` | Destaque pontual | `#F3CB4C` | `45.629 87.435% 62.549%` |
-| `--brand-surface` | Marfim / fundo claro | `#FAFBF7` | `75 33.333% 97.647%` |
-| `--brand-text` | Texto principal | `#203534` | `177.143 24.706% 16.667%` |
-| `--brand-text-secondary` | Texto secundário | `#61736C` | `156.667 8.491% 41.569%` |
-
-No tema claro, os tokens semânticos (`--background`, `--foreground`, `--primary`,
-`--accent`, `--card` etc.) apontam para esses primitivos conforme o papel. O tema
-escuro preserva valores próprios de contraste; não é uma aplicação cega dos HEX
-claros.
+A tabela com HEX e HSL de papel, tinta, ação e linha fica em
+`ACHEGUE-SE-VISUAL-IDENTITY.md`, para não existir em dois lugares.
+`--background`, `--foreground`, `--primary`, `--card` etc. têm os mesmos valores
+dos tokens `--territory-*` equivalentes, em cada tema.
 
 Estados funcionais (`--semantic-success`, `--semantic-warning`,
 `--semantic-error`, `--semantic-info`, `--semantic-focus`, seleção e disabled)
@@ -90,7 +77,10 @@ concorrente.
 | `--territory-muted-strong` | Texto secundário mais forte. |
 | `--territory-brand` / `--territory-brand-strong` | Identidade e ação em superfícies claras/territoriais. |
 | `--territory-action-on-image` | Ação de alto contraste sobre imagem ou superfície escura fixa; independente do tema global. |
-| `--territory-warm` / `--territory-sun` | Sinalização editorial. |
+| `--territory-warm` | Sinalização editorial. |
+| `--territory-star` | Estrela de avaliação. |
+| `--on-brand` | Texto sobre a cor de ação (`text-territory-on-brand`). |
+| `--territory-on-status` | Texto sobre cor cheia de estado. |
 | `--territory-border` | Separação de baixa ênfase. |
 | `--territory-focus` | Foco visível por teclado. |
 | `--territory-error/success/warning/info` | Estados funcionais territoriais. |
@@ -146,27 +136,23 @@ tokens operacionais explícitos; nada novo nasce com uma cor solta sem função.
 
 ## 4. Tipografia
 
-A única família aprovada é **Plus Jakarta Sans**.
+A única família aprovada é **Figtree**, servida pelo próprio site.
 
-| Papel | Fonte | Peso permitido |
-| --- | --- | --- |
-| Corpo / formulários / navegação | `Plus Jakarta Sans` | 400, 500, 600 |
-| Headings | `Plus Jakarta Sans` | 600, 700 |
-| Display / wordmark do concept | `Plus Jakarta Sans` | 800 |
+| Papel | Peso |
+| --- | --- |
+| Corpo | 400 |
+| Controles, formulários, navegação | 500 |
+| Títulos e botões | 600 |
 
 Regras:
 
 - `src/index.css` é o owner: `--font-sans` contém o stack completo e
   `--font-heading` aponta para esse mesmo stack;
 - `tailwind.config.ts` apenas consome `var(--font-sans)` e
-  `var(--font-heading)` em `font-sans`, `font-display` e `font-heading`;
-- 400 é padrão de corpo; 500–600 para controles/ênfase; 700 para títulos;
-  800 reservado a display/wordmark quando o concept aprovado realmente o utiliza;
-- `index.html` solicita os pesos 400, 500, 600, 700 e 800;
-- não introduzir uma segunda família sem decisão de design versionada e
-  atualização deste SSOT;
-- o fallback global é `Arial, Helvetica, sans-serif` e continua funcional se a
-  fonte web não estiver disponível.
+  `var(--font-heading)`;
+- não introduzir uma segunda família sem decisão versionada e atualização deste
+  documento;
+- o fallback é `Arial, Helvetica, sans-serif`.
 
 Escala tipográfica canônica:
 
@@ -174,9 +160,9 @@ Escala tipográfica canônica:
 | --- | --- | --- |
 | Título de tela | `text-2xl md:text-3xl font-semibold` | 24 / 30 px |
 | Subtítulo de seção | `text-base font-semibold` | 16 px |
-| Corpo | `text-sm` | 14 px |
-| Meta / captions | `text-xs text-muted-foreground` | 12 px |
-| Eyebrow | `text-[11px] uppercase tracking-wide` | 11 px |
+| Corpo | padrão, `text-[0.9375rem]` em listas | 16 / 15 px |
+| Apoio | `text-sm text-territory-muted` | 14 px |
+| Aba e selo | `text-xs` | 12 px |
 
 ---
 
@@ -243,15 +229,14 @@ Padrão default: `shadow-none`. Sombra existe quando comunica elevação real.
 ## 9. CTA primária
 
 Cada superfície deve ter hierarquia clara de ação. A CTA primária usa o token de
-ação apropriado ao tema; Solar é destaque, não substituto universal para toda ação.
+ação do tema: pílula de 48px, `bg-territory-brand text-territory-on-brand`.
 Ações secundárias/terciárias devem manter hierarquia e foco acessível.
 
 ---
 
 ## 10. Empty states
 
-Superfícies legadas usam `<EmptyState />`. Superfícies Território Vivo usam
-`<TerritoryState />` quando aplicável. Estado vazio deve explicar contexto,
+Tela inteira usa `<NoticePage />`; dentro de uma lista, `<EmptyState />`. Estado vazio deve explicar contexto,
 próximo passo e nunca inventar dados.
 
 Microcopy padrão:
@@ -277,8 +262,8 @@ Ao criar/alterar qualquer componente:
 - [ ] Foco visível usa o contrato semântico.
 - [ ] Uma hierarquia clara de CTA por tela.
 - [ ] Empty state possui contexto e próximo passo.
-- [ ] Tipografia usa Plus Jakarta Sans via `font-sans`/`font-heading`/tokens; nenhuma segunda família sem decisão versionada.
-- [ ] Máx. 3 níveis de peso tipográfico por tela; 800 só para display/wordmark aprovado pelo concept, nunca por conveniência.
+- [ ] Tipografia usa Figtree via `font-sans`/`font-heading`/tokens; nenhuma segunda família sem decisão versionada.
+- [ ] Máx. 3 níveis de peso tipográfico por tela.
 - [ ] Superfície migrada adicionada a `validate-visual-ssot.ts`.
 - [ ] Claro, escuro e alto contraste revisados antes de declarar a migração encerrada.
 
@@ -287,28 +272,9 @@ no contrato visual executável.
 
 ---
 
-## 12. Cobertura de migração
+## 12. Cobertura
 
-A lista **executável e atual** de superfícies protegidas fica em
-`MIGRATED_RUNTIME_FILES`, dentro de `tools/architecture/validate-visual-ssot.ts`.
-Esse array é a autoridade para dizer que uma superfície já não pode voltar a
-receber HEX/RGB ou famílias tipográficas legadas.
-
-Na cobertura atual estão, entre outras:
-
-- autenticação e onboarding;
-- pré-lançamento;
-- confirmação de e-mail e projeções de e-mail transacional;
-- comentários e grupos da comunidade já migrados;
-- chat e sidebars de mobilidade já migrados;
-- shell do Admin, cupons, eventos, mensagens, moderação, operações,
-  analytics/realtime de mobilidade, reivindicações, serviços e pontos de embarque;
-- shell ativo da Central de Empresas, identidade da empresa, navegação, visão geral,
-  dados, configurações, edição, fotos, horários, localização e catálogo;
-- gestão de motoristas e as abas de detalhe administrativo já migradas;
-- **Central ativa de Empresas**: shell, identidade, visão geral, editar, fotos, horários, localização, produtos/serviços, dados e configurações.
-
-Não interprete esta lista como declaração de que **todo o produto** terminou a
-migração. Uma página/componente só entra nesse conjunto depois que seus usos de
-cor e tipografia são revisados por função. Mapas, gráficos, categorias e estados
-operacionais podem manter cores distintas quando elas carregam significado.
+As cores e a letra são globais. `MIGRATED_RUNTIME_FILES`, dentro de
+`tools/architecture/validate-visual-ssot.ts`, lista as telas que não podem
+receber HEX/RGB solto nem outra letra; as telas ativas entram sozinhas, a partir
+de `activeLazyImports`.

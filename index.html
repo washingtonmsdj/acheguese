@@ -12,17 +12,6 @@
     <!-- Preload espelha srcSet/sizes do hero: o navegador escolhe o candidato por largura x DPR (celular 390@3x usa 1536w). Preload por media de largura baixava o 768w sem uso e nao preloadava o candidato real. -->
     <link rel="preload" as="image" imagesrcset="/images/home/achegue-se-community-hero-v1-768.webp 768w, /images/home/achegue-se-community-hero-v1.webp 1536w" imagesizes="100vw" fetchpriority="high" />
 
-    <meta
-      data-public-font-stylesheet
-      content="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=optional"
-    />
-    <noscript>
-      <link
-        rel="stylesheet"
-        href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=optional"
-      />
-    </noscript>
-
     <!-- Fallback de marca p/ crawler sem JS. Sem canonical/og:url estáticos:
          index.html serve toda rota SPA e a identidade da raiz vazaria.
          data-rh="true" = react-helmet-async adota a tag e substitui/remove

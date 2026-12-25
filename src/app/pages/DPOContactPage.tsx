@@ -3,27 +3,18 @@ import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation } from "@tanstack/react-query";
 import { SEO } from "@/shared/components/seo/SEO";
-import {
-  AlertTriangle,
-  CheckCircle,
-  ChevronRight,
-  Clock,
-  FileText,
-  Loader2,
-  Mail,
-  Send,
-  Shield,
-} from "lucide-react";
-import { Link, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 
-import { PublicInfoPageShell } from "@/app/components/public/PublicInfoPageShell";
+import {
+  InfoLinks,
+  InfoSection,
+  PublicInfoPageShell,
+} from "@/app/components/public/PublicInfoPageShell";
 import { useAuth } from "@/core/auth/hooks/useAuth";
 import { DPO_REQUEST_ANTI_ABUSE_CONFIG } from "@/core/privacy/config/dpoAntiAbuse";
 import { PrivacyService } from "@/core/privacy";
 import { TurnstileWidget } from "@/shared/components/security/TurnstileWidget";
 import { InlineFieldError } from "@/shared/components/ui/InlineFieldError";
-import { Button } from "@/shared/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/shared/components/ui/card";
 import { Input } from "@/shared/components/ui/input";
 import { Label } from "@/shared/components/ui/label";
 import {
@@ -105,15 +96,6 @@ const RIGHTS = [
   "Revogação de consentimento",
 ] as const;
 
-const RELATED_LINKS = [
-  { label: "Privacidade da conta", to: "/conta/privacidade" },
-  { label: "Política de privacidade", to: "/privacidade" },
-  { label: "Termos de uso", to: "/termos" },
-] as const;
-
-const FIELD_CLASS =
-  "min-h-11 border-territory-border bg-territory-canvas text-territory-ink placeholder:text-territory-muted focus-visible:ring-territory-brand";
-
 export default function DPOContactPage() {
   const navigate = useNavigate();
   const { user } = useAuth();
@@ -142,6 +124,7 @@ export default function DPOContactPage() {
     handleSubmit,
     control,
     reset,
+    watch,
     formState: { errors },
   } = useForm<DPOContactInput>({
     resolver: zodResolver(DPOContactSchema),
@@ -154,6 +137,11 @@ export default function DPOContactPage() {
       message: "",
     },
   });
+
+  const requestType = watch("requestType");
+  const requestTypeHint = REQUEST_TYPE_OPTIONS.find(
+    (option) => option.value === requestType,
+  )?.description;
 
   const resetTurnstile = () => {
     setTurnstileToken(null);
@@ -224,307 +212,185 @@ export default function DPOContactPage() {
       <SEO title="Contato com o encarregado de dados" description="Canal oficial para pedidos de titular, denúncias e temas de tratamento de dados." url="/dpo" />
 
       <PublicInfoPageShell
-        eyebrow="Privacidade e LGPD"
-        title="Contato com o encarregado de dados"
-        description="Canal oficial para pedidos de titular, denúncias e temas de tratamento de dados."
+        subject="desapego"
+        title="Seus dados pessoais"
+        description="Peça acesso, correção ou exclusão, ou avise sobre um problema com dados."
         onBack={() => navigate(-1)}
-        width="wide"
       >
-        <section className="rounded-3xl border border-territory-border/70 bg-territory-surface/90 p-5 shadow-sm sm:p-6">
-          <div className="space-y-3">
-            <p className="text-[0.72rem] font-semibold uppercase tracking-[0.18em] text-territory-brand">
-              Atendimento regulatório
-            </p>
-            <h2 className="text-2xl font-semibold tracking-tight text-territory-ink sm:text-[2rem]">
-              Solicite acesso, correção, exclusão ou reporte uma violação
-            </h2>
-            <p className="max-w-3xl text-sm leading-6 text-territory-muted">
-              Use este formulário quando o assunto envolver direitos do titular, incidentes de dados,
-              consentimentos, compartilhamento ou qualquer demanda formal ligada a privacidade.
-            </p>
-          </div>
-
-          <div className="mt-5 grid gap-3 sm:grid-cols-3">
-            <div className="rounded-2xl border border-territory-border/60 bg-territory-canvas/60 p-4">
-              <p className="text-sm font-semibold text-territory-ink">Prazo aplicável</p>
-              <p className="mt-1 text-sm text-territory-muted">
-                O prazo varia conforme o direito exercido; confirmação e acesso possuem regras próprias na LGPD.
-              </p>
+        <InfoSection title="Enviar solicitação">
+          <p>
+            Pedidos são analisados conforme o direito exercido. Para confirmar se
+            tratamos seus dados e dar acesso a eles, a LGPD prevê resposta
+            simplificada imediata ou declaração completa em até 15 dias.
+          </p>
+          <form onSubmit={handleSubmit(onValid)} className="info-form">
+            <div className="info-trap" aria-hidden="true">
+              <Label htmlFor="dpo-website">Website</Label>
+              <Input
+                id="dpo-website"
+                name="website"
+                value={honeypot}
+                onChange={(event) => setHoneypot(event.target.value)}
+                tabIndex={-1}
+                autoComplete="off"
+              />
             </div>
-            <div className="rounded-2xl border border-territory-border/60 bg-territory-canvas/60 p-4">
-              <p className="text-sm font-semibold text-territory-ink">Canal formal</p>
-              <p className="mt-1 text-sm text-territory-muted">Registro interno com rastreabilidade e status.</p>
+
+            <div>
+              <Label htmlFor="name">Nome completo</Label>
+              <Input id="name" autoComplete="name" {...register("name")} />
+              <InlineFieldError message={errors.name?.message} />
             </div>
-            <div className="rounded-2xl border border-territory-border/60 bg-territory-canvas/60 p-4">
-              <p className="text-sm font-semibold text-territory-ink">Escopo</p>
-              <p className="mt-1 text-sm text-territory-muted">Conta, consentimentos, exportação, exclusão e incidentes.</p>
+            <div>
+              <Label htmlFor="email">E-mail</Label>
+              <Input
+                id="email"
+                type="email"
+                autoComplete="email"
+                {...register("email")}
+              />
+              <InlineFieldError message={errors.email?.message} />
             </div>
-          </div>
-        </section>
 
-        <div className="mt-5 grid gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(320px,1fr)]">
-          <Card className="rounded-3xl border-territory-border/70 bg-territory-surface/90 text-territory-ink shadow-sm">
-            <CardHeader>
-              <CardTitle className="text-territory-ink">Enviar solicitação</CardTitle>
-              <CardDescription className="text-territory-muted">
-                Preencha o formulário com contexto suficiente para análise do pedido.
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <form onSubmit={handleSubmit(onValid)} className="space-y-6">
-                <div
-                  className="absolute left-[-10000px] top-auto h-px w-px overflow-hidden"
-                  aria-hidden="true"
-                >
-                  <Label htmlFor="dpo-website" className="text-territory-ink">Website</Label>
-                  <Input
-                    id="dpo-website"
-                    name="website"
-                    value={honeypot}
-                    onChange={(event) => setHoneypot(event.target.value)}
-                    tabIndex={-1}
-                    autoComplete="off"
-                    className={FIELD_CLASS}
-                  />
-                </div>
+            <div>
+              <Label htmlFor="requestType">Tipo de pedido</Label>
+              <Controller
+                name="requestType"
+                control={control}
+                render={({ field }) => (
+                  <Select value={field.value} onValueChange={field.onChange}>
+                    <SelectTrigger id="requestType">
+                      <SelectValue placeholder="Escolha o tipo" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {REQUEST_TYPE_OPTIONS.map((option) => (
+                        <SelectItem
+                          key={option.value}
+                          value={option.value}
+                          textValue={option.label}
+                          className="min-h-11"
+                        >
+                          {option.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                )}
+              />
+              {requestTypeHint ? (
+                <p className="mt-1.5 text-[0.9375rem]">{requestTypeHint}</p>
+              ) : null}
+              <InlineFieldError message={errors.requestType?.message} />
+            </div>
 
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <div className="space-y-2">
-                    <Label htmlFor="name" className="text-territory-ink">Nome completo</Label>
-                    <Input id="name" {...register("name")} className={FIELD_CLASS} />
-                    <InlineFieldError message={errors.name?.message} />
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="email" className="text-territory-ink">E-mail</Label>
-                    <Input id="email" type="email" {...register("email")} className={FIELD_CLASS} />
-                    <InlineFieldError message={errors.email?.message} />
-                  </div>
-                </div>
+            <div>
+              <Label htmlFor="subject">Assunto</Label>
+              <Input
+                id="subject"
+                {...register("subject")}
+                placeholder="Resumo curto do pedido"
+              />
+              <InlineFieldError message={errors.subject?.message} />
+            </div>
 
-                <div className="space-y-2">
-                  <Label htmlFor="requestType" className="text-territory-ink">Tipo de solicitação</Label>
-                  <Controller
-                    name="requestType"
-                    control={control}
-                    render={({ field }) => (
-                      <Select value={field.value} onValueChange={field.onChange}>
-                        <SelectTrigger id="requestType" className={FIELD_CLASS}>
-                          <SelectValue placeholder="Selecione o tipo de solicitação" />
-                        </SelectTrigger>
-                        <SelectContent className="border-territory-border bg-territory-surface text-territory-ink">
-                          {REQUEST_TYPE_OPTIONS.map((option) => (
-                            <SelectItem
-                              key={option.value}
-                              value={option.value}
-                              className="min-h-11 focus:bg-territory-raised focus:text-territory-ink"
-                            >
-                              <div className="flex flex-col items-start">
-                                <span>{option.label}</span>
-                                <span className="text-xs text-territory-muted">{option.description}</span>
-                              </div>
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    )}
-                  />
-                  <InlineFieldError message={errors.requestType?.message} />
-                </div>
+            <div>
+              <Label htmlFor="message">Mensagem</Label>
+              <Textarea
+                id="message"
+                rows={6}
+                placeholder="Conte o que você precisa e quais dados estão envolvidos."
+                {...register("message")}
+              />
+              <InlineFieldError message={errors.message?.message} />
+            </div>
 
-                <div className="space-y-2">
-                  <Label htmlFor="subject" className="text-territory-ink">Assunto</Label>
-                  <Input
-                    id="subject"
-                    {...register("subject")}
-                    placeholder="Resumo curto do pedido"
-                    className={FIELD_CLASS}
-                  />
-                  <InlineFieldError message={errors.subject?.message} />
-                </div>
-
-                <div className="space-y-2">
-                  <Label htmlFor="message" className="text-territory-ink">Mensagem detalhada</Label>
-                  <Textarea
-                    id="message"
-                    rows={7}
-                    placeholder="Explique o pedido, contexto, dados envolvidos e resultado esperado."
-                    {...register("message")}
-                    className={FIELD_CLASS}
-                  />
-                  <InlineFieldError message={errors.message?.message} />
-                </div>
-
-                <div className="rounded-2xl border border-territory-border/60 bg-territory-canvas/60 p-4">
-                  <div className="flex items-start gap-3">
-                    <Clock className="mt-0.5 h-4 w-4 shrink-0 text-territory-muted" />
-                    <p className="text-sm leading-6 text-territory-muted">
-                      Pedidos de titular são analisados conforme o direito exercido. Para confirmação
-                      de existência e acesso, a LGPD prevê resposta simplificada imediata ou declaração
-                      completa em até 15 dias, conforme o caso.
-                    </p>
-                  </div>
-                </div>
-
-                {turnstileEnabled ? (
-                  <div className="space-y-2">
-                    <TurnstileWidget
-                      key={turnstileGeneration}
-                      siteKey={TURNSTILE_SITE_KEY}
-                      action={DPO_REQUEST_ANTI_ABUSE_CONFIG.turnstileAction}
-                      onVerify={(token) => {
-                        setTurnstileToken(token);
-                        setTurnstileError(null);
-                      }}
-                      onExpire={() => setTurnstileToken(null)}
-                      onError={() => {
-                        setTurnstileToken(null);
-                        setTurnstileError("Não foi possível carregar a verificação anti-spam.");
-                      }}
-                    />
-                    {turnstileError ? (
-                      <p className="text-sm text-destructive" role="alert">
-                        {turnstileError}
-                      </p>
-                    ) : null}
-                  </div>
-                ) : TURNSTILE_REQUIRED ? (
-                  <p className="text-sm text-destructive" role="alert">
-                    Canal temporariamente indisponível: proteção anti-spam não configurada.
+            {turnstileEnabled ? (
+              <div>
+                <TurnstileWidget
+                  key={turnstileGeneration}
+                  siteKey={TURNSTILE_SITE_KEY}
+                  action={DPO_REQUEST_ANTI_ABUSE_CONFIG.turnstileAction}
+                  onVerify={(token) => {
+                    setTurnstileToken(token);
+                    setTurnstileError(null);
+                  }}
+                  onExpire={() => setTurnstileToken(null)}
+                  onError={() => {
+                    setTurnstileToken(null);
+                    setTurnstileError("Não foi possível carregar a verificação anti-spam.");
+                  }}
+                />
+                {turnstileError ? (
+                  <p className="mt-2 !text-destructive" role="alert">
+                    {turnstileError}
                   </p>
                 ) : null}
+              </div>
+            ) : TURNSTILE_REQUIRED ? (
+              <p className="!text-destructive" role="alert">
+                Canal temporariamente indisponível: proteção anti-spam não configurada.
+              </p>
+            ) : null}
 
-                <Button
-                  type="submit"
-                  className="min-h-11 w-full justify-center bg-territory-sun text-territory-sun-ink hover:bg-territory-sun/90 focus-visible:ring-territory-brand"
-                  disabled={contactMutation.isPending || !turnstileSatisfied}
-                >
-                  {contactMutation.isPending ? (
-                    <>
-                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                      Enviando solicitação
-                    </>
-                  ) : (
-                    <>
-                      <Send className="mr-2 h-4 w-4" />
-                      Enviar solicitação
-                    </>
-                  )}
-                </Button>
-              </form>
-            </CardContent>
-          </Card>
+            <button
+              type="submit"
+              className="info-button"
+              disabled={contactMutation.isPending || !turnstileSatisfied}
+            >
+              {contactMutation.isPending ? "Enviando…" : "Enviar solicitação"}
+            </button>
+          </form>
+        </InfoSection>
 
-          <div className="space-y-4">
-            <Card className="rounded-3xl border-territory-border/70 bg-territory-surface/90 text-territory-ink shadow-sm">
-              <CardHeader>
-                <CardTitle className="text-base text-territory-ink">Informações do canal</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-4 text-sm">
-                <div className="flex items-start gap-3">
-                  <Shield className="mt-0.5 h-4 w-4 shrink-0 text-territory-muted" />
-                  <div>
-                    <p className="font-semibold text-territory-ink">Identidade do encarregado</p>
-                    {dpoName ? (
-                      <p className="text-territory-muted">{dpoName}</p>
-                    ) : (
-                      <p className="text-territory-muted">Identidade pública ainda não configurada.</p>
-                    )}
-                  </div>
-                </div>
-                <div className="flex items-start gap-3">
-                  <Mail className="mt-0.5 h-4 w-4 shrink-0 text-territory-muted" />
-                  <div>
-                    <p className="font-semibold text-territory-ink">Email do DPO</p>
-                    {dpoEmail ? (
-                      <a
-                        href={buildMailtoUrl(dpoEmail) ?? undefined}
-                        className="inline-flex min-h-11 items-center break-all rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-territory-brand text-territory-brand underline-offset-4 hover:underline"
-                      >
-                        {dpoEmail}
-                      </a>
-                    ) : (
-                      <p className="text-territory-muted">E-mail público ainda não configurado.</p>
-                    )}
-                  </div>
-                </div>
-                <div className="flex items-start gap-3">
-                  <Clock className="mt-0.5 h-4 w-4 shrink-0 text-territory-muted" />
-                  <div>
-                    <p className="font-semibold text-territory-ink">Prazo de resposta</p>
-                    <p className="text-territory-muted">
-                      Depende do direito exercido. Para confirmação ou acesso, a declaração completa pode
-                      ser fornecida em até 15 dias.
-                    </p>
-                  </div>
-                </div>
-                <div className="flex items-start gap-3">
-                  <Shield className="mt-0.5 h-4 w-4 shrink-0 text-territory-muted" />
-                  <div>
-                    <p className="font-semibold text-territory-ink">Autoridade reguladora</p>
-                    <a
-                      href="https://www.gov.br/anpd/pt-br"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex min-h-11 items-center break-all rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-territory-brand text-territory-brand underline-offset-4 hover:underline"
-                    >
-                      ANPD - Autoridade Nacional de Proteção de Dados
-                    </a>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
+        <InfoSection title="Quem responde">
+          <p>
+            {dpoName
+              ? `Encarregado de dados: ${dpoName}.`
+              : "O nome do encarregado de dados ainda não foi publicado."}
+          </p>
+          {dpoEmail ? (
+            <p>
+              <a
+                href={buildMailtoUrl(dpoEmail) ?? undefined}
+                className="break-all"
+              >
+                {dpoEmail}
+              </a>
+            </p>
+          ) : null}
+          <p>
+            Se a resposta não resolver, você pode procurar a{" "}
+            <a
+              href="https://www.gov.br/anpd/pt-br"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              ANPD, a Autoridade Nacional de Proteção de Dados
+            </a>
+            .
+          </p>
+        </InfoSection>
 
-            <Card className="rounded-3xl border-territory-border/70 bg-territory-surface/90 text-territory-ink shadow-sm">
-              <CardHeader>
-                <CardTitle className="text-base text-territory-ink">Direitos mais comuns</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-3">
-                {RIGHTS.map((right) => (
-                  <div key={right} className="flex items-start gap-3">
-                    <CheckCircle className="mt-0.5 h-4 w-4 shrink-0 text-success" />
-                    <p className="text-sm text-territory-ink">{right}</p>
-                  </div>
-                ))}
-              </CardContent>
-            </Card>
+        <InfoSection title="Seus direitos">
+          <p>
+            A LGPD garante, entre outros: {RIGHTS.join(", ").toLocaleLowerCase("pt-BR")}.
+            Este canal cobre os arts. 18, 19 e 41 da lei.
+          </p>
+        </InfoSection>
 
-            <Card className="rounded-3xl border-territory-border/70 bg-territory-surface/90 text-territory-ink shadow-sm">
-              <CardHeader>
-                <CardTitle className="text-base text-territory-ink">Links relacionados</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-2">
-                {RELATED_LINKS.map((item) => (
-                  <Link
-                    key={item.to}
-                    to={item.to}
-                    className="flex min-h-11 items-center justify-between rounded-2xl border border-territory-border/60 bg-territory-canvas/60 px-3 py-3 text-sm text-territory-ink transition-colors hover:bg-territory-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-territory-brand"
-                  >
-                    <span>{item.label}</span>
-                    <ChevronRight className="h-4 w-4 text-territory-muted" />
-                  </Link>
-                ))}
-              </CardContent>
-            </Card>
-
-            <Card className="rounded-3xl border-warning/25 bg-warning/10 text-territory-ink shadow-sm">
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2 text-base text-territory-ink">
-                  <AlertTriangle className="h-4 w-4 text-warning" />
-                  Base legal
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="flex items-start gap-3">
-                  <FileText className="mt-0.5 h-4 w-4 shrink-0 text-territory-muted" />
-                  <p className="text-sm leading-6 text-territory-muted">
-                    Este canal apoia pedidos ligados aos arts. 18, 19 e 41 da LGPD, incluindo acesso,
-                    correção, exclusão, compartilhamento, consentimento e contato com o encarregado.
-                  </p>
-                </div>
-              </CardContent>
-            </Card>
-          </div>
-        </div>
+        <InfoSection title="Leia também">
+          <InfoLinks
+            links={[
+              {
+                label: "Privacidade da conta",
+                detail: "Baixar ou apagar seus dados pela própria conta",
+                to: "/conta/privacidade",
+              },
+              { label: "Política de privacidade", to: "/privacidade" },
+              { label: "Termos de uso", to: "/termos" },
+            ]}
+          />
+        </InfoSection>
       </PublicInfoPageShell>
     </>
   );

@@ -184,7 +184,7 @@ export function ConsentBannerContent({ pathname }: ConsentBannerContentProps) {
             Rejeitar
           </Button>
           <Button
-            className="h-11 rounded-xl bg-territory-brand text-[15px] font-semibold text-territory-on-image shadow-none hover:bg-territory-brand/90"
+            className="h-11 rounded-xl bg-territory-brand text-[15px] font-semibold text-territory-on-brand shadow-none hover:bg-territory-brand/90"
             onClick={acceptAllConsents}
             disabled={isSaving}
           >

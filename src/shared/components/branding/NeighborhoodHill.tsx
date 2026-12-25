@@ -1,8 +1,9 @@
 import { cn } from "@/shared/utils/cn";
+import "./NeighborhoodHill.css";
 
 /**
- * O morro das telas de conta: as casas com as cores dos assuntos da
- * comunidade. É só desenho, então não é lido pelo leitor de tela.
+ * O morro: as casas com as cores dos assuntos do bairro. É o desenho
+ * da marca, só ilustração, então não é lido pelo leitor de tela.
  * Cada casa: [assunto, x, y do telhado, largura, tipo de cobertura].
  */
 type House = readonly [string, number, number, number, 0 | 1 | 2];
@@ -44,34 +45,34 @@ function Roof({ x, y, width, kind }: { x: number; y: number; width: number; kind
   return <path d={`M${x + 10} ${y - 12}h20v12H${x + 10}Z`} />;
 }
 
-interface AuthHillProps {
+interface NeighborhoodHillProps {
   className?: string;
   /** Só a rua da frente, para a faixa baixa do topo no celular. */
   street?: boolean;
 }
 
-export function AuthHill({ className, street = false }: AuthHillProps) {
+export function NeighborhoodHill({ className, street = false }: NeighborhoodHillProps) {
   return (
     <svg
-      data-auth-hill
-      className={cn("auth-hill", className)}
+      data-hill
+      className={cn("hill", className)}
       viewBox={street ? "0 142 480 84" : "0 0 480 260"}
       aria-hidden="true"
     >
       {(street ? ROWS.slice(-1) : ROWS).map((row, depth) =>
         row.map(([subject, x, y, width, kind], index) => (
           <g key={`${depth}-${x}`} className="community-type" data-subject={subject}>
-            <g className="auth-hill__roof">
+            <g className="hill__roof">
               <Roof x={x} y={y} width={width} kind={kind} />
             </g>
-            <rect className="auth-hill__wall" x={x} y={y} width={width} height={FLOOR - y} />
+            <rect className="hill__wall" x={x} y={y} width={width} height={FLOOR - y} />
             {[0, 1].map((column) => (
               <rect
                 key={column}
                 className={
                   (index + column + depth) % 3 === 0
-                    ? "auth-hill__window auth-hill__window--lit"
-                    : "auth-hill__window"
+                    ? "hill__window hill__window--lit"
+                    : "hill__window"
                 }
                 x={x + 12 + column * (width - 38)}
                 y={y + 14}

@@ -33,11 +33,10 @@ describe("skip link e marcos main", () => {
 
   it("um dono de skip por superficie: sem ancora duplicada nas paginas", () => {
     // Ancora propria so onde o shell nao monta o skip global: portal do
-    // Nordeste, pre-lancamento e a entrada territorial aposentada.
+    // Nordeste e pre-lancamento.
     const ownSkipOwners = new Set([
       "src/app/pages/NordesteShell.tsx",
       "src/app/pages/PreLaunchLandingPage.tsx",
-      "src/app/pages/TerritoryEntryPage.tsx",
       "src/shared/components/accessibility/SkipToContent.tsx",
     ]);
     const offenders = tsxFiles("src").filter(
@@ -55,7 +54,7 @@ describe("skip link e marcos main", () => {
     const publicShell = read("src/app/components/PublicRuntimeShell.tsx");
     expect(publicShell).toContain("PUBLIC_ROUTES_WITHOUT_OWN_SKIP_LINK");
     expect(publicShell).toContain("<SkipToContent />");
-    for (const path of ["/como-funciona", "/status", "/termos"]) {
+    for (const path of ["/como-funciona", "/contato", "/termos"]) {
       expect(publicShell).toContain(`"${path}"`);
     }
   });
@@ -70,10 +69,7 @@ describe("skip link e marcos main", () => {
 
   it("layout nao aninha main nas rotas em que o filho e dono do marco", () => {
     const layout = read("src/app/components/AppLayoutSidebar.tsx");
-    expect(layout).toContain("hideSidebarChildOwnsMain");
-    expect(layout).toContain(
-      'id={hideSidebarChildOwnsMain ? undefined : "main-content"}',
-    );
+    expect(layout.replace(/\/\/.*$/gm, "")).not.toMatch(/<main\b/);
     expect(read("src/app/pages/TerritoryPortalPage.tsx")).toContain(
       "data-skip-target",
     );

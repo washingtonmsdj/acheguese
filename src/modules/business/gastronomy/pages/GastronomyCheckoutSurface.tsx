@@ -194,7 +194,7 @@ function ModeButton({
       className={cn(
         "inline-flex min-h-10 items-center justify-center gap-1 rounded-lg border px-2 text-[0.6875rem] font-semibold text-territory-ink transition-colors focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-territory-brand sm:text-xs",
         active
-          ? "border-territory-brand bg-territory-brand text-white"
+          ? "border-territory-brand bg-territory-brand text-territory-on-brand"
           : "border-territory-border bg-territory-surface hover:border-territory-brand/50",
       )}
     >
@@ -231,8 +231,8 @@ function Stepper({ stage }: { stage: CheckoutStage }) {
             aria-hidden="true"
             className={cn(
               "relative z-10 mx-auto flex h-6 w-6 items-center justify-center rounded-full text-[0.6875rem] font-bold",
-              index < activeStep && "bg-territory-brand text-white",
-              index === activeStep && "bg-territory-sun text-territory-ink",
+              index < activeStep && "bg-territory-brand text-territory-on-brand",
+              index === activeStep && "bg-territory-brand text-territory-on-brand",
               index > activeStep &&
                 "border border-territory-border bg-territory-surface text-territory-muted",
             )}
@@ -292,7 +292,7 @@ function CheckoutHeader({
             onClick={onBack}
             className="font-heading text-[1.45rem] font-bold tracking-[-0.05em] text-territory-brand focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-territory-brand"
           >
-            Achegue-se<span className="text-territory-sun">.</span>
+            Achegue-se<span className="text-territory-brand">.</span>
           </button>
           <span className="h-7 w-px bg-territory-border" aria-hidden="true" />
           <div className="flex items-center gap-2 text-xs text-territory-ink">
@@ -664,7 +664,7 @@ function MobileAddressStage({
       <button
         type="button"
         onClick={onContinue}
-        className="hidden w-full items-center justify-center gap-2 rounded-lg bg-territory-sun px-4 py-3 text-sm font-bold text-territory-ink hover:bg-territory-sun/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-territory-brand"
+        className="hidden w-full items-center justify-center gap-2 rounded-lg bg-territory-brand px-4 py-3 text-sm font-bold text-territory-on-brand hover:bg-territory-brand-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-territory-brand"
       >
         Ver opções de entrega{" "}
         <ChevronRight className="h-4 w-4" aria-hidden="true" />
@@ -705,7 +705,7 @@ function MobileDeliveryStage({
       <div className="space-y-2">
         <ChoiceButton
           active={deliveryOption === "store"}
-          activeClassName="border-territory-sun bg-territory-sun/10 text-territory-ink"
+          activeClassName="border-territory-brand bg-territory-brand/10 text-territory-ink"
           onClick={() => onDeliveryOptionChange("store")}
         >
           <span className="flex items-center gap-2 font-bold">
@@ -763,7 +763,7 @@ function MobileDeliveryStage({
       <button
         type="button"
         onClick={onContinue}
-        className="hidden w-full items-center justify-center gap-2 rounded-lg bg-territory-sun px-4 py-3 text-sm font-bold text-territory-ink hover:bg-territory-sun/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-territory-brand"
+        className="hidden w-full items-center justify-center gap-2 rounded-lg bg-territory-brand px-4 py-3 text-sm font-bold text-territory-on-brand hover:bg-territory-brand-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-territory-brand"
       >
         Continuar para pagamento{" "}
         <ChevronRight className="h-4 w-4" aria-hidden="true" />
@@ -998,7 +998,7 @@ function MobileReviewStage({
       <button
         type="button"
         onClick={onConfirm}
-        className="hidden w-full items-center justify-center gap-2 rounded-lg bg-territory-sun px-4 py-3 text-sm font-bold text-territory-ink hover:bg-territory-sun/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-territory-brand"
+        className="hidden w-full items-center justify-center gap-2 rounded-lg bg-territory-brand px-4 py-3 text-sm font-bold text-territory-on-brand hover:bg-territory-brand-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-territory-brand"
       >
         Confirmar pedido · {currency(total)}{" "}
         <ChevronRight className="h-4 w-4" aria-hidden="true" />
@@ -1075,7 +1075,7 @@ function MobileFallbackStage({
           <button
             type="button"
             onClick={onEditAddress}
-            className="min-h-11 w-full rounded-lg bg-territory-sun px-4 py-3 text-sm font-bold text-territory-ink hover:bg-territory-sun/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-territory-brand"
+            className="min-h-11 w-full rounded-lg bg-territory-brand px-4 py-3 text-sm font-bold text-territory-on-brand hover:bg-territory-brand-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-territory-brand"
           >
             Alterar endereço
           </button>
@@ -1160,7 +1160,7 @@ function MobileFallbackStage({
       <button
         type="button"
         onClick={onContinue}
-        className="hidden min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-territory-sun px-4 py-3 text-sm font-bold text-territory-ink hover:bg-territory-sun/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-territory-brand lg:flex"
+        className="hidden min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-territory-brand px-4 py-3 text-sm font-bold text-territory-on-brand hover:bg-territory-brand-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-territory-brand lg:flex"
       >
         {selectedMode === "delivery"
           ? "Continuar com entrega da loja"
@@ -1408,7 +1408,7 @@ function PaymentSection({
           >
             3. Pagamento
           </h2>
-          <p className="mt-2 flex items-center gap-2 rounded-lg bg-territory-sun/20 px-3 py-2 text-[0.6875rem] text-territory-ink sm:text-xs">
+          <p className="mt-2 flex items-center gap-2 rounded-lg bg-territory-brand/20 px-3 py-2 text-[0.6875rem] text-territory-ink sm:text-xs">
             <WalletCards
               className="h-4 w-4 shrink-0 text-territory-brand"
               aria-hidden="true"
@@ -1666,7 +1666,7 @@ function OrderSummary({
         type="button"
         onClick={onConfirm}
         disabled={isSubmitDisabled}
-        className="mt-4 h-12 w-full rounded-lg bg-territory-sun text-sm font-bold text-territory-ink hover:bg-territory-sun/90"
+        className="mt-4 h-12 w-full rounded-lg bg-territory-brand text-sm font-bold text-territory-on-brand hover:bg-territory-brand-strong"
       >
         {isSubmitting ? "Criando pedido..." : `Confirmar pedido · ${currency(total)}`}
       </Button>
@@ -1743,7 +1743,7 @@ function MobileCheckoutFooter({
           type="button"
           onClick={onClick}
           disabled={disabled}
-          className="pointer-events-auto h-11 w-full rounded-lg bg-territory-sun text-sm font-bold text-territory-ink shadow-[0_4px_12px_rgba(18,62,61,0.12)] hover:bg-territory-sun/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-territory-brand"
+          className="pointer-events-auto h-11 w-full rounded-lg bg-territory-brand text-sm font-bold text-territory-on-brand shadow-[0_4px_12px_rgba(18,62,61,0.12)] hover:bg-territory-brand-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-territory-brand"
         >
           {label}
           <ChevronRight className="h-4 w-4" aria-hidden="true" />

@@ -12,7 +12,6 @@ export { useErrorHandler } from "./useErrorHandler";
 export { useRobustGeolocation } from "./useRobustGeolocation";
 export { useInfiniteScroll } from "./useInfiniteScroll";
 export { useLoadingState } from "./useLoadingState";
-export { useOfflineMode } from "./useOfflineMode";
 export { usePersistedState } from "./usePersistedState";
 export { useSSOTMonitoring } from "./useSSOTMonitoring";
 export { useValidatedForm } from "./useValidatedForm";

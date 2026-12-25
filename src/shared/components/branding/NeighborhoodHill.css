@@ -1,0 +1,18 @@
+.hill {
+  border-bottom: 1px solid hsl(var(--territory-border));
+}
+.hill__wall {
+  fill: hsl(var(--type));
+  stroke: hsl(var(--territory-canvas));
+  stroke-width: 1.5;
+}
+.hill__roof {
+  fill: hsl(var(--type));
+  opacity: 0.72;
+}
+.hill__window {
+  fill: hsl(var(--type-on) / 0.22);
+}
+.hill__window--lit {
+  fill: hsl(var(--type-on) / 0.72);
+}

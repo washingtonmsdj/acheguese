@@ -6,7 +6,7 @@ import { Link, useLocation, useNavigate, useSearchParams } from "react-router-do
 
 import { AuthBrandHeader } from "@/app/components/auth/AuthBrandHeader";
 import { AuthConceptIcon } from "@/app/components/auth/AuthConceptIcon";
-import { AuthHill } from "@/app/components/auth/AuthHill";
+import { NeighborhoodHill } from "@/shared/components/branding/NeighborhoodHill";
 import { AuthFooter } from "@/app/components/auth/AuthFooter";
 import { AuthTurnstileGate } from "@/app/components/auth/AuthTurnstileGate";
 import { PasswordInput } from "@/app/components/auth/PasswordInput";
@@ -336,7 +336,7 @@ export default function LoginPage() {
               <p className="mt-4 max-w-[340px] text-[17px] leading-6 text-territory-ink">
                 Uma conta para participar e gerenciar seus perfis.
               </p>
-              <AuthHill className="mt-8 w-full max-w-[460px]" />
+              <NeighborhoodHill className="mt-8 w-full max-w-[460px]" />
             </div>
           </section>
 
@@ -492,7 +492,7 @@ export default function LoginPage() {
               <button
                 type="submit"
                 disabled={isBusy || !turnstile.isReady}
-                className="flex h-12 w-full items-center justify-center rounded-xl bg-territory-sun px-4 text-[15px] font-semibold text-territory-sun-ink shadow-sm transition-colors hover:bg-territory-sun/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 disabled:cursor-not-allowed disabled:opacity-55"
+                className="flex h-12 w-full items-center justify-center rounded-xl bg-territory-brand px-4 text-[15px] font-semibold text-territory-on-brand shadow-sm transition-colors hover:bg-territory-brand-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 disabled:cursor-not-allowed disabled:opacity-55"
               >
                 {pendingAction === "login" ? "Entrando…" : "Entrar"}
               </button>

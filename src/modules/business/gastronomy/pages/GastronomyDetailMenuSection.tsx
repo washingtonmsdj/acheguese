@@ -167,7 +167,7 @@ export function GastronomyDetailMenuSection({
                 className={cn(
                   "inline-flex h-11 w-11 items-center justify-center rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-territory-brand",
                   view.viewMode === "list"
-                    ? "bg-territory-brand text-territory-on-image"
+                    ? "bg-territory-brand text-territory-on-brand"
                     : "text-territory-muted hover:bg-territory-raised hover:text-territory-ink",
                 )}
               >
@@ -181,7 +181,7 @@ export function GastronomyDetailMenuSection({
                 className={cn(
                   "inline-flex h-11 w-11 items-center justify-center rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-territory-brand",
                   view.viewMode === "grid"
-                    ? "bg-territory-brand text-territory-on-image"
+                    ? "bg-territory-brand text-territory-on-brand"
                     : "text-territory-muted hover:bg-territory-raised hover:text-territory-ink",
                 )}
               >

@@ -12,15 +12,10 @@ const mainCount = (path: string) =>
 // os estados. Filho novo de conta/perfil/modulo territorial entra nesta
 // lista classificado, ou o guard reprova.
 describe("TerritoryVivo: filhos donos do marco main", () => {
-  it("shell segue div e predicado vem do helper SSOT", () => {
+  it("moldura segue div e predicado vem do helper SSOT", () => {
     const layout = read("src/app/components/AppLayoutSidebar.tsx");
     expect(layout).toContain("classifyTerritorialShellPath(pathname)");
-    expect(layout).toMatch(
-      /usesTerritoryVivoShell[\s\S]*?<div\s+id=\{accountUsesSettingsShell \? undefined : "main-content"\}/,
-    );
-    expect(read("src/core/routing/utils/territoryVivoShell.ts")).toContain(
-      "territorialTransientOwnsMainLandmark",
-    );
+    expect(layout.replace(/\/\/.*$/gm, "")).not.toMatch(/<main\b/);
   });
 
   it("conta/settings: AccountSettingsShell e o marco resolvido", () => {
@@ -54,8 +49,10 @@ describe("TerritoryVivo: filhos donos do marco main", () => {
     expect(read("src/core/routing/components/ProtectedRoute.tsx")).toContain(
       "ACCOUNT_SETTINGS_SHELL_PATHS.has(location.pathname)",
     );
+    // Espera, falha e perfil ausente: NoticeLoading e NoticePage são <main>.
     const hub = read("src/modules/profile/pages/ContaHubPage.tsx");
-    expect(hub.match(/<main\s+id="main-content"/g)).toHaveLength(2);
+    expect(hub.match(/<Notice(?:Loading|Page)\b/g)).toHaveLength(3);
+    expect(mainCount("src/shared/components/states/NoticePage.tsx")).toBe(2);
   });
 
   it("editar perfil e perfil publico: main do filho, sem id duplicado", () => {
@@ -63,7 +60,11 @@ describe("TerritoryVivo: filhos donos do marco main", () => {
     // Editar: 4 estados (negado/404/erro/checking) + coluna resolvida.
     expect(mainCount("src/modules/profile/pages/ContaEditarPerfilPage.tsx")).toBe(5);
     // Perfil publico: loading/erro/404 na rota + pagina resolvida.
-    expect(mainCount("src/core/routing/components/ProfilePublicRoute.tsx")).toBe(3);
+    expect(
+      read("src/core/routing/components/ProfilePublicRoute.tsx").match(
+        /<Notice(?:Loading|Page)\b/g,
+      ),
+    ).toHaveLength(3);
     expect(mainCount("src/core/profiles/pages/ProfilePublicPage.tsx")).toBe(1);
     expect(read("src/core/routing/components/ProfilePublicRoute.tsx")).not.toContain(
       'id="main-content"',
@@ -75,21 +76,15 @@ describe("TerritoryVivo: filhos donos do marco main", () => {
       '<main id="pt-content" tabIndex={-1} data-skip-target>',
     );
     expect(mainCount("src/core/business/pages/CategoryBusinessPage.tsx")).toBe(1);
-    const territorial = read("src/core/routing/components/TerritorialLayout.tsx");
-    expect(territorial).toContain(
-      "territorialTransientOwnsMainLandmark(pathname)",
-    );
-    expect(territorial).toContain(
-      'const TransientElement = transientOwnsMainLandmark ? "main" : "div"',
-    );
-    expect(territorial.match(/ownsMainLandmark=\{transientOwnsMainLandmark\}/g)).toHaveLength(2);
-    // Entrada/coming-soon/not-found ja declaram o proprio marco.
+    // Espera, falha, em breve e não encontrado usam a tela de aviso única.
     for (const file of [
+      "src/core/routing/components/TerritorialLayout.tsx",
       "src/core/routing/components/TerritoryCityEntry.tsx",
       "src/core/routing/components/TerritoryComingSoon.tsx",
       "src/app/pages/NotFound.tsx",
     ]) {
-      expect(mainCount(file), file).toBe(1);
+      expect(read(file), file).toContain("components/states/NoticePage");
+      expect(read(file), file).toMatch(/<NoticePage\b/);
     }
   });
 });

@@ -101,7 +101,7 @@ export function TerritoryTopbar({
           <button
             type="button"
             onClick={clearSearch}
-            className="absolute right-2 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-territory-muted hover:bg-territory-raised hover:text-territory-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-territory-sun"
+            className="absolute right-2 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-territory-muted hover:bg-territory-raised hover:text-territory-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-territory-brand"
             aria-label="Limpar busca"
           >
             <X className="h-4 w-4" aria-hidden="true" />
@@ -116,7 +116,7 @@ export function TerritoryTopbar({
         "sticky top-0 z-40 border-b xl:-ml-44 xl:w-[calc(100%+11rem)]",
         clean
           ? "border-territory-border bg-territory-surface text-territory-ink"
-          : "border-white/10 bg-territory-brand text-white shadow-territory-highlight",
+          : "border-white/10 bg-territory-brand text-territory-on-brand shadow-territory-highlight",
       )}
       style={{ paddingTop: "env(safe-area-inset-top)" }}
     >
@@ -143,7 +143,7 @@ export function TerritoryTopbar({
           >
             achegue-se
             <span
-              className={clean ? "text-territory-brand" : "text-territory-sun"}
+              className={clean ? "text-territory-brand" : "text-territory-brand"}
             >
               .
             </span>
@@ -185,7 +185,7 @@ export function TerritoryTopbar({
           <Link
             to={isAuthenticated ? "/notificacoes" : "/login"}
             className={cn(
-              "relative flex h-10 w-10 items-center justify-center rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-territory-sun",
+              "relative flex h-10 w-10 items-center justify-center rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-territory-brand",
               clean
                 ? "h-11 w-11 hover:bg-territory-raised"
                 : "text-white hover:bg-white/10",
@@ -211,7 +211,7 @@ export function TerritoryTopbar({
           <Link
             to={isAuthenticated ? messagesHref : "/login"}
             className={cn(
-              "relative hidden h-10 w-10 items-center justify-center rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-territory-sun lg:flex",
+              "relative hidden h-10 w-10 items-center justify-center rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-territory-brand lg:flex",
               clean
                 ? "h-11 w-11 hover:bg-territory-raised"
                 : "text-white hover:bg-white/10",
@@ -269,7 +269,7 @@ export function TerritoryTopbar({
                     "flex h-8 w-8 items-center justify-center rounded-full",
                     clean
                       ? "bg-territory-raised"
-                      : "bg-territory-sun text-territory-ink",
+                      : "bg-territory-brand text-territory-on-brand",
                   )}
                 >
                   <UserRound className="h-4 w-4" aria-hidden="true" />

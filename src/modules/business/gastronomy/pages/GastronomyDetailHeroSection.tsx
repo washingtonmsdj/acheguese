@@ -96,7 +96,7 @@ export function GastronomyDetailHeroSection({
             className={cn(
               'h-11 w-11 rounded-full backdrop-blur-sm transition-all',
               isFavorited
-                ? 'bg-territory-error/85 text-territory-on-image hover:bg-territory-error'
+                ? 'bg-territory-error/85 text-territory-on-status hover:bg-territory-error'
                 : 'bg-black/40 text-white hover:bg-black/60'
             )}
             onClick={onToggleFavorite}
@@ -166,7 +166,7 @@ export function GastronomyDetailHeroSection({
 
           <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-white/90 sm:text-sm">
             <div className="flex items-center gap-1.5">
-              <Star className="h-4 w-4 fill-territory-sun text-territory-sun" aria-hidden="true" />
+              <Star className="h-4 w-4 fill-territory-star text-territory-star" aria-hidden="true" />
               <span className="font-semibold">{averageRating}</span>
               <span className="text-white/60">({business.total_reviews})</span>
             </div>

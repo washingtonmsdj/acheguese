@@ -1,10 +1,9 @@
-import { Loader2, Search } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
-import { Card } from "@/shared/components/ui/card";
 import { Input } from "@/shared/components/ui/input";
 import { Label } from "@/shared/components/ui/label";
 import { TerritorialSelector } from "@/core/location/components/TerritorialSelector";
 import type { LocationGeocodingResult } from "@/core/location/services/LocationGeocodingService";
+import "./residence.css";
 
 interface ResidenceAddressFormCardProps {
   hasResidence: boolean;
@@ -101,250 +100,225 @@ export function ResidenceAddressFormCard({
   onCancel,
   onSave,
 }: ResidenceAddressFormCardProps) {
+  const cepIncomplete = postalCode.replace(/\D/g, "").length !== 8;
+
   return (
-    <Card className="p-6 mt-6 border-2 border-primary/20 shadow-lg">
-      <div className="mb-6 space-y-2">
-        <h4 className="text-lg font-semibold">
-          {hasResidence ? "Editar" : "Cadastrar"} residência
-        </h4>
-        <p className="text-sm text-muted-foreground">
-          Defina seu endereço residencial de forma segura e validada.
-        </p>
-      </div>
+    <form
+      className="residence-form"
+      onSubmit={(event) => {
+        event.preventDefault();
+        onSave();
+      }}
+    >
+      <h2 className="mb-0 mt-0 text-lg font-semibold">
+        {hasResidence ? "Editar endereço" : "Cadastrar endereço"}
+      </h2>
 
-      <div className="grid grid-cols-2 gap-4">
-        <div className="col-span-2 rounded-xl border border-border bg-muted/20 p-4 mb-2">
-          <p className="mb-3 text-sm font-medium text-foreground">
-            Como deseja preencher o endereço?
-          </p>
-          <div className="flex flex-wrap gap-2">
-            <Button
-              type="button"
-              size="sm"
-              variant={entryMode === "cep" ? "default" : "outline"}
-              onClick={() => setEntryMode("cep")}
-            >
-              Buscar por CEP (Recomendado)
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant={entryMode === "manual" ? "default" : "outline"}
-              onClick={() => setEntryMode("manual")}
-            >
-              Preencher manualmente
-            </Button>
-          </div>
-        </div>
+      <fieldset className="residence-modes">
+        <legend>Como prefere preencher?</legend>
+        {(
+          [
+            ["cep", "Pelo CEP"],
+            ["manual", "Escrevendo"],
+          ] as const
+        ).map(([mode, label]) => (
+          <button
+            key={mode}
+            type="button"
+            aria-pressed={entryMode === mode}
+            onClick={() => setEntryMode(mode)}
+          >
+            {label}
+          </button>
+        ))}
+      </fieldset>
 
-        <div className={`col-span-2 mt-2 ${!isCepMode ? "hidden" : ""}`}>
-          <Label className="text-sm font-medium mb-2 block">CEP *</Label>
+      {isCepMode ? (
+        <div>
+          <Label htmlFor="residence-cep">CEP</Label>
           <div className="flex gap-2">
             <Input
+              id="residence-cep"
+              inputMode="numeric"
+              autoComplete="postal-code"
               value={postalCode}
               onChange={(e) => setPostalCode(formatCep(e.target.value))}
-              placeholder="Ex: 40000-000"
+              placeholder="40000-000"
               maxLength={9}
-              className="flex-1"
             />
             <Button
               type="button"
               variant="outline"
               onClick={handleLookupCep}
-              disabled={cepLookupStatus === "loading" || postalCode.replace(/\D/g, "").length !== 8}
-              className="shrink-0"
+              disabled={cepLookupStatus === "loading" || cepIncomplete}
+              className="min-h-[3.125rem] shrink-0 rounded-xl px-5"
             >
-              {cepLookupStatus === "loading" ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <Search className="h-4 w-4" />
-              )}
-              <span className="ml-2">Buscar CEP</span>
+              {cepLookupStatus === "loading" ? "Buscando…" : "Buscar"}
             </Button>
           </div>
           {cepLookupMessage ? (
-            <p className={`mt-2 text-xs ${cepLookupStatus === "error" ? "text-destructive" : "text-muted-foreground"}`}>
+            <p
+              role={cepLookupStatus === "error" ? "alert" : "status"}
+              className={
+                cepLookupStatus === "error"
+                  ? "residence-hint !text-destructive"
+                  : "residence-hint"
+              }
+            >
               {cepLookupMessage}
             </p>
           ) : null}
-          {isCepMode && territoryResolutionNeeded ? (
-            <div className="mt-3 rounded-lg border border-amber-400/30 bg-amber-50 px-4 py-3">
-              <p className="text-xs text-amber-700">
-                Não validamos o território automaticamente. Confirme estado e cidade para concluir.
-              </p>
-            </div>
-          ) : (
-            <p className="mt-2 text-xs text-muted-foreground">
-              Digite o CEP e finalize com número/complemento.
+          {territoryResolutionNeeded ? (
+            <p className="residence-hint">
+              Não achamos a cidade pelo CEP. Escolha o estado e a cidade abaixo.
             </p>
-          )}
+          ) : null}
         </div>
+      ) : null}
 
-        <div className={`col-span-2 mt-4 ${!shouldShowTerritorySection ? "hidden" : ""}`}>
-          <div className="rounded-2xl border border-border bg-muted/30 p-5">
-            <div className="mb-5 space-y-2">
-              <p className="text-sm font-semibold text-foreground">
-                Território da residência
-              </p>
-              <p className="text-xs text-muted-foreground">
-                Estado e cidade oficiais do SSOT para validar o endereco.
-              </p>
-            </div>
+      {/* Segue montado quando escondido: o seletor guarda a cidade escolhida. */}
+      <div hidden={!shouldShowTerritorySection}>
+        <TerritorialSelector
+          initialLocationId={locationId}
+          onLocationChange={handleTerritoryChange}
+          allowCityOnly={true}
+          cityOnly={true}
+          progressiveReveal={entryMode === "manual"}
+          preferredStateName={selectedStateName}
+          preferredCityName={selectedCityName}
+          labels={{
+            state: "Estado",
+            city: "Cidade",
+          }}
+        />
+        {territorySummary ? (
+          <p className="residence-hint">{territorySummary}</p>
+        ) : null}
+        {shouldWarnUnmatchedCepNeighborhood ? (
+          <p className="residence-hint">
+            O CEP indica o bairro {cepNeighborhoodCandidate}, que ainda não faz
+            parte do Achegue-se. Ele fica salvo só no seu endereço.
+          </p>
+        ) : null}
+      </div>
 
-            <TerritorialSelector
-              initialLocationId={locationId}
-              onLocationChange={handleTerritoryChange}
-              allowCityOnly={true}
-              cityOnly={true}
-              progressiveReveal={entryMode === "manual"}
-              preferredStateName={selectedStateName}
-              preferredCityName={selectedCityName}
-              labels={{
-                state: "Estado",
-                city: "Cidade",
+      {shouldShowLocalReferenceField || shouldShowPostalNeighborhoodField ? (
+        <div>
+          <Label htmlFor="residence-neighborhood">
+            {shouldShowPostalNeighborhoodField
+              ? "Bairro"
+              : "Localidade (se não achou seu bairro)"}
+          </Label>
+          <Input
+            id="residence-neighborhood"
+            value={localNeighborhood}
+            onChange={(e) => {
+              setLocalNeighborhoodTouched(true);
+              setLocalNeighborhood(e.target.value);
+            }}
+            placeholder="Ex.: Chapada do Rio Vermelho"
+            maxLength={80}
+          />
+          <p className="residence-hint">
+            {localNeighborhood.trim() && !localNeighborhoodTouched
+              ? "Preenchido pelo CEP. Corrija se estiver errado."
+              : "Fica só no seu endereço."}
+          </p>
+        </div>
+      ) : null}
+
+      {shouldShowAddressFields ? (
+        <>
+          <div>
+            <Label htmlFor="residence-street">Rua</Label>
+            <Input
+              id="residence-street"
+              autoComplete="address-line1"
+              value={street}
+              onChange={(e) => {
+                setStreetTouched(true);
+                setStreet(e.target.value);
               }}
             />
-
-            {territorySummary && (
-              <div className="mt-4 rounded-xl border border-green-600/20 bg-green-50 dark:bg-green-950/20 px-4 py-3 text-xs text-green-700 dark:text-green-400">
-                ✓ Território: {territorySummary}
-              </div>
-            )}
-            {shouldWarnUnmatchedCepNeighborhood ? (
-              <div className="mt-3 rounded-xl border border-amber-500/30 bg-amber-50 px-4 py-3 text-xs text-amber-800 dark:bg-amber-950/20 dark:text-amber-300">
-                O bairro retornado pelo CEP foi "{cepNeighborhoodCandidate}" e nao bateu com a base territorial desta cidade.
-                Ele sera salvo como bairro privado do endereco, sem liberar comunidade de bairro.
-              </div>
+            {streetLookupStatus === "loading" ? (
+              <p className="residence-hint" role="status">Buscando ruas…</p>
+            ) : null}
+            {streetTouched && streetSuggestions.length > 0 ? (
+              <ul className="residence-suggestions" aria-label="Sugestões de rua">
+                {streetSuggestions.map((item) => (
+                  <li
+                    key={`${item.coordinates.latitude}-${item.coordinates.longitude}-${item.displayAddress}`}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (item.systemAddress.street) setStreet(item.systemAddress.street);
+                        if (item.systemAddress.neighborhood && !localNeighborhood.trim()) {
+                          setLocalNeighborhood(item.systemAddress.neighborhood);
+                        }
+                        if (item.systemAddress.postalCode && !postalCode.trim()) {
+                          setPostalCode(formatCep(item.systemAddress.postalCode));
+                        }
+                        setStreetSuggestions([]);
+                      }}
+                    >
+                      <strong>{item.systemAddress.street ?? item.displayAddress}</strong>
+                      {item.systemAddress.neighborhood ? (
+                        <span>{item.systemAddress.neighborhood}</span>
+                      ) : null}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+            {street.trim().length > 0 && !selectedCityName ? (
+              <p className="residence-hint">
+                Escolha o estado e a cidade para ver sugestões de rua.
+              </p>
             ) : null}
           </div>
-        </div>
 
-        <div className={`col-span-2 mt-2 ${!shouldShowLocalReferenceField ? "hidden" : ""}`}>
-          <Label className="text-sm font-medium mb-2 block">Bairro/localidade (complementar e privado)</Label>
-          <Input
-            value={localNeighborhood}
-            onChange={(e) => {
-              setLocalNeighborhoodTouched(true);
-              setLocalNeighborhood(e.target.value);
-            }}
-            placeholder="Ex: Chapada do Rio Vermelho"
-            maxLength={80}
-          />
-          {localNeighborhood.trim() && !localNeighborhoodTouched ? (
-            <p className="mt-2 text-xs text-green-600">
-              ✓ Preenchido automaticamente pelo CEP
-            </p>
-          ) : (
-            <p className="mt-2 text-xs text-muted-foreground">
-              Use apenas quando sua localidade nao aparecer no bairro do territorio.
-            </p>
-          )}
-        </div>
-
-        <div className={`col-span-2 mt-4 ${!shouldShowPostalNeighborhoodField ? "hidden" : ""}`}>
-          <Label className="text-sm font-medium mb-2 block">Bairro do endereco *</Label>
-          <Input
-            value={localNeighborhood}
-            onChange={(e) => {
-              setLocalNeighborhoodTouched(true);
-              setLocalNeighborhood(e.target.value);
-            }}
-            placeholder="Ex: Ipitanga, Centro, Chapada do Rio Vermelho"
-            maxLength={80}
-          />
-          {localNeighborhood.trim() && !localNeighborhoodTouched ? (
-            <p className="mt-2 text-xs text-green-600">
-              Preenchido automaticamente pelo CEP.
-            </p>
-          ) : (
-            <p className="mt-2 text-xs text-muted-foreground">
-              Dado privado do endereco. Comunidade usa apenas bairro validado no SSOT.
-            </p>
-          )}
-        </div>
-
-        <div className={`col-span-2 mt-4 ${!shouldShowAddressFields ? "hidden" : ""}`}>
-          <Label className="text-sm font-medium mb-2 block">Rua/Avenida</Label>
-          <Input
-            value={street}
-            onChange={(e) => {
-              setStreetTouched(true);
-              setStreet(e.target.value);
-            }}
-            placeholder="Ex: Rua das Flores"
-          />
-          {streetLookupStatus === "loading" ? (
-            <p className="mt-2 text-xs text-muted-foreground">Buscando ruas...</p>
-          ) : null}
-          {streetTouched && streetSuggestions.length > 0 ? (
-            <div className="mt-2 rounded-lg border border-border bg-background p-2">
-              <p className="mb-2 text-[11px] font-medium text-muted-foreground">
-                Sugestoes de rua
-              </p>
-              <div className="space-y-1">
-                {streetSuggestions.map((item) => (
-                  <button
-                    key={`${item.coordinates.latitude}-${item.coordinates.longitude}-${item.displayAddress}`}
-                    type="button"
-                    className="w-full rounded-md px-2 py-1 text-left text-xs hover:bg-muted"
-                    onClick={() => {
-                      if (item.systemAddress.street) setStreet(item.systemAddress.street);
-                      if (item.systemAddress.neighborhood && !localNeighborhood.trim()) {
-                        setLocalNeighborhood(item.systemAddress.neighborhood);
-                      }
-                      if (item.systemAddress.postalCode && !postalCode.trim()) {
-                        setPostalCode(formatCep(item.systemAddress.postalCode));
-                      }
-                      setStreetSuggestions([]);
-                    }}
-                  >
-                    <span className="font-medium">{item.systemAddress.street ?? item.displayAddress}</span>
-                    <span className="ml-1 text-muted-foreground">
-                      {item.systemAddress.neighborhood ? `- ${item.systemAddress.neighborhood}` : ""}
-                    </span>
-                  </button>
-                ))}
-              </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <Label htmlFor="residence-number">Número</Label>
+              <Input
+                id="residence-number"
+                value={number}
+                onChange={(e) => setNumber(e.target.value)}
+              />
             </div>
-          ) : null}
-          {street.trim().length > 0 && !selectedCityName ? (
-            <p className="mt-1 text-xs text-muted-foreground">
-              Selecione estado e cidade para habilitar sugestoes de rua.
-            </p>
-          ) : null}
-        </div>
-
-        {!isCepMode && !hasManualTerritorySelection ? (
-          <div className="col-span-2 mt-2 rounded-lg border border-border bg-muted/30 px-4 py-3 text-xs text-muted-foreground">
-            Selecione estado e cidade para continuar com bairro, rua, numero e complemento.
+            <div>
+              <Label htmlFor="residence-complement">Complemento</Label>
+              <Input
+                id="residence-complement"
+                value={complement}
+                onChange={(e) => setComplement(e.target.value)}
+                placeholder="Se tiver"
+              />
+            </div>
           </div>
-        ) : null}
+        </>
+      ) : null}
 
-        <div className={`mt-4 ${!shouldShowAddressFields ? "hidden" : ""}`}>
-          <Label className="text-sm font-medium mb-2 block">Número</Label>
-          <Input
-            value={number}
-            onChange={(e) => setNumber(e.target.value)}
-            placeholder="Ex: 123"
-          />
-        </div>
+      {!isCepMode && !hasManualTerritorySelection ? (
+        <p className="residence-hint">
+          Escolha o estado e a cidade para continuar.
+        </p>
+      ) : null}
 
-        <div className={`mt-4 ${!shouldShowAddressFields ? "hidden" : ""}`}>
-          <Label className="text-sm font-medium mb-2 block">Complemento</Label>
-          <Input
-            value={complement}
-            onChange={(e) => setComplement(e.target.value)}
-            placeholder="Ex: Apto 101"
-          />
-        </div>
-      </div>
-
-      <div className="flex gap-3 justify-end mt-6 pt-4 border-t">
-        <Button variant="outline" onClick={onCancel}>
+      <div className="flex gap-3">
+        <Button type="submit" className="min-h-12 flex-1 rounded-full px-6 sm:flex-none">
+          Salvar endereço
+        </Button>
+        <Button
+          type="button"
+          variant="ghost"
+          onClick={onCancel}
+          className="min-h-12 rounded-full px-5"
+        >
           Cancelar
         </Button>
-        <Button onClick={onSave}>Salvar</Button>
       </div>
-    </Card>
+    </form>
   );
 }

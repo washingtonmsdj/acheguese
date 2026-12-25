@@ -38,13 +38,12 @@ describe("rota de pedidos da empresa (onda entregas-5)", () => {
     expect(source).toContain("businessManagementRoutes.pedidos");
   });
 
-  it("builder de rota e rotulo de secao conhecem 'pedidos'", () => {
+  it("builder de rota conhece 'pedidos'", () => {
     const source = readProjectFile(
       "src/core/business/utils/businessManagementRoutes.ts",
     );
     expect(source).toContain("pedidos: (businessId: string)");
     expect(source).toContain("/pedidos`");
-    expect(source).toContain('"Pedidos da empresa"');
   });
 
   it("escopo da Central filtra o item pelo lifecycle do dono", () => {

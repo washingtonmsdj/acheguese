@@ -18,7 +18,7 @@ describe('hero preload responsivo + sitemap sistemas principais', () => {
     expect(small).toBeLessThan(full * 0.4);
   });
   it('srcSet nas páginas hero', () => {
-    for (const p of ['src/app/pages/TerritoryEntryPage.tsx', 'src/app/pages/ComoFuncionaPage.tsx']) {
+    for (const p of ['src/app/pages/NordesteHomePage.tsx']) {
       expect(read(p)).toContain('srcSet="/images/home/achegue-se-community-hero-v1-768.webp 768w');
     }
   });

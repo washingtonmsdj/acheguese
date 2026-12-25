@@ -19,7 +19,7 @@ No MVP atual, **Business/Empresas** é o único domínio de produto ativo. **Map
 
 | Nome atual | Nome canônico | Status | Motivo | Dependências | Plano de migração |
 |------------|---------------|--------|--------|--------------|-------------------|
-| `TerritoryEntryPage.tsx` | `TerritoryEntryPage` | ✅ Canônico | Entrada e resolução territorial pública. | `RootRouteEntry`, rota `/`. | Manter como implementação única. |
+| `NordesteHomePage.tsx` | `NordesteHomePage` | ✅ Canônico | Entrada e resolução territorial pública. | `RootRouteEntry`, rota `/`. | Manter como implementação única. |
 | `TerritoryExplorerPage.tsx` | — | ✅ Removido | Alias sem caller de rota; descoberta pertence a Busca/Mapa e Home a `TerritoryHomePage`. | — | Não recriar. |
 | `TerritoryHomePage.tsx` | `TerritoryHomePage` | ✅ Canônico | Home oficial de qualquer território. | `AppLayoutRoutes`, sem facade/fallback intermediário. | Manter como owner único da Home territorial do MVP. |
 | `TerritoryFeedPage.tsx` | — | ✅ Removido | Re-export sem caller; o owner runtime já era `core/community-feed/pages/ComunidadePage.tsx`. | — | Não recriar. |
@@ -71,7 +71,7 @@ No MVP atual, **Business/Empresas** é o único domínio de produto ativo. **Map
 
 | Padrão | Estado | Notas |
 |--------|--------|-------|
-| `/` | ✅ Canônico | Entrada pública do MVP via `TerritoryEntryPage`. |
+| `/` | ✅ Canônico | Entrada pública do MVP via `NordesteHomePage`. |
 | `/:uf/:city` | ✅ Canônico | Home territorial. |
 | `/:uf/:city/:neighborhood` | ✅ Canônico | Home territorial de bairro/grupo resolvido. |
 | `/:uf/:city[/:territory]/empresas` | ✅ Ativo | Módulo Business; território é o contêiner canônico. `/empresas` permanece apenas como entrada geral não territorial. |

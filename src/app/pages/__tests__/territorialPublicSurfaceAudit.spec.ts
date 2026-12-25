@@ -29,7 +29,7 @@ describe("public territorial surface audit", () => {
     );
     expect(pageSource).not.toContain("normalizeNearbyBusiness");
     expect(listHookSource).toContain("enabled: enabled && filterReady");
-    expect(accountSource).toContain("navigate(data.appUrls.profile.businesses)");
+    expect(accountSource).toContain("businessesPath={data.appUrls.profile.businesses}");
   });
 
   it("keeps services landing URL-first through module territory injection", () => {
@@ -159,16 +159,10 @@ describe("public territorial surface audit", () => {
   });
 
   it("keeps active public navigation on canonical route SSOT", () => {
-    const entrySource = readProjectFile("src/app/pages/TerritoryEntryPage.tsx");
     const businessDetailShell = readProjectFile(
       "src/modules/business/company/pages/EmpresaDetailLayout.tsx",
     );
 
-    expect(entrySource).toContain('ACCOUNT_PATHS');
-    expect(entrySource).toContain('buildLoginPath(ACCOUNT_PATHS.home)');
-    expect(entrySource).toContain('href={ACCOUNT_PATHS.accessibility}');
-    expect(entrySource).not.toContain('const ACCOUNT_PATH = "/conta"');
-    expect(entrySource).not.toContain('href="/conta/preferencias#acessibilidade"');
 
     expect(businessDetailShell).toContain('to={LAUNCH_URLS.search}');
     expect(businessDetailShell).toContain('navigate(ACCOUNT_PATHS.home)');
@@ -181,17 +175,12 @@ describe("public territorial surface audit", () => {
   });
 
   it("keeps launch territory copy and public paths projected from canonical SSOT", () => {
-    const entrySource = readProjectFile("src/app/pages/TerritoryEntryPage.tsx");
     const guideSource = readProjectFile("src/app/pages/ComoFuncionaPage.tsx");
     const searchSource = readProjectFile("src/app/pages/BuscaPage.tsx");
     const businessDetailSource = readProjectFile("src/app/pages/EmpresaDetailLandingPage.tsx");
 
-    expect(entrySource).toContain("TERRITORY_CONFIG");
-    expect(entrySource).toContain("LAUNCH_COMMUNITY_NAME");
-    expect(entrySource).not.toContain("Complexo do Nordeste de Amaralina");
 
     expect(guideSource).toContain("TERRITORY_CONFIG.launch.community.name");
-    expect(guideSource).toContain("getStateByCode(TERRITORY_CONFIG.launch.state)");
     expect(guideSource).not.toContain('|| "Salvador"');
     expect(guideSource).not.toContain('|| "Complexo do Nordeste de Amaralina"');
 

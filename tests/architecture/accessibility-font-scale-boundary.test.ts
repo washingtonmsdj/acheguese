@@ -65,7 +65,7 @@ describe("accessibility presentation boundary", () => {
       "--territory-ink: 0 0% 0%;",
       "--territory-muted: 0 0% 20%;",
       "--territory-brand: 0 0% 0%;",
-      "--territory-sun: 48 100% 50%;",
+      "--on-brand: 0 0% 100%;",
       "--territory-border: 0 0% 20%;",
       "--territory-focus: 220 100% 35%;",
       "--territory-on-image: 0 0% 100%;",

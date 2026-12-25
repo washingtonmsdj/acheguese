@@ -27,7 +27,7 @@ describe("SEO onda 23 — paginas publicas do AppLayout sem Helmet e orfa privad
       "import { SEO } from '@/shared/components/seo/SEO';",
     );
     expect(source).toContain(
-      "title={stateData?.full_name || stateData?.name || stateCode}",
+      "const stateName = stateData?.full_name || stateData?.name || stateCode",
     );
     expect(source).toContain("url={state ? `/${state}` : undefined}");
   });
@@ -36,7 +36,7 @@ describe("SEO onda 23 — paginas publicas do AppLayout sem Helmet e orfa privad
     const source = read("src/core/routing/components/StateLandingPage.tsx");
     expect(source).toContain('<SEO title="Estado não encontrado" noIndex />');
     const notFoundBranch = source.slice(
-      source.indexOf("if (notFound)"),
+      source.indexOf("if (notFound ||"),
       source.indexOf("const stateCode"),
     );
     const injected = notFoundBranch.indexOf("<NotFoundComponent />");
@@ -45,15 +45,15 @@ describe("SEO onda 23 — paginas publicas do AppLayout sem Helmet e orfa privad
     expect(ownSeo).toBeGreaterThan(injected);
   });
 
-  it("landing do pais tem SEO com canonical /br nos retornos de loading e principal", () => {
+  it("landing do pais tem SEO com canonical /br nos retornos de loading, falha e principal", () => {
     const source = read("src/core/routing/components/CountryLandingPage.tsx");
     expect(source).toContain(
       "import { SEO } from '@/shared/components/seo/SEO';",
     );
     const usages = source.split("<SEO").length - 1;
-    expect(usages).toBe(2);
-    expect(source).toContain('url="/br"');
-    expect(source).toContain("title={countryData?.name || 'Brasil'}");
+    expect(usages).toBe(3);
+    expect(source).toContain('url: "/br"');
+    expect(source).toContain('title={countryData?.name || "Brasil"}');
   });
 
   it("BuscaPage emite SEO so fora do portal territorial (embedded nao duplica)", () => {
@@ -63,13 +63,6 @@ describe("SEO onda 23 — paginas publicas do AppLayout sem Helmet e orfa privad
     expect(source).toContain(
       "url={buildAppModulePath(APP_MODULE_SLUGS.search)}",
     );
-  });
-
-  it("BuscarPage emite SEO com canonical do caminho real, sem a query", () => {
-    const source = read("src/app/pages/BuscarPage.tsx");
-    expect(source).toContain('title="Procurar no bairro"');
-    expect(source).toContain("url={location.pathname}");
-    expect(source).not.toContain("url={location.pathname + location.search}");
   });
 
   it("MapaPage emite SEO nos retornos de loading e principal, canonical do mapa", () => {
@@ -103,7 +96,6 @@ describe("SEO onda 23 — paginas publicas do AppLayout sem Helmet e orfa privad
     for (const file of [
       "src/core/routing/components/CountryLandingPage.tsx",
       "src/app/pages/BuscaPage.tsx",
-      "src/app/pages/BuscarPage.tsx",
       "src/app/pages/MapaPage.tsx",
       "src/app/pages/NearbyPage.tsx",
     ]) {

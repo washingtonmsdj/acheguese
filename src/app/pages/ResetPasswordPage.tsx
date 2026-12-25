@@ -11,7 +11,7 @@ import {
 
 import { AuthBrandHeader } from "@/app/components/auth/AuthBrandHeader";
 import { AuthConceptIcon } from "@/app/components/auth/AuthConceptIcon";
-import { AuthHill } from "@/app/components/auth/AuthHill";
+import { NeighborhoodHill } from "@/shared/components/branding/NeighborhoodHill";
 import { AuthFooter } from "@/app/components/auth/AuthFooter";
 import { AuthTurnstileGate } from "@/app/components/auth/AuthTurnstileGate";
 import { PasswordInput } from "@/app/components/auth/PasswordInput";
@@ -295,7 +295,7 @@ export default function ResetPasswordPage() {
             <p className="mt-4 max-w-[350px] text-[17px] leading-6 text-territory-ink">
               Use o e-mail cadastrado, mesmo que entre com @usuário.
             </p>
-            <AuthHill className="mt-8 w-full max-w-[460px]" />
+            <NeighborhoodHill className="mt-8 w-full max-w-[460px]" />
           </section>
 
           <section className="w-full lg:rounded-2xl lg:border lg:border-territory-border lg:bg-territory-surface lg:p-8">
@@ -364,7 +364,7 @@ export default function ResetPasswordPage() {
                     resendCooldown > 0 ||
                     !requestTurnstile.isReady
                   }
-                  className="mt-5 flex h-12 w-full items-center justify-center rounded-xl bg-territory-sun text-[14px] font-semibold text-territory-sun-ink transition-colors hover:bg-territory-sun/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 disabled:opacity-55"
+                  className="mt-5 flex h-12 w-full items-center justify-center rounded-xl bg-territory-brand text-[14px] font-semibold text-territory-on-brand transition-colors hover:bg-territory-brand-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 disabled:opacity-55"
                 >
                   {sending
                     ? "Enviando…"
@@ -590,7 +590,7 @@ export default function ResetPasswordPage() {
                 <button
                   type="submit"
                   disabled={form.formState.isSubmitting}
-                  className="mt-4 h-12 w-full rounded-xl bg-territory-sun text-[14px] font-semibold text-territory-sun-ink transition-colors hover:bg-territory-sun/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 disabled:opacity-55"
+                  className="mt-4 h-12 w-full rounded-xl bg-territory-brand text-[14px] font-semibold text-territory-on-brand transition-colors hover:bg-territory-brand-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 disabled:opacity-55"
                 >
                   {form.formState.isSubmitting
                     ? "Salvando…"
@@ -642,7 +642,7 @@ export default function ResetPasswordPage() {
                   type="button"
                   onClick={() => void retryRecoverySessionDisposal()}
                   disabled={disposingRecoverySession}
-                  className="mt-4 h-12 w-full rounded-xl bg-territory-sun text-[14px] font-semibold text-territory-sun-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 disabled:opacity-55"
+                  className="mt-4 h-12 w-full rounded-xl bg-territory-brand text-[14px] font-semibold text-territory-on-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 disabled:opacity-55"
                 >
                   {disposingRecoverySession
                     ? "Encerrando sessão…"
@@ -681,7 +681,7 @@ export default function ResetPasswordPage() {
                       replace: true,
                     })
                   }
-                  className="mt-4 h-12 w-full rounded-xl bg-territory-sun text-[14px] font-semibold text-territory-sun-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+                  className="mt-4 h-12 w-full rounded-xl bg-territory-brand text-[14px] font-semibold text-territory-on-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
                 >
                   Ir para entrar
                 </button>
@@ -718,7 +718,7 @@ export default function ResetPasswordPage() {
                       replace: true,
                     })
                   }
-                  className="mt-4 h-12 w-full rounded-xl bg-territory-sun text-[14px] font-semibold text-territory-sun-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+                  className="mt-4 h-12 w-full rounded-xl bg-territory-brand text-[14px] font-semibold text-territory-on-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
                 >
                   Ir para entrar
                 </button>
@@ -767,7 +767,7 @@ export default function ResetPasswordPage() {
                     resendCooldown > 0 ||
                     !requestTurnstile.isReady
                   }
-                  className="mt-4 h-12 w-full rounded-xl bg-territory-sun text-[14px] font-semibold text-territory-sun-ink transition-colors hover:bg-territory-sun/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 disabled:opacity-55"
+                  className="mt-4 h-12 w-full rounded-xl bg-territory-brand text-[14px] font-semibold text-territory-on-brand transition-colors hover:bg-territory-brand-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 disabled:opacity-55"
                 >
                   {sending
                     ? "Enviando…"

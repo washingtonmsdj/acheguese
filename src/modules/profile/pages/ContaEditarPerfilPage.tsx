@@ -60,7 +60,7 @@ function Field({
     <div className="space-y-1.5">
       <Label htmlFor={id}>{label}</Label>
       {children}
-      {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
+      {hint && <p className="text-[0.8125rem] text-territory-muted">{hint}</p>}
     </div>
   );
 }
@@ -81,7 +81,7 @@ function ToggleRow({
       <div className="space-y-1">
         <p className="text-sm font-medium">{label}</p>
         {description && (
-          <p className="text-xs text-muted-foreground">{description}</p>
+          <p className="text-[0.8125rem] text-territory-muted">{description}</p>
         )}
       </div>
       <Switch
@@ -95,7 +95,7 @@ function ToggleRow({
 
 function SectionTitle({ children }: { children: React.ReactNode }) {
   return (
-    <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide pt-2">
+    <p className="text-[0.8125rem] font-semibold text-territory-muted pt-2">
       {children}
     </p>
   );
@@ -300,9 +300,9 @@ function ProfessionalSection({
         />
       </Field>
 
-      <div className="rounded-2xl border border-border bg-muted/30 p-3">
+      <div className="rounded-2xl bg-territory-raised p-3">
         <p className="text-sm font-medium">Cobertura territorial</p>
-        <p className="mt-1 text-xs text-muted-foreground">
+        <p className="mt-1 text-[0.8125rem] text-territory-muted">
           Bairros e áreas de atendimento são gerenciados pela cobertura canônica
           do perfil profissional, não por texto livre neste editor de identidade.
         </p>
@@ -480,7 +480,7 @@ function DriverSection({
             </SelectContent>
           </Select>
           {data.vehicle_type && !canVehicleCarryPassengers(data.vehicle_type) ? (
-            <p className="text-xs text-muted-foreground">
+            <p className="text-[0.8125rem] text-territory-muted">
               Com este veículo você faz só entregas. Passageiro viaja de carro.
             </p>
           ) : null}
@@ -526,9 +526,9 @@ function DriverSection({
         />
       </Field>
 
-      <div className="rounded-2xl border border-border bg-muted/30 p-3">
+      <div className="rounded-2xl bg-territory-raised p-3">
         <p className="text-sm font-medium">Disponibilidade operacional</p>
-        <p className="mt-1 text-xs text-muted-foreground">
+        <p className="mt-1 text-[0.8125rem] text-territory-muted">
           Online, disponível e localização ao vivo são controlados pela área de
           trabalho do motorista e pelo broker de Mobilidade, não por este editor.
         </p>
@@ -618,7 +618,7 @@ export default function ContaEditarPerfilPage() {
       <main className="max-w-xl mx-auto px-4 py-16 text-center space-y-4">
         <ShieldAlert className="h-12 w-12 mx-auto text-destructive" />
         <h2 className="text-lg font-semibold">Acesso negado</h2>
-        <p className="text-sm text-muted-foreground">
+        <p className="text-sm text-territory-muted">
           Você não tem permissão para editar este perfil.
         </p>
         <Button variant="outline" onClick={() => navigate("/conta")}>
@@ -631,9 +631,9 @@ export default function ContaEditarPerfilPage() {
   if (state === "not_found") {
     return (
       <main className="max-w-xl mx-auto px-4 py-16 text-center space-y-4">
-        <ShieldAlert className="h-12 w-12 mx-auto text-muted-foreground" />
+        <ShieldAlert className="h-12 w-12 mx-auto text-territory-muted" />
         <h2 className="text-lg font-semibold">Perfil não encontrado</h2>
-        <p className="text-sm text-muted-foreground">
+        <p className="text-sm text-territory-muted">
           O perfil solicitado não está disponível para edição neste contexto.
         </p>
         <Button variant="outline" onClick={() => navigate("/conta")}>
@@ -648,7 +648,7 @@ export default function ContaEditarPerfilPage() {
       <main className="max-w-xl mx-auto px-4 py-16 text-center space-y-4">
         <ShieldAlert className="h-12 w-12 mx-auto text-destructive" />
         <h2 className="text-lg font-semibold">Falha ao carregar edição</h2>
-        <p className="text-sm text-muted-foreground">
+        <p className="text-sm text-territory-muted">
           {error ?? "Não foi possível carregar o agregado canônico de edição."}
         </p>
         <Button variant="outline" onClick={() => navigate("/conta")}>
@@ -662,7 +662,7 @@ export default function ContaEditarPerfilPage() {
     return (
       <main className="max-w-xl mx-auto px-4 py-8 text-center space-y-3">
         <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto" />
-        <p className="text-sm text-muted-foreground">
+        <p className="text-sm text-territory-muted">
           Verificando permissões...
         </p>
       </main>
@@ -684,13 +684,13 @@ export default function ContaEditarPerfilPage() {
                 <ArrowLeft className="h-5 w-5" />
               </Button>
               <div className="min-w-0">
-                <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground sm:text-xs">
+                <p className="text-[11px] font-semibold text-territory-muted sm:text-xs">
                   Editor de identidade
                 </p>
-                <h1 className="truncate text-lg font-bold tracking-tight text-foreground sm:text-2xl">
+                <h1 className="truncate text-lg font-bold tracking-tight text-territory-ink sm:text-2xl">
                   Editar perfil
                 </h1>
-                <p className="truncate text-xs text-muted-foreground">
+                <p className="truncate text-[0.8125rem] text-territory-muted">
                   {profile.display_name} | {getProfileTypeLabel(profile)}
                 </p>
               </div>
@@ -718,11 +718,11 @@ export default function ContaEditarPerfilPage() {
 
         <div className="grid gap-4 lg:grid-cols-[260px_minmax(0,1fr)] lg:gap-5">
           <aside className="hidden lg:block">
-            <div className="sticky top-6 space-y-3 rounded-territory-highlight border border-territory-border bg-territory-raised p-4">
-              <p className="text-sm font-semibold text-foreground">
+            <div className="sticky top-6 space-y-3 rounded-territory-highlight bg-territory-raised p-4">
+              <p className="text-sm font-semibold text-territory-ink">
                 Nesta tela
               </p>
-              <div className="space-y-2 text-sm text-muted-foreground">
+              <div className="space-y-2 text-sm text-territory-muted">
                 <p>Identidade pública</p>
                 <p>Contato exibido</p>
                 <p>Visibilidade</p>
@@ -730,7 +730,7 @@ export default function ContaEditarPerfilPage() {
                 {profileType !== "personal" && <p>Dados cadastrais</p>}
               </div>
               <Separator />
-              <div className="rounded-2xl bg-muted/50 p-3 text-xs leading-5 text-muted-foreground">
+              <div className="rounded-2xl bg-muted/50 p-3 text-[0.8125rem] leading-5 text-territory-muted">
                 Endereço residencial, cobertura e estado operacional ficam nos
                 módulos responsáveis, não neste editor de identidade.
               </div>
@@ -738,7 +738,7 @@ export default function ContaEditarPerfilPage() {
           </aside>
 
           <main className="space-y-4 sm:space-y-5">
-            <section className="rounded-territory-highlight border border-territory-border bg-territory-surface p-4 sm:p-6">
+            <section className="acc-section">
               <div className="space-y-4">
                 <SectionTitle>Informações básicas</SectionTitle>
 
@@ -819,20 +819,20 @@ export default function ContaEditarPerfilPage() {
                 )}
 
                 {profileType === "personal" && (
-                  <div className="rounded-2xl border border-border bg-muted/30 p-3">
+                  <div className="rounded-2xl bg-territory-raised p-3">
                     <p className="text-sm font-medium">Participação e grupos</p>
-                    <p className="mt-1 text-xs text-muted-foreground">
+                    <p className="mt-1 text-[0.8125rem] text-territory-muted">
                       A participação em grupos é vinculada automaticamente pela
                       sua atuação em comunidades e organizações.
                     </p>
                   </div>
                 )}
 
-                <div className="rounded-2xl border border-border bg-muted/30 p-3">
+                <div className="rounded-2xl bg-territory-raised p-3">
                   <p className="text-sm font-medium">
                     Endereço de entrega não é salvo aqui
                   </p>
-                  <p className="mt-1 text-xs text-muted-foreground">
+                  <p className="mt-1 text-[0.8125rem] text-territory-muted">
                     Esta tela edita apenas identidade pública, como bio e
                     visibilidade de localização. Endereço completo de entrega é
                     restrito e fica somente em Configurações operacionais.
@@ -934,7 +934,7 @@ export default function ContaEditarPerfilPage() {
             </section>
 
             {editableUsername !== null && (
-              <section className="rounded-territory-highlight border border-territory-border bg-territory-surface p-4 sm:p-6">
+              <section className="acc-section">
                 <ProfileUsernameSection
                   username={username}
                   onUsernameChange={setUsername}
@@ -946,14 +946,14 @@ export default function ContaEditarPerfilPage() {
             )}
 
             {extLoading ? (
-              <div className="flex items-center gap-2 rounded-territory-highlight border border-territory-border bg-territory-surface p-5 text-sm text-territory-muted">
+              <div className="acc-section flex items-center gap-2 text-sm text-territory-muted">
                 <Loader2 className="h-4 w-4 animate-spin" />
                 Carregando dados específicos...
               </div>
             ) : (
               <>
                 {profileType === "business" && (
-                  <section className="rounded-territory-highlight border border-territory-border bg-territory-surface p-4 sm:p-6">
+                  <section className="acc-section">
                     <BusinessSection
                       data={bizForm}
                       onChange={(u) =>
@@ -963,7 +963,7 @@ export default function ContaEditarPerfilPage() {
                   </section>
                 )}
                 {profileType === "professional" && (
-                  <section className="rounded-territory-highlight border border-territory-border bg-territory-surface p-4 sm:p-6">
+                  <section className="acc-section">
                     <ProfessionalSection
                       data={proForm}
                       onChange={(u) =>
@@ -973,7 +973,7 @@ export default function ContaEditarPerfilPage() {
                   </section>
                 )}
                 {profileType === "driver" && (
-                  <section className="rounded-territory-highlight border border-territory-border bg-territory-surface p-4 sm:p-6">
+                  <section className="acc-section">
                     <DriverSection
                       data={drvForm}
                       onChange={(u) =>

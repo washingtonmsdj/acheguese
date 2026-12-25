@@ -133,9 +133,8 @@ describe("Federated Search ownership", () => {
     // Os quatro módulos públicos sem território dividem a mesma moldura.
     expect(appShell).toContain("const PUBLIC_MODULE_PATHS = new Set<string>(");
     expect(appShell).toContain("MODULE_SLUGS.search,");
-    // 5 usos: declaração, hideGlobalSidebar, rolagem do documento, barra de
-    // abas e hideSidebarChildOwnsMain (marco main do filho, a11y A1).
-    expect(appShell.match(/isPublicModuleRoute/g)?.length).toBe(5);
+    // 2 usos: declaração e "a página é dona da própria moldura".
+    expect(appShell.match(/isPublicModuleRoute/g)?.length).toBe(2);
     expect(appShell).not.toContain('pathname === "/busca"');
     expect(appShell).not.toContain('pathname === "/buscar"');
     expect(page).toContain("if (embedded) return content;");

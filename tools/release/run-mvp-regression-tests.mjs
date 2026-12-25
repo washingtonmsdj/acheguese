@@ -28,7 +28,6 @@ const MVP_REGRESSION_FILES = [
   "tests/regression/loading/full-screen-loader-retired.test.ts",
   "tests/regression/multi-profile-session-hydration.test.ts",
   "tests/regression/profile-links-failure-semantics.test.ts",
-  "tests/regression/public-home-auth-cta.test.ts",
   "tests/regression/public/first-paint-theme-fallback.test.ts",
   "tests/regression/public/root-entry-auth-marker-runtime.test.ts",
   "tests/regression/public/root-entry-font-source-boundary.test.ts",

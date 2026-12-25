@@ -1,7 +1,7 @@
 import { Link, useLocation, useNavigate } from "react-router-dom";
 
 import { AuthConceptIcon } from "@/app/components/auth/AuthConceptIcon";
-import { AuthHill } from "@/app/components/auth/AuthHill";
+import { NeighborhoodHill } from "@/shared/components/branding/NeighborhoodHill";
 import { AUTH_PATHS } from "@/core/auth/constants/authFlow";
 import { AchegueMark } from "@/shared/components/branding/AchegueMark";
 import { SUPPORT_PATH } from "@/shared/constants/legal";
@@ -76,14 +76,14 @@ export function AuthBrandHeader({
           {hasSecondaryAction ? (
             <Link
               to={secondaryHref!}
-              className="flex min-h-11 items-center rounded-full bg-territory-sun px-5 font-semibold text-territory-sun-ink transition-colors hover:bg-territory-sun/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/35"
+              className="flex min-h-11 items-center rounded-full bg-territory-brand px-5 font-semibold text-territory-on-brand transition-colors hover:bg-territory-brand-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/35"
             >
               {secondaryLabel}
             </Link>
           ) : null}
         </nav>
       </div>
-      <AuthHill street className="block w-full lg:hidden" />
+      <NeighborhoodHill street className="block w-full lg:hidden" />
     </header>
   );
 }

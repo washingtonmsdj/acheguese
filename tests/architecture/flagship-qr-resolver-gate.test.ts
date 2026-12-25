@@ -38,12 +38,10 @@ describe("porta do QR: fail-closed declarado", () => {
   it("indisponível declara sem presumir inválido, com retry real", () => {
     const page = read(PAGE);
     expect(page).toContain("Ainda não conseguimos verificar este QR Code");
-    expect(page).toContain("Não presuma que ele é inválido");
+    expect(page).toContain("Isso não quer dizer que ele é inválido");
     expect(page).toContain("kind: result.errorKind ?? \"unavailable\"");
     expect(page).toContain("setAttempt((value) => value + 1)");
-    expect(page).toContain("disabled={retrying}");
-    expect(page).toContain("aria-busy={retrying}");
-    expect(page).toContain('aria-describedby="qr-resolver-error-hint"');
+    expect(page).toContain("busy: retrying");
     expect(page).toContain("Tentar verificar de novo");
     expect(page).toContain("Verificando novamente…");
   });
@@ -53,8 +51,8 @@ describe("porta do QR: fail-closed declarado", () => {
     expect(page).toContain('kind: "blocked"');
     expect(page).toContain("Destino bloqueado por segurança");
     expect(page).toContain("QR Code inválido");
-    expect(page).toContain("{unavailable ? (");
-    expect(page).toContain('role="alert"');
+    expect(page).toContain(": home");
+    expect(page).toMatch(/<NoticePage\s+alert/);
   });
 
   it("resposta velha não redireciona e scan não bloqueia destino provado", () => {
@@ -65,16 +63,15 @@ describe("porta do QR: fail-closed declarado", () => {
     expect(page).toContain("Registrar scan não bloqueia o redirect");
   });
 
-  it("espera anunciada, spinner decorativo e saídas a 44px no tema", () => {
+  it("espera anunciada, marca decorativa e saídas de 48px", () => {
     const page = read(PAGE);
-    expect(page).toContain('role="status"');
-    expect(page).toContain('aria-busy="true"');
-    expect(page).toContain("não presuma o destino até o servidor");
-    expect(page).toContain('aria-hidden="true"');
-    expect(page).toContain("motion-reduce:animate-none");
-    expect(page).toContain("min-h-11");
-    expect(page).toContain("focus-visible:ring-2");
-    expect(page).toContain("bg-background");
-    expect(page).not.toContain("bg-gray-50");
+    const notice = read("src/shared/components/states/NoticePage.tsx");
+    expect(page).toContain("<NoticeLoading");
+    expect(notice).toContain('role="status"');
+    expect(notice).toContain('aria-busy="true"');
+    expect(notice).toContain("motion-reduce:animate-none");
+    expect(notice).toContain("min-h-12");
+    expect(notice).toContain("disabled={action.busy}");
+    expect(notice).toContain('role={alert ? "alert" : undefined}');
   });
 });

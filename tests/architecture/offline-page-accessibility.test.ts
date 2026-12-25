@@ -79,6 +79,7 @@ describe("offline page accessibility", () => {
     expect(html).toContain("Contatos de emergência");
     expect(html).not.toContain("Voce esta");
     expect(script).toContain("Você está offline");
-    expect(script).toContain("setAttribute(\n        'href'");
+    // Só números públicos e reais: nada de telefone inventado.
+    expect(html).not.toMatch(/tel:\(?\d{8,}/);
   });
 });

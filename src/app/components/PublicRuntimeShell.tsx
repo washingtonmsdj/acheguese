@@ -43,7 +43,6 @@ const PUBLIC_ROUTES_WITHOUT_OWN_SKIP_LINK = new Set([
   "/termos",
   "/privacidade",
   "/dpo",
-  "/status",
 ]);
 
 export default function PublicRuntimeShell() {

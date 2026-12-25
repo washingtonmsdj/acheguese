@@ -71,7 +71,7 @@ describe("MVP canonical routing without compatibility redirects", () => {
     expect(routes).not.toContain('path="/notifications"');
     expect(routes).not.toContain('path="/settings/notifications"');
 
-    expect(notifications).toContain("navigate(ACCOUNT_PATHS.notifications)");
+    expect(notifications).toContain("to={ACCOUNT_PATHS.notifications}");
     expect(notifications).not.toContain("/settings/notifications");
     expect(preferences).not.toContain("/settings/notifications");
 

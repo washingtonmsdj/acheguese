@@ -35,7 +35,7 @@ export function AISearchBox({ initialQuery = "", onSearch, loading }: AISearchBo
         <Button
           type="submit"
           disabled={loading || query.trim().length < 2}
-          className="rounded-full bg-territory-sun text-territory-ink hover:bg-territory-sun/90"
+          className="rounded-full bg-territory-brand text-territory-on-brand hover:bg-territory-brand-strong"
         >
           {loading ? "Buscando" : "Buscar"}
         </Button>

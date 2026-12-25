@@ -143,7 +143,7 @@ export function EditarServicoTabNavigation({
                 onClick={() => onTabChange(tab.key)}
                 className={`flex min-h-10 items-center gap-2 rounded-full border px-3 py-2 text-sm font-medium transition-all ${
                   isActive
-                    ? "border-territory-brand/30 bg-territory-brand text-territory-on-image shadow-sm"
+                    ? "border-territory-brand/30 bg-territory-brand text-territory-on-brand shadow-sm"
                     : "border-territory-border bg-territory-surface text-territory-muted hover:bg-territory-raised hover:text-territory-ink"
                 }`}
               >
@@ -402,7 +402,7 @@ export function EditarServicoDetailsTab({
                       variant="outline"
                       className={`cursor-pointer transition-all ${
                         selected
-                          ? "border-territory-brand bg-territory-brand text-territory-on-image"
+                          ? "border-territory-brand bg-territory-brand text-territory-on-brand"
                           : "border-territory-border bg-territory-surface text-territory-ink hover:bg-territory-raised"
                       }`}
                       onClick={() => onToggleServiceArea(area.id)}
@@ -540,7 +540,7 @@ export function EditarServicoPortfolioTab({
                 <button
                   type="button"
                   onClick={() => onRemovePortfolioImage(index)}
-                  className="absolute right-1 top-1 flex h-6 w-6 items-center justify-center rounded-full bg-territory-error text-territory-on-image opacity-0 transition-opacity group-hover:opacity-100"
+                  className="absolute right-1 top-1 flex h-6 w-6 items-center justify-center rounded-full bg-territory-error text-territory-on-status opacity-0 transition-opacity group-hover:opacity-100"
                   aria-label={`Remover imagem ${index + 1} do portfólio`}
                 >
                   <Trash2 className="h-3 w-3" aria-hidden="true" />
@@ -634,7 +634,7 @@ export function EditarServicoAvailabilityTab({
           </p>
           <Button
             size="sm"
-            className="bg-territory-error text-territory-on-image hover:bg-territory-error/90"
+            className="bg-territory-error text-territory-on-status hover:bg-territory-error/90"
             onClick={onDeactivateProfile}
           >
             Desativar perfil
@@ -668,7 +668,7 @@ export function EditarServicoSaveBar({
           Cancelar
         </Button>
         <Button
-          className="h-11 flex-1 bg-territory-brand text-territory-on-image hover:bg-territory-brand/90"
+          className="h-11 flex-1 bg-territory-brand text-territory-on-brand hover:bg-territory-brand/90"
           onClick={onSave}
           disabled={saving || !hasChanges}
         >

@@ -824,7 +824,7 @@ function DesktopStatusHero({
 function DesktopCompletionSuccessBanner() {
   return (
     <section className="flex items-center gap-3 rounded-lg bg-territory-success/15 px-3 py-2">
-      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-territory-success text-white">
+      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-territory-success text-territory-on-status">
         <Check className="h-4 w-4" strokeWidth={3} aria-hidden="true" />
       </span>
       <div className="min-w-0">
@@ -968,7 +968,7 @@ function DesktopDriverCard({
           Mensagem
         </Button>
         {driverPhone ? (
-          <Button asChild className="min-h-9 bg-territory-brand px-3 text-xs font-bold text-white hover:bg-territory-brand/90">
+          <Button asChild className="min-h-9 bg-territory-brand px-3 text-xs font-bold text-territory-on-brand hover:bg-territory-brand/90">
             <a href={buildTelUrl(driverPhone) ?? undefined}>
               <Phone className="h-4 w-4" aria-hidden="true" />
               Ligar
@@ -1217,8 +1217,8 @@ function DesktopTrackingLayout({
             className={cn(
               "min-h-9 flex-1 rounded-lg px-3 text-xs font-bold",
               state === "completed"
-                ? "bg-territory-warning text-territory-ink hover:bg-territory-warning/90"
-                : "bg-territory-brand text-white hover:bg-territory-brand/90",
+                ? "bg-territory-warning text-territory-on-status hover:bg-territory-warning/90"
+                : "bg-territory-brand text-territory-on-brand hover:bg-territory-brand/90",
             )}
           >
             {state === "completed" ? <Utensils className="h-4 w-4" aria-hidden="true" /> : <MessageCircle className="h-4 w-4" aria-hidden="true" />}
@@ -1605,7 +1605,7 @@ export default function OrderTrackingSurface({
           <Button
             type="button"
             onClick={handlePrimaryAction}
-            className="hidden min-h-12 w-full rounded-xl bg-territory-brand text-sm font-bold text-white hover:bg-territory-brand/90 md:flex"
+            className="hidden min-h-12 w-full rounded-xl bg-territory-brand text-sm font-bold text-territory-on-brand hover:bg-territory-brand/90 md:flex"
           >
             {primaryActionIcon}
             <span className="ml-2">{primaryActionLabel}</span>
@@ -1625,7 +1625,7 @@ export default function OrderTrackingSurface({
             <Button
               type="button"
               onClick={handlePrimaryAction}
-              className="pointer-events-auto min-h-11 w-full rounded-xl bg-territory-brand text-sm font-bold text-white shadow-lg shadow-territory-brand/20 hover:bg-territory-brand/90"
+              className="pointer-events-auto min-h-11 w-full rounded-xl bg-territory-brand text-sm font-bold text-territory-on-brand shadow-lg shadow-territory-brand/20 hover:bg-territory-brand/90"
             >
               {primaryActionIcon}
               <span className="ml-2">{primaryActionLabel}</span>

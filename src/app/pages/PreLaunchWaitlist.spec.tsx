@@ -23,7 +23,7 @@ function fillForm(
   fireEvent.change(screen.getByLabelText("Nome"), {
     target: { value: "Ana Santos" },
   });
-  fireEvent.change(screen.getByLabelText("Email ou WhatsApp"), {
+  fireEvent.change(screen.getByLabelText("E-mail ou WhatsApp"), {
     target: { value: contact },
   });
   fireEvent.change(screen.getByLabelText("Bairro"), {

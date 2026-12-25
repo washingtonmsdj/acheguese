@@ -158,7 +158,7 @@ function ConsentRow({
       </span>
       <div className="min-w-0 flex-1">
         <Label htmlFor={id} className="text-sm font-semibold text-territory-ink">{label}</Label>
-        <p className="mt-0.5 text-xs leading-4 text-territory-muted">{description}</p>
+        <p className="mt-0.5 text-sm leading-5 text-territory-muted">{description}</p>
       </div>
       <Switch
         id={id}
@@ -177,7 +177,7 @@ function ExportItem({ icon, title, description }: { icon: ReactNode; title: stri
       <span className="flex h-9 w-9 shrink-0 items-center justify-center text-territory-ink lg:h-10 lg:w-10 lg:rounded-xl lg:bg-territory-brand/10 lg:text-territory-brand">{icon}</span>
       <div>
         <h2 className="text-sm font-semibold text-territory-ink">{title}</h2>
-        <p className="mt-1 text-xs leading-4 text-territory-muted">{description}</p>
+        <p className="mt-1 text-sm leading-5 text-territory-muted">{description}</p>
       </div>
     </div>
   );
@@ -226,7 +226,7 @@ function ConsentHistoryItem({ record }: { record: ConsentHistoryRecord }) {
     ? "bg-territory-raised text-territory-muted"
     : record.granted
       ? "bg-success/15 text-success"
-      : "bg-warning/15 text-warning-foreground";
+      : "bg-warning/15 text-warning";
 
   return (
     <article className="border-b border-territory-border py-4 last:border-b-0">
@@ -239,11 +239,11 @@ function ConsentHistoryItem({ record }: { record: ConsentHistoryRecord }) {
             <h2 className="text-sm font-semibold text-territory-ink">{CONSENT_LABELS[record.consent_type] ?? record.consent_type}</h2>
             <span className={`rounded-full px-2 py-1 text-xs font-semibold ${statusClass}`}>{status}</span>
           </div>
-          <p className="mt-1 text-xs text-territory-muted">Registrado em {formatConsentTimestamp(record.created_at || record.granted_at)}</p>
-          {record.revoked_at ? <p className="mt-1 text-xs text-territory-muted">Revogado em {formatConsentTimestamp(record.revoked_at)}</p> : null}
-          {record.revoke_reason ? <p className="mt-2 text-xs leading-4 text-territory-muted">Motivo: {record.revoke_reason}</p> : null}
+          <p className="mt-1 text-[0.8125rem] text-territory-muted">Registrado em {formatConsentTimestamp(record.created_at || record.granted_at)}</p>
+          {record.revoked_at ? <p className="mt-1 text-[0.8125rem] text-territory-muted">Revogado em {formatConsentTimestamp(record.revoked_at)}</p> : null}
+          {record.revoke_reason ? <p className="mt-2 text-sm leading-5 text-territory-muted">Motivo: {record.revoke_reason}</p> : null}
           {(record.terms_version || record.privacy_policy_version) ? (
-            <p className="mt-2 text-xs leading-4 text-territory-muted">
+            <p className="mt-2 text-sm leading-5 text-territory-muted">
               {record.terms_version ? `Termos ${record.terms_version}` : ""}
               {record.terms_version && record.privacy_policy_version ? " · " : ""}
               {record.privacy_policy_version ? `Privacidade ${record.privacy_policy_version}` : ""}
@@ -261,7 +261,7 @@ function LinkRow({ icon, title, description, onClick }: { icon: ReactNode; title
       <span className="flex h-8 w-8 shrink-0 items-center justify-center text-territory-ink lg:text-territory-brand">{icon}</span>
       <span className="min-w-0 flex-1">
         <span className="block text-sm font-semibold text-territory-ink">{title}</span>
-        {description ? <span className="mt-0.5 block text-xs text-territory-muted">{description}</span> : null}
+        {description ? <span className="mt-0.5 block text-[0.8125rem] text-territory-muted">{description}</span> : null}
       </span>
       <ChevronRight className="h-5 w-5 shrink-0 text-territory-muted" aria-hidden="true" />
     </button>
@@ -446,30 +446,30 @@ export default function PrivacySettingsPage() {
           </Surface>
 
           {exportAvailable ? (
-            <div className="mt-4 flex items-start gap-3 rounded-2xl border border-info/25 bg-info/10 p-4 text-sm text-info-foreground">
+            <div className="mt-4 flex items-start gap-3 rounded-2xl border border-info/25 bg-info/10 p-4 text-sm text-info">
               <Info className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
               <p>A exportação respeita as permissões e o escopo dos dados disponíveis.</p>
             </div>
           ) : (
-            <div className="mt-4 flex items-start gap-3 rounded-2xl border border-warning/25 bg-warning/10 p-4 text-sm text-warning-foreground" role="status">
+            <div className="mt-4 flex items-start gap-3 rounded-2xl border border-warning/25 bg-warning/10 p-4 text-sm text-warning" role="status">
               <Info className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
               <p>A exportação automática está temporariamente indisponível enquanto concluímos a certificação de segurança e completude. Você ainda pode solicitar seus dados pelo canal de proteção de dados.</p>
             </div>
           )}
 
-          <Button type="button" onClick={handleExportData} disabled={isExporting || !exportAvailable} className="mt-4 min-h-12 w-full bg-territory-sun text-territory-ink hover:bg-territory-sun/90">
+          <Button type="button" onClick={handleExportData} disabled={isExporting || !exportAvailable} className="mt-4 min-h-12 w-full bg-territory-brand text-territory-on-brand hover:bg-territory-brand-strong">
             {isExporting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" /> : <Download className="mr-2 h-4 w-4" aria-hidden="true" />}
             {isExporting ? "Preparando arquivo..." : exportAvailable ? "Exportar meus dados" : "Exportação temporariamente indisponível"}
           </Button>
-          <p className="mt-3 text-center text-xs text-territory-muted">{exportAvailable ? "Guarde o arquivo em um local seguro." : "A ativação depende da certificação e do serviço de exportação."}</p>
+          <p className="mt-3 text-center text-[0.8125rem] text-territory-muted">{exportAvailable ? "Guarde o arquivo em um local seguro." : "A ativação depende da certificação e do serviço de exportação."}</p>
 
           {isExporting ? (
             <Surface className="mt-4 p-4 sm:p-5">
-              <h2 className="font-heading text-base font-bold text-territory-ink">Durante a exportação</h2>
+              <h2 className="font-heading text-base font-semibold text-territory-ink">Durante a exportação</h2>
               <div className="mt-4 text-center" role="status">
-                <Loader2 className="mx-auto h-8 w-8 animate-spin text-territory-sun" aria-hidden="true" />
+                <Loader2 className="mx-auto h-8 w-8 animate-spin text-territory-brand" aria-hidden="true" />
                 <p className="mt-3 text-sm font-medium text-territory-ink">Preparando arquivo...</p>
-                <p className="mt-1 text-xs text-territory-muted">O download começa após a confirmação do serviço.</p>
+                <p className="mt-1 text-[0.8125rem] text-territory-muted">O download começa após a confirmação do serviço.</p>
               </div>
             </Surface>
           ) : null}
@@ -504,7 +504,7 @@ export default function PrivacySettingsPage() {
           ) : (
             <Surface className="p-6 text-center sm:p-8">
               <FileClock className="mx-auto h-8 w-8 text-territory-brand" aria-hidden="true" />
-              <h2 className="mt-3 font-heading text-base font-bold text-territory-ink">Nenhum registro disponível</h2>
+              <h2 className="mt-3 font-heading text-base font-semibold text-territory-ink">Nenhum registro disponível</h2>
               <p className="mt-1 text-sm text-territory-muted">Quando houver registros de consentimento disponíveis para sua conta, eles aparecerão aqui.</p>
             </Surface>
           )}
@@ -531,7 +531,7 @@ export default function PrivacySettingsPage() {
       >
         {accountStateUnavailable ? (
           <div
-            className="mb-4 rounded-2xl border border-warning/30 bg-warning/10 p-4 text-sm text-warning-foreground"
+            className="mb-4 rounded-2xl border border-warning/30 bg-warning/10 p-4 text-sm text-warning"
             role="alert"
           >
             <div className="flex items-start gap-3">
@@ -563,7 +563,7 @@ export default function PrivacySettingsPage() {
           </div>
         ) : null}
         {deletionStatusLoading ? (
-          <div className="mb-4 flex items-center gap-3 rounded-2xl border border-territory-border bg-territory-surface p-4 text-sm text-territory-muted" role="status">
+          <div className="acc-section mb-4 flex items-center gap-3 text-sm text-territory-muted" role="status">
             <Loader2 className="h-5 w-5 shrink-0 animate-spin text-territory-brand" aria-hidden="true" />
             Confirmando o estado da conta antes de liberar ações sensíveis...
           </div>
@@ -576,7 +576,7 @@ export default function PrivacySettingsPage() {
           <>
             <div className="mb-4 text-center lg:hidden">
               <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-destructive/10 text-destructive"><Trash2 className="h-8 w-8" aria-hidden="true" /></span>
-              <h1 className="mt-4 font-heading text-[1.35rem] font-bold leading-tight tracking-[-0.035em] text-territory-ink">Exclusão da conta solicitada</h1>
+              <h1 className="mt-4 font-heading text-[1.35rem] font-semibold leading-tight text-territory-ink">Exclusão da conta solicitada</h1>
               <p className="mt-1 text-sm leading-5 text-territory-muted">Consulte o andamento e as opções disponíveis.</p>
             </div>
             <div className="rounded-2xl border border-success/25 bg-success/10 px-4 py-3 text-success" role="status">
@@ -584,7 +584,7 @@ export default function PrivacySettingsPage() {
             </div>
 
             <Surface className="mt-4 p-4 sm:p-5">
-              <h2 className="font-heading text-base font-bold text-territory-ink">Antes da conclusão</h2>
+              <h2 className="font-heading text-base font-semibold text-territory-ink">Antes da conclusão</h2>
               <p className="mt-2 text-sm leading-5 text-territory-muted">A solicitação permanece registrada, mas o processamento automático está indisponível no lançamento atual. Use o canal de proteção de dados para acompanhar a conclusão.</p>
               <details className="group mt-4">
                 <summary className="flex min-h-11 cursor-pointer list-none items-center justify-center rounded-xl border border-territory-border px-4 text-sm font-semibold text-territory-ink hover:bg-territory-raised focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-territory-brand [&::-webkit-details-marker]:hidden">
@@ -610,11 +610,11 @@ export default function PrivacySettingsPage() {
               </details>
             </Surface>
 
-            <Button type="button" className="mt-4 min-h-12 w-full bg-territory-brand text-territory-on-image hover:bg-territory-brand/90" onClick={handleCancelDeletion} disabled={cancellingDeletion}>
+            <Button type="button" className="mt-4 min-h-12 w-full bg-territory-brand text-territory-on-brand hover:bg-territory-brand/90" onClick={handleCancelDeletion} disabled={cancellingDeletion}>
               {cancellingDeletion ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" /> : <XCircle className="mr-2 h-4 w-4" aria-hidden="true" />}
               {cancellingDeletion ? "Cancelando..." : "Cancelar solicitação"}
             </Button>
-            <p className="mt-2 text-center text-xs text-territory-muted">Disponível enquanto o cancelamento for permitido.</p>
+            <p className="mt-2 text-center text-[0.8125rem] text-territory-muted">Disponível enquanto o cancelamento for permitido.</p>
             <Button
               type="button"
               variant="link"
@@ -647,7 +647,7 @@ export default function PrivacySettingsPage() {
             <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
               <div className="grid gap-4">
                 <Surface className="p-4 sm:p-5">
-                  <h2 className="font-heading text-base font-bold text-territory-ink">Preferências de dados</h2>
+                  <h2 className="font-heading text-base font-semibold text-territory-ink">Preferências de dados</h2>
                   <div className="mt-2">
                     {consentsLoading ? (
                       <div className="flex items-center justify-center py-8" role="status"><Loader2 className="h-6 w-6 animate-spin text-territory-brand" aria-hidden="true" /></div>
@@ -669,10 +669,10 @@ export default function PrivacySettingsPage() {
 
                 <Surface className="p-4 sm:p-5">
                   <div className="flex items-start gap-3">
-                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-territory-sun/30 text-territory-ink"><UserRound className="h-5 w-5" aria-hidden="true" /></span>
-                    <div className="min-w-0 flex-1"><h2 className="font-heading text-base font-bold text-territory-ink">Visibilidade dos perfis</h2><p className="mt-1 text-sm leading-5 text-territory-muted">Escolha o que aparece em cada perfil.</p></div>
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-territory-brand/30 text-territory-ink"><UserRound className="h-5 w-5" aria-hidden="true" /></span>
+                    <div className="min-w-0 flex-1"><h2 className="font-heading text-base font-semibold text-territory-ink">Visibilidade dos perfis</h2><p className="mt-1 text-sm leading-5 text-territory-muted">Escolha o que aparece em cada perfil.</p></div>
                   </div>
-                  <Button type="button" className="mt-4 min-h-11 w-full bg-territory-sun text-territory-ink hover:bg-territory-sun/90" onClick={() => navigate(ACCOUNT_PATHS.profiles)}>Gerenciar em Meus perfis</Button>
+                  <Button type="button" className="mt-4 min-h-11 w-full bg-territory-brand text-territory-on-brand hover:bg-territory-brand-strong" onClick={() => navigate(ACCOUNT_PATHS.profiles)}>Gerenciar em Meus perfis</Button>
                 </Surface>
               </div>
 
@@ -681,7 +681,7 @@ export default function PrivacySettingsPage() {
                   <div className="flex items-start gap-3">
                     <Download className="mt-0.5 h-5 w-5 shrink-0 text-territory-brand" aria-hidden="true" />
                     <div className="min-w-0 flex-1">
-                      <h2 className="font-heading text-base font-bold text-territory-ink">
+                      <h2 className="font-heading text-base font-semibold text-territory-ink">
                         {exportAvailable ? "Exportar meus dados" : "Exportação automática indisponível"}
                       </h2>
                       <p className="mt-1 text-sm leading-5 text-territory-muted">
@@ -731,7 +731,7 @@ export default function PrivacySettingsPage() {
               </details>
 
               <Surface className="hidden p-4 sm:p-5 lg:block">
-                <h2 className="font-heading text-base font-bold text-territory-ink">Consentimentos e permissões</h2>
+                <h2 className="font-heading text-base font-semibold text-territory-ink">Consentimentos e permissões</h2>
                 <p className="mt-1 text-sm text-territory-muted">Revise permissões adicionais relacionadas aos dados da sua conta.</p>
                 <div className="mt-2 grid gap-x-6 lg:grid-cols-2">
                   {consentsLoading ? (
@@ -775,7 +775,7 @@ export default function PrivacySettingsPage() {
                   <div>
                     <Label htmlFor="delete-reason">Motivo (opcional)</Label>
                     <Textarea id="delete-reason" value={deleteReason} onChange={(event) => setDeleteReason(event.target.value.slice(0, 500))} disabled={deleting} className="mt-2 min-h-[92px]" placeholder="Conte-nos, se quiser." maxLength={500} />
-                    <p className="mt-1 text-right text-xs text-territory-muted">{deleteReason.length}/500</p>
+                    <p className="mt-1 text-right text-[0.8125rem] text-territory-muted">{deleteReason.length}/500</p>
                   </div>
                   <Button
                     type="button"
@@ -823,7 +823,7 @@ export default function PrivacySettingsPage() {
                     <Trash2 className="h-5 w-5" aria-hidden="true" />
                   </span>
                   <div className="min-w-0 flex-1">
-                    <h2 className="font-heading text-base font-bold text-territory-ink">Exclusão automática temporariamente indisponível</h2>
+                    <h2 className="font-heading text-base font-semibold text-territory-ink">Exclusão automática temporariamente indisponível</h2>
                     <p className="mt-1 text-sm leading-5 text-territory-muted">Novas solicitações automáticas ficam bloqueadas até a política de purge, o worker e a certificação de segurança estarem concluídos.</p>
                   </div>
                 </div>

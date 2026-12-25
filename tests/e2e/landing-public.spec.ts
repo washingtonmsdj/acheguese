@@ -1,123 +1,43 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from "@playwright/test";
 import {
-  expectNotFoundPublicRoute,
   expectRouteReady,
   openPublicRoute,
-  readBodyText,
   readTitle,
-} from './support/publicRouteAssertions';
+} from "./support/publicRouteAssertions";
 
-test.describe('public landing routes', () => {
+// Início do portal e as entradas que ele abre, sem backend.
+test.describe("public landing routes", () => {
   test.setTimeout(120_000);
 
-  test('home route renders the Complexo-first positioning', async ({ page }) => {
-    await openPublicRoute(page, '/');
+  test("/ abre o portal do bairro com busca e título próprio", async ({ page }) => {
+    await openPublicRoute(page, "/", { dismissConsent: true });
     await expectRouteReady(page, {
-      readyPattern: /Achegue-se|Entrar no Meu Bairro|O Achegue-se começa pelo Complexo/i,
-    });
-    await expect.poll(() => readTitle(page), { timeout: 30_000 }).toBe('Achegue-se - Comunidade hiperlocal');
-  });
-
-  test('home community entry opens the launch community route', async ({ page }) => {
-    test.setTimeout(60_000);
-
-    await openPublicRoute(page, '/');
-    await expectRouteReady(page, {
-      readyPattern: /Achegue-se|Tudo do seu bairro|Comunidade/i,
-    });
-
-    const communityEntry = page.locator('a[href="/complexo-do-nordeste-de-amaralina"]').first();
-    await expect(communityEntry).toBeVisible({ timeout: 30_000 });
-    await communityEntry.click();
-    await expect.poll(() => new URL(page.url()).pathname, { timeout: 15_000 }).not.toBe('/');
-
-    const path = new URL(page.url()).pathname;
-    const segments = path.split('/').filter(Boolean);
-    expect(segments.length).toBeGreaterThanOrEqual(1);
-    expect(path).toMatch(/^\/complexo-do-nordeste-de-amaralina/i);
-  });
-
-  test('canonical neighborhood community route remains a direct public entry', async ({ page }) => {
-    await openPublicRoute(page, '/comunidade/ba/salvador/nordeste-de-amaralina');
-
-    await expect.poll(() => page.url(), { timeout: 30_000 }).toContain('/comunidade/ba/salvador/nordeste-de-amaralina');
-    await expectRouteReady(page, {
-      readyPattern: /Nordeste de Amaralina|Meu bairro|Entrar no bairro/i,
-    });
-    await expect.poll(() => readTitle(page), { timeout: 30_000 }).toContain('Achegue-se');
-  });
-
-  test('business root stays active while Services is absent from the MVP router', async ({ page }) => {
-    await openPublicRoute(page, '/empresas');
-    await expectRouteReady(page, {
-      readyPattern: /Empresas|Cadastrar Empresa|Localiza/i,
-    });
-    await expect.poll(() => readTitle(page), { timeout: 30_000 }).toBe('Empresas locais | Achegue-se');
-
-    await expectNotFoundPublicRoute(page, '/servicos');
-  });
-
-  test('territorial business and services module routes use Salvador in SEO titles', async ({ page }) => {
-    await openPublicRoute(page, '/ba/salvador/complexo-do-nordeste-de-amaralina/empresas');
-    await expectRouteReady(page, {
-      readyPattern: /Complexo do Nordeste de Amaralina|Empresas/i,
+      readyPattern: /O seu bairro inteiro, em um só lugar/i,
     });
     await expect
       .poll(() => readTitle(page), { timeout: 30_000 })
-      .toBe('Achegue-se Complexo do Nordeste de Amaralina | Empresas em Salvador');
+      .toMatch(/^Nordeste de Amaralina, Salvador: .+ \| Achegue-se$/);
+  });
 
-    await expectNotFoundPublicRoute(
-      page,
-      '/servicos/ba/salvador/complexo-do-nordeste-de-amaralina',
+  test("a busca do início leva ao comércio com o que foi digitado", async ({ page }) => {
+    await openPublicRoute(page, "/", { dismissConsent: true });
+    await page.getByPlaceholder("Farmácia, pizza, padaria…").fill("padaria");
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(/\/comercio\?q=padaria$/, { timeout: 30_000 });
+    await expect(
+      page.getByRole("heading", { name: "Comércio local", exact: true }),
+    ).toBeVisible({ timeout: 30_000 });
+  });
+
+  test("o portal do território abre a partir do início", async ({ page }) => {
+    await openPublicRoute(page, "/", { dismissConsent: true });
+    await page.getByRole("link", { name: "Entrar no Complexo" }).click();
+    await expect(page).toHaveURL(
+      /\/ba\/salvador\/complexo-do-nordeste-de-amaralina$/,
+      { timeout: 30_000 },
     );
-  });
-
-  test('businesses and services preserve the selected city or bairro context', async ({ page }) => {
-    const routes = [
-      { path: '/ba/salvador/empresas', text: /Empresas|Salvador/i },
-      { path: '/ba/salvador/pituba/empresas', text: /Empresas|Pituba/i },
-      { path: '/ba/salvador/valeria/empresas', text: /Empresas|Val[eé]ria/i },
-    ];
-
-    for (const route of routes) {
-      await openPublicRoute(page, route.path);
-      await expectRouteReady(page, {
-        expectedUrlPart: route.path,
-        readyPattern: route.text,
-      });
-      await expect(page.locator('body')).not.toContainText(/Local nÃ£o encontrado/i);
-    }
-  });
-
-  test('canonical territorial area routes render city, district, modules and community cockpit', async ({ page }) => {
-    const routes = [
-      { path: '/ba/salvador', text: /Salvador|Achegue-se/i },
-      { path: '/ba/salvador/nordeste-de-amaralina', text: /Nordeste de Amaralina|Achegue-se/i },
-      { path: '/ba/salvador/complexo-do-nordeste-de-amaralina', text: /Complexo do Nordeste de Amaralina|Empresas Locais/i },
-      { path: '/ba/salvador/empresas', text: /Empresas|Salvador/i },
-      { path: '/ba/salvador/nordeste-de-amaralina/empresas', text: /Empresas|Nordeste de Amaralina/i },
-      { path: '/ba/salvador/complexo-do-nordeste-de-amaralina/empresas', text: /Empresas|Complexo do Nordeste de Amaralina/i },
-    ];
-
-    for (const route of routes) {
-      await openPublicRoute(page, route.path);
-      await expectRouteReady(page, {
-        readyPattern: route.text,
-      });
-      await expect
-        .poll(async () => (await readBodyText(page)).includes('Local não encontrado'), {
-          timeout: 15_000,
-        })
-        .toBe(false);
-    }
-
-    for (const path of [
-      '/comunidade/ba/salvador/feed',
-      '/comunidade/ba/salvador/grupos',
-      '/educacao/ba/salvador',
-      '/educacao/ba/salvador/complexo-do-nordeste-de-amaralina',
-    ]) {
-      await expectNotFoundPublicRoute(page, path);
-    }
+    await expectRouteReady(page, {
+      readyPattern: /Complexo do Nordeste de Amaralina/i,
+    });
   });
 });

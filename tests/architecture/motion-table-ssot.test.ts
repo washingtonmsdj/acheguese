@@ -67,9 +67,9 @@ describe("motion SSOT", () => {
     }
     expect(offenders).toEqual([]);
     // 3 motion-table + 40 literais na escala + 21 expressiva, menos 5 telas da
-    // Mobilidade e o seletor de local da Comunidade, que perderam a animacao de enfeite (nao viraram literal: o
+    // Mobilidade , o seletor de local da Comunidade e a lista por categoria, que perderam a animacao de enfeite (nao viraram literal: o
     // offenders acima continua vazio).
-    expect(consumers).toBeGreaterThanOrEqual(58);
+    expect(consumers).toBeGreaterThanOrEqual(57);
   });
 
   it("keeps the expressive scale at the exact migrated values", () => {

@@ -67,7 +67,6 @@ describe("Perfil e Conta no Território Vivo", () => {
     expect(layout).toContain("classifyTerritorialShellPath(pathname)");
     expect(shellPredicate).toContain('pathSegments[0] === "conta"');
     expect(shellPredicate).toContain('pathSegments[0] === "u"');
-    expect(shellPredicate).toContain("isAccountRoute ||");
     expect(shellPredicate).toContain("isPublicPersonalProfileRoute");
     expect(shellPredicate).not.toContain('pathname.startsWith("/conta")');
   });
@@ -96,13 +95,7 @@ describe("Perfil e Conta no Território Vivo", () => {
     expect(hubLayout).not.toContain("ProfileSectionsNav");
     expect(hubLayout).not.toContain("<aside");
     expect(hubPage).not.toContain("DashboardMetricCard");
-    expect(hubPage).toContain("Nenhuma empresa vinculada a esta conta.");
-    expect(hubPage).toContain("notifications={data.notifications}");
-    expect(hubLayout).toContain("notifications={notifications}");
-    // Resumo honesto no cabeçalho: contagem real ou em dia, sem métrica decorativa.
-    expect(hubHeader).toContain("props.notifications.unread > 0");
-    expect(hubHeader).toContain("não lidas");
-    expect(hubHeader).toContain('"Notificações em dia"');
+    expect(hubPage).toContain("businessCount={data.businessModules.length}");
   });
 
   it("renderiza apenas os campos públicos autorizados", () => {

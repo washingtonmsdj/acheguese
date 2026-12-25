@@ -91,7 +91,6 @@ describe("active AppLayout route boundary", () => {
       "buildAppModulePath(APP_MODULE_SLUGS.map)",
       "buildAppModulePath(APP_MODULE_SLUGS.nearby)",
       "buildAppModulePath(APP_MODULE_SLUGS.search)",
-      "path={`/${TERRITORIAL_STATIC.searchAlias}`}",
       "path={ACCOUNT_PATHS.home}",
       "path={ACCOUNT_PATHS.preferences}",
       "path={ACCOUNT_PATHS.privacy}",
@@ -141,8 +140,7 @@ describe("active AppLayout route boundary", () => {
     expect(appShell).toContain(
       'className="messaging-route-shell h-[100dvh] w-full overflow-hidden bg-territory-canvas"',
     );
-    expect(appShell).toContain("<AppSidebar />");
-    expect(appShell).toContain("<AppTopbar />");
+    expect(appShell).toContain("<AppPageHeader />");
     expect(messagingInboxPage).toContain("getActiveMessagingProviderIds()");
     expect(messagingInboxPage).not.toContain("PublicBrandHeader");
     expect(messagingInboxPage).not.toContain("LAUNCH_URLS");

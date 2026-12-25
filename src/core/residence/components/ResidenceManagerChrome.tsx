@@ -1,31 +1,6 @@
-import { Edit2, MapPin } from "lucide-react";
+import type { ReactNode } from "react";
+
 import { Button } from "@/shared/components/ui/button";
-import { Card } from "@/shared/components/ui/card";
-
-interface ResidenceManagerHeaderProps {
-  hasResidence: boolean;
-  onEdit: () => void;
-}
-
-export function ResidenceManagerHeader({
-  hasResidence,
-  onEdit,
-}: ResidenceManagerHeaderProps) {
-  return (
-    <div className="flex items-center justify-between mb-2">
-      <div className="space-y-1">
-        <h3 className="text-lg font-semibold">Minha Residência</h3>
-        <p className="text-sm text-muted-foreground">Onde você mora</p>
-      </div>
-      {hasResidence ? (
-        <Button onClick={onEdit} size="sm">
-          <Edit2 className="h-4 w-4 mr-2" />
-          Editar
-        </Button>
-      ) : null}
-    </div>
-  );
-}
 
 interface ResidenceEmptyStateProps {
   onCreate: () => void;
@@ -33,26 +8,22 @@ interface ResidenceEmptyStateProps {
 
 export function ResidenceEmptyState({ onCreate }: ResidenceEmptyStateProps) {
   return (
-    <Card className="p-6 text-center">
-      <MapPin className="h-12 w-12 mx-auto mb-4 text-muted-foreground" />
-      <p className="text-sm text-muted-foreground mb-4">
-        Nenhuma residência cadastrada
+    <div className="rounded-2xl bg-territory-raised p-5">
+      <p className="mb-0 font-semibold">Onde você mora?</p>
+      <p className="mb-0 mt-1 text-territory-muted-strong">
+        O endereço confirma o seu bairro. Só você vê a rua e o número.
       </p>
-      <Button onClick={onCreate} variant="outline" size="sm">
-        Cadastrar Residência
+      <Button onClick={onCreate} className="mt-4 min-h-12 rounded-full px-6">
+        Cadastrar endereço
       </Button>
-    </Card>
+    </div>
   );
 }
 
-interface ResidenceStatusCardProps {
-  children: string;
-}
-
-export function ResidenceStatusCard({ children }: ResidenceStatusCardProps) {
+export function ResidenceStatus({ children }: { children: ReactNode }) {
   return (
-    <Card className="p-6">
-      <p className="text-sm text-muted-foreground">{children}</p>
-    </Card>
+    <p role="status" className="mb-0 py-4 text-territory-muted-strong">
+      {children}
+    </p>
   );
 }

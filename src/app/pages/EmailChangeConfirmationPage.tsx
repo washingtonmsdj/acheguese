@@ -151,7 +151,7 @@ export default function EmailChangeConfirmationPage() {
                 </p>
                 <Link
                   to={accountAccessTarget}
-                  className="mt-6 flex min-h-12 w-full items-center justify-center rounded-xl bg-territory-sun px-4 text-sm font-semibold text-territory-sun-ink transition-colors hover:bg-territory-sun/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+                  className="mt-6 flex min-h-12 w-full items-center justify-center rounded-xl bg-territory-brand px-4 text-sm font-semibold text-territory-on-brand transition-colors hover:bg-territory-brand-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
                 >
                   {user ? "Voltar para Dados de acesso" : "Entrar e conferir meus dados"}
                 </Link>

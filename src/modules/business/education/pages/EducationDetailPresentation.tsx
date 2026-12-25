@@ -34,7 +34,7 @@ export function StickyTabs({
               className={cn(
                 "inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 text-sm font-medium transition-all",
                 isActive
-                  ? "bg-territory-brand text-territory-on-image shadow-sm"
+                  ? "bg-territory-brand text-territory-on-brand shadow-sm"
                   : "text-territory-muted hover:bg-territory-raised hover:text-territory-ink",
               )}
             >
@@ -235,7 +235,7 @@ export function ModalityCard({
         className={cn(
           "inline-flex h-10 w-10 items-center justify-center rounded-xl",
           highlight
-            ? "bg-territory-brand text-territory-on-image"
+            ? "bg-territory-brand text-territory-on-brand"
             : "bg-territory-raised text-territory-muted",
         )}
       >

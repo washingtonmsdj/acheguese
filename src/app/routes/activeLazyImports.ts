@@ -11,7 +11,6 @@ export const EmpresasLandingPage = lazy(
   () => import("@/app/pages/EmpresasLandingPage"),
 );
 export const BuscaPage = lazy(() => import("@/app/pages/BuscaPage"));
-export const BuscarPage = lazy(() => import("@/app/pages/BuscarPage"));
 export const NearbyPage = lazy(() => import("@/app/pages/NearbyPage"));
 export const NotFound = lazy(() => import("@/app/pages/NotFound"));
 export const MessagingInboxPage = lazy(
@@ -131,9 +130,6 @@ export const ActiveTerritoryPortalLayout = lazy(() =>
 export const TermosPage = lazy(() => import("@/app/pages/TermosPage"));
 export const PrivacidadePage = lazy(
   () => import("@/app/pages/PrivacidadePage"),
-);
-export const OfflineSettingsPage = lazy(
-  () => import("@/app/pages/OfflineSettingsPage"),
 );
 export const PrivacySettingsPage = lazy(
   () => import("@/app/pages/PrivacySettingsPage"),

@@ -30,7 +30,6 @@ export const TERRITORIAL_ROUTE_STATIC_SEGMENTS = {
   map: "mapa",
   professional: "profissional",
   publish: "publicar",
-  searchAlias: "buscar",
 } as const;
 
 export const REQUIRED_CITY_TERRITORIAL_MODULES = [

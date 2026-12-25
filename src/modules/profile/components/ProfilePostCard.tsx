@@ -112,7 +112,7 @@ export function ProfilePostCard({
       >
         <PostContent content={post.content} images={post.images} />
         {post.is_edited ? (
-          <span className="mt-2 block text-sm text-muted-foreground">
+          <span className="mt-2 block text-sm text-territory-muted">
             Editado
           </span>
         ) : null}

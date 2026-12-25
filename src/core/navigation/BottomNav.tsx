@@ -1,9 +1,9 @@
 /**
  * BottomNav
  *
- * Navegação primária mobile do MVP.
- * Exibe somente os modos autorizados pela camada de composição. O core não
- * conhece lifecycle de produto; ele apenas renderiza o conjunto recebido.
+ * Barra de abas do celular nas telas com moldura (conta, avisos, mensagens,
+ * Central). O core não conhece lifecycle de produto: mostra só os modos que a
+ * camada de composição autorizou.
  */
 
 import { useMemo, useSyncExternalStore } from "react";
@@ -58,10 +58,10 @@ export function BottomNav({
 
   return (
     <nav
-      className="fixed inset-x-0 bottom-0 z-[100] border-t border-territory-border/80 bg-territory-surface/95 font-sans shadow-lg backdrop-blur-xl safe-area-bottom md:hidden"
+      className="fixed inset-x-0 bottom-0 z-[100] border-t border-territory-border bg-territory-surface safe-area-bottom md:hidden"
       aria-label="Navegação principal mobile"
     >
-      <div className="mx-auto flex h-16 max-w-lg items-stretch px-1">
+      <div className="mx-auto flex h-[4.25rem] max-w-lg items-stretch">
         {mainTabs.map((tab) => {
           const Icon = tab.icon;
           const activeTab = isTerritoryNavigationModeActive(pathname, tab);
@@ -69,38 +69,20 @@ export function BottomNav({
             <Link
               key={`${tab.label}:${tab.href}`}
               to={tab.href}
-              onClick={() => prefetchRoute(tab.href)}
               onMouseEnter={() => prefetchRoute(tab.href)}
               onFocus={() => prefetchRoute(tab.href)}
               onTouchStart={() => prefetchRoute(tab.href)}
               className={cn(
-                "relative mx-0.5 flex min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-xl px-1 py-1.5 transition-colors",
-                activeTab
-                  ? "text-territory-brand"
-                  : "text-territory-muted active:bg-territory-raised active:text-territory-ink",
+                "relative flex min-w-0 flex-1 flex-col items-center justify-center gap-1 text-xs font-medium text-territory-muted-strong",
+                activeTab &&
+                  "font-semibold text-territory-brand before:absolute before:inset-x-[30%] before:top-0 before:h-[3px] before:rounded-b-sm before:bg-territory-brand",
               )}
               aria-label={tab.label}
               aria-current={activeTab ? "page" : undefined}
               data-bottom-nav-item={tab.label.toLocaleLowerCase("pt-BR")}
             >
-              <span
-                className={cn(
-                  "flex h-7 w-9 items-center justify-center rounded-full transition-colors",
-                  activeTab && "bg-territory-brand/12",
-                )}
-              >
-                <Icon
-                  className={cn("h-5 w-5", activeTab && "stroke-[2.5]")}
-                />
-              </span>
-              <span
-                className={cn(
-                  "max-w-full whitespace-nowrap text-[9px] font-medium leading-none min-[360px]:text-[10px]",
-                  activeTab && "font-semibold",
-                )}
-              >
-                {tab.label}
-              </span>
+              <Icon className="h-[1.375rem] w-[1.375rem]" aria-hidden="true" />
+              {tab.label}
             </Link>
           );
         })}

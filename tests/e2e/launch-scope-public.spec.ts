@@ -16,7 +16,7 @@ test.describe('public launch scope', () => {
     for (const [path, heading] of [
       ['/servicos', 'Serviços do bairro'],
       ['/comercio', 'Comércio local'],
-      ['/gastronomia', 'Sabores daqui'],
+      ['/gastronomia', 'O que você quer comer hoje?'],
       ['/agenda', 'Agenda do bairro'],
       ['/cultura', 'Cultura e história'],
       ['/populacao', 'Quem vive aqui'],
@@ -51,12 +51,9 @@ test.describe('public launch scope', () => {
 
   test('Search mirrors the launch scope: portal domains in, paused domains out', async ({ page }) => {
     await page.goto('/busca');
-    await expect(page.getByRole('heading', { name: 'Busca', exact: true })).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole('heading', { name: 'Buscar', exact: true })).toBeVisible({ timeout: 30_000 });
     await expect(page.getByText('Serviços', { exact: true }).first()).toBeVisible({ timeout: 30_000 });
     await expect(page.getByText('Classificados', { exact: true })).toHaveCount(0);
-
-    await page.goto('/buscar');
-    await expect(page.getByRole('heading', { name: 'Procurar no bairro' })).toBeVisible({ timeout: 30_000 });
   });
 
   test('territorial post-MVP routes fall through before loading domain data', async ({ page }) => {

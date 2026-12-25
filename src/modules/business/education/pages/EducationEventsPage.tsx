@@ -342,7 +342,7 @@ export function EducationEventsPage() {
         </div>
         <Button
           onClick={openNewDialog}
-          className="gap-2 bg-territory-brand text-territory-on-image hover:bg-territory-brand/90"
+          className="gap-2 bg-territory-brand text-territory-on-brand hover:bg-territory-brand/90"
           disabled={isEventsBlocked || isLimitBlocked}
           title={
             isEventsBlocked
@@ -431,7 +431,7 @@ export function EducationEventsPage() {
             <Button
               onClick={openNewDialog}
               disabled={isEventsBlocked || isLimitBlocked}
-              className="bg-territory-brand text-territory-on-image hover:bg-territory-brand/90"
+              className="bg-territory-brand text-territory-on-brand hover:bg-territory-brand/90"
             >
               <Plus className="mr-2 h-4 w-4" />
               Adicionar evento
@@ -670,7 +670,7 @@ export function EducationEventsPage() {
             <div className="flex gap-4 pt-4">
               <Button
                 type="submit"
-                className="flex-1 bg-territory-brand text-territory-on-image hover:bg-territory-brand/90"
+                className="flex-1 bg-territory-brand text-territory-on-brand hover:bg-territory-brand/90"
               >
                 {editingEvent ? 'Salvar alterações' : 'Criar evento'}
               </Button>

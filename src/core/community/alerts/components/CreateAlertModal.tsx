@@ -249,7 +249,7 @@ export function CreateAlertModal({
               {step < TOTAL_STEPS ? (
                 <Button
                   type="button"
-                  className="bg-territory-brand text-territory-on-image hover:bg-territory-brand/90"
+                  className="bg-territory-brand text-territory-on-brand hover:bg-territory-brand/90"
                   onClick={goNext}
                   disabled={!canSubmit}
                 >
@@ -259,7 +259,7 @@ export function CreateAlertModal({
                 <Button
                   type="submit"
                   disabled={isPending || !canSubmit}
-                  className="bg-territory-error text-territory-on-image hover:bg-territory-error/90"
+                  className="bg-territory-error text-territory-on-status hover:bg-territory-error/90"
                 >
                   {isPending ? "Publicando..." : "Publicar alerta"}
                 </Button>
@@ -577,7 +577,7 @@ function SuccessState({ onClose }: { onClose: () => void }) {
       </p>
       <Button
         onClick={onClose}
-        className="w-full bg-territory-brand text-territory-on-image hover:bg-territory-brand/90"
+        className="w-full bg-territory-brand text-territory-on-brand hover:bg-territory-brand/90"
       >
         Fechar
       </Button>

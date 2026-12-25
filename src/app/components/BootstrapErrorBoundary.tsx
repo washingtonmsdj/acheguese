@@ -54,7 +54,7 @@ export class BootstrapErrorBoundary extends Component<
             foram afetados: recarregue a página para tentar novamente.
           </p>
           <button
-            className="mt-5 inline-flex min-h-11 items-center justify-center rounded-xl bg-territory-brand px-4 text-sm font-medium text-territory-on-image transition-colors hover:bg-territory-brand/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-territory-brand/40"
+            className="mt-5 inline-flex min-h-11 items-center justify-center rounded-xl bg-territory-brand px-4 text-sm font-medium text-territory-on-brand transition-colors hover:bg-territory-brand/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-territory-brand/40"
             type="button"
             aria-describedby="bootstrap-error-hint"
             onClick={() => window.location.reload()}

@@ -316,7 +316,7 @@ export function FeaturedEducationSection({
         <div className="mb-10 flex flex-wrap items-end justify-between gap-4">
           <div>
             <Badge
-              className="mb-3 border-territory-sun/40 bg-territory-sun/15 text-territory-ink"
+              className="mb-3 border-territory-brand/40 bg-territory-brand/15 text-territory-ink"
               variant="secondary"
             >
               <Star className="mr-1 h-3 w-3 fill-current" aria-hidden="true" />
@@ -451,7 +451,7 @@ export function FeaturedEducationSection({
                     <Button
                       size="sm"
                       asChild
-                      className="rounded-full bg-territory-brand text-territory-on-image hover:bg-territory-brand/90"
+                      className="rounded-full bg-territory-brand text-territory-on-brand hover:bg-territory-brand/90"
                     >
                       <Link to={detailHref}>
                         Explorar
@@ -563,7 +563,7 @@ export function EducationInstitutionCta({
                   <Button
                     size="lg"
                     asChild
-                    className="w-full rounded-full bg-territory-brand text-territory-on-image hover:bg-territory-brand/90 sm:w-auto"
+                    className="w-full rounded-full bg-territory-brand text-territory-on-brand hover:bg-territory-brand/90 sm:w-auto"
                   >
                     <Link to={getBusinessCreateRoute('education')}>
                       Cadastrar instituição
@@ -591,7 +591,7 @@ export function EducationInstitutionCta({
                 </div>
                 <div className="absolute -right-3 -top-3 inline-flex items-center gap-1 rounded-full border border-territory-border bg-territory-surface px-3 py-1.5 text-xs font-semibold text-territory-ink shadow-md">
                   <Sparkles
-                    className="h-3 w-3 text-territory-sun"
+                    className="h-3 w-3 text-territory-brand"
                     aria-hidden="true"
                   />
                   Premium

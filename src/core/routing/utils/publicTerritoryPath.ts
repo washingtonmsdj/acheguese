@@ -13,7 +13,6 @@ const TERRITORIAL_MODULE_SEGMENT_SET = new Set<string>(
 );
 
 const CITY_LEVEL_STATIC_SEGMENT_SET = new Set<string>([
-  TERRITORIAL_ROUTE_STATIC_SEGMENTS.searchAlias,
   TERRITORIAL_ROUTE_STATIC_SEGMENTS.communication,
 ]);
 

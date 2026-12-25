@@ -24,36 +24,12 @@ if (import.meta.env.DEV && "serviceWorker" in navigator) {
 // para depois da carga critica. NENHUM canonical e injetado aqui: o
 // index.html e compartilhado por todas as rotas do SPA e um canonical
 // estatico vazaria para as paginas internas — o canonical da raiz vive no
-// Helmet da TerritoryEntryPage (onda 7).
+// Helmet da página inicial.
 const isPublicRootAtBoot = window.location.pathname === "/";
 
 // Critical path: render the app before starting non-critical services.
 const root = createRoot(document.getElementById("root")!);
 root.render(<App />);
-
-function loadOptionalFontStylesheet(): void {
-  if (document.querySelector("link[data-public-font-loaded]")) return;
-
-  const source = document.querySelector<HTMLMetaElement>(
-    "meta[data-public-font-stylesheet]",
-  );
-  const href = source?.content.trim();
-  if (!href) return;
-
-  const stylesheet = document.createElement("link");
-  stylesheet.rel = "stylesheet";
-  stylesheet.href = href;
-  stylesheet.dataset.publicFontLoaded = "true";
-  document.head.appendChild(stylesheet);
-}
-
-// Typography is optional on the lean public root. Start it after document
-// load so it never competes with the first contentful render.
-if (isPublicRootAtBoot) {
-  deferLoad(loadOptionalFontStylesheet);
-} else {
-  deferFrame(loadOptionalFontStylesheet);
-}
 
 // Measurement stays lightweight and starts after the first paint/load. It is
 // local-only until the consent-aware Sentry reporter is explicitly attached.

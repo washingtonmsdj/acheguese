@@ -132,7 +132,7 @@ export function EditorialCard({
             <Button
               size="sm"
               asChild
-              className="w-full justify-between rounded-full bg-territory-brand text-territory-on-image hover:bg-territory-brand/90"
+              className="w-full justify-between rounded-full bg-territory-brand text-territory-on-brand hover:bg-territory-brand/90"
             >
               <Link to={detailHref}>
                 Ver detalhes
@@ -244,7 +244,7 @@ export function EditorialCard({
             <Button
               size="sm"
               asChild
-              className="h-8 flex-1 rounded-full bg-territory-brand px-3 text-xs text-territory-on-image hover:bg-territory-brand/90"
+              className="h-8 flex-1 rounded-full bg-territory-brand px-3 text-xs text-territory-on-brand hover:bg-territory-brand/90"
             >
               <Link to={detailHref}>
                 Detalhes

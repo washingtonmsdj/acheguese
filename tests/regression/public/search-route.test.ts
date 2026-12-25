@@ -11,16 +11,16 @@ describe("public federated search route", () => {
     const navigationModes = readProjectFile(
       "src/core/navigation/territoryNavigationModes.ts",
     );
-    const navigationConfig = readProjectFile(
-      "src/app/components/navigation/navigation.config.ts",
-    );
     const appUrls = readProjectFile("src/core/routing/hooks/useAppUrls.ts");
     const jsonLd = readProjectFile("src/shared/utils/seo/jsonLd.ts");
 
     expect(navigationModes).toContain("buildModuleTerritoryUrl(MODULE_SLUGS.search");
     expect(navigationModes).not.toContain("`/buscar${activeCityBase}`");
     expect(navigationModes).not.toContain("`/buscar/${communityContext.state}");
-    expect(navigationConfig).toContain("href: NAV_MODULE_ROOTS.search");
+    // /buscar era um protótipo; a busca tem um endereço só.
+    expect(
+      readProjectFile("src/app/routes/sections/AppLayoutRoutes.tsx"),
+    ).not.toContain("buscar");
     expect(appUrls).toContain("search: buildModuleTerritoryUrl(MODULE_SLUGS.search, cityBase)");
     expect(jsonLd).toContain("/busca?q={search_term_string}");
   });

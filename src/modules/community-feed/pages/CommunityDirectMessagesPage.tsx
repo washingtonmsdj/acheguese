@@ -154,12 +154,12 @@ function ProfileSelectorRow({
         <span className="block text-[0.8125rem] leading-5 text-territory-muted">{profile.typeLabel}</span>
       </span>
       {selected ? (
-        <span className="flex h-6 w-6 items-center justify-center rounded-full bg-territory-brand text-white" aria-label="Perfil ativo">
+        <span className="flex h-6 w-6 items-center justify-center rounded-full bg-territory-brand text-territory-on-brand" aria-label="Perfil ativo">
           <Check className="h-4 w-4" aria-hidden="true" />
         </span>
       ) : null}
       {profile.unread > 0 ? (
-        <span className="flex h-6 min-w-6 items-center justify-center rounded-full bg-territory-sun px-1.5 text-xs font-bold text-territory-ink">
+        <span className="flex h-6 min-w-6 items-center justify-center rounded-full bg-territory-brand px-1.5 text-xs font-bold text-territory-on-brand">
           {profile.unread}
         </span>
       ) : null}
@@ -187,7 +187,7 @@ function DesktopNavigation({ territoryHref }: { territoryHref: string }) {
               to={item.href}
               className={cn(
                 "relative flex min-h-[4.35rem] flex-col items-center justify-center gap-1 rounded-xl px-1 text-center text-[0.6875rem] font-medium leading-tight text-territory-ink transition-colors hover:bg-territory-raised focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-territory-brand",
-                item.active && "bg-[hsl(var(--territory-success)/0.16)] font-semibold text-territory-brand before:absolute before:inset-y-2 before:left-0 before:w-1 before:rounded-r-full before:bg-territory-sun",
+                item.active && "bg-[hsl(var(--territory-success)/0.16)] font-semibold text-territory-brand before:absolute before:inset-y-2 before:left-0 before:w-1 before:rounded-r-full before:bg-territory-brand",
               )}
               aria-current={item.active ? "page" : undefined}
             >
@@ -221,7 +221,7 @@ function DesktopHeader({
   return (
     <header className="relative z-30 hidden h-[4.875rem] items-center border-b border-territory-border bg-territory-surface px-7 lg:flex">
       <Link to="/" aria-label="Achegue-se — início" className="shrink-0 font-heading text-[1.7rem] font-bold tracking-[-0.06em] text-territory-brand">
-        achegue-se<span className="text-territory-sun">.</span>
+        achegue-se<span className="text-territory-brand">.</span>
       </Link>
       <span className="mx-6 h-8 w-px bg-territory-border" aria-hidden="true" />
       <Link to="/?trocar=territorio" className="flex min-w-0 items-center gap-3 rounded-xl px-2 py-2 hover:bg-territory-raised focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-territory-brand">
@@ -298,7 +298,7 @@ function ProfileStrip({
           >
             <span className="relative">
               <ProfileStripVisual profile={profile} />
-              {profile.unread > 0 ? <span className="absolute -right-1.5 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-territory-error px-1 text-[0.6875rem] font-bold text-white">{profile.unread}</span> : null}
+              {profile.unread > 0 ? <span className="absolute -right-1.5 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-territory-error px-1 text-[0.6875rem] font-bold text-territory-on-status">{profile.unread}</span> : null}
             </span>
             <span className="max-w-full text-[0.8125rem] font-semibold leading-tight">{profile.kind === "personal" ? "Pessoal" : profile.name}</span>
           </button>
@@ -325,7 +325,7 @@ function ProfileDirectoryRow({
         <span className="block text-xs text-territory-muted">{profile.typeLabel}</span>
       </span>
       {selected ? <Check className="h-4 w-4 shrink-0 text-territory-brand" aria-label="Perfil ativo" /> : null}
-      {profile.unread > 0 ? <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-territory-error px-1 text-[0.6875rem] font-bold text-white">{profile.unread}</span> : null}
+      {profile.unread > 0 ? <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-territory-error px-1 text-[0.6875rem] font-bold text-territory-on-status">{profile.unread}</span> : null}
     </button>
   );
 }
@@ -350,7 +350,7 @@ function ConversationListItem({
         <span className="mt-1 block truncate text-sm text-territory-muted">{conversation.preview}</span>
       </span>
       {conversation.unread ? (
-        <span className="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-territory-error px-1 text-[0.6875rem] font-bold text-white">
+        <span className="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-territory-error px-1 text-[0.6875rem] font-bold text-territory-on-status">
           {conversation.unread}
         </span>
       ) : null}
@@ -423,7 +423,7 @@ function ConversationColumn({
       <div className="mt-3 flex gap-1.5" role="tablist" aria-label="Filtro de conversas">
         {filterOptions.map((option) => {
           const active = conversationFilter === option.value;
-          return <button key={option.value} type="button" role="tab" aria-selected={active} onClick={() => onFilterChange(option.value)} className={cn("min-h-9 rounded-full border px-3 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-territory-brand", active ? "border-territory-brand bg-territory-brand font-semibold text-white" : "border-transparent bg-territory-raised text-territory-ink hover:border-territory-border")}>{option.label}</button>;
+          return <button key={option.value} type="button" role="tab" aria-selected={active} onClick={() => onFilterChange(option.value)} className={cn("min-h-9 rounded-full border px-3 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-territory-brand", active ? "border-territory-brand bg-territory-brand font-semibold text-territory-on-brand" : "border-transparent bg-territory-raised text-territory-ink hover:border-territory-border")}>{option.label}</button>;
         })}
 
       </div>
@@ -513,7 +513,7 @@ function ConversationDetail({
           <div className="flex items-center gap-2">
 
             <input value={draft} onChange={(event) => setDraft(event.target.value)} disabled={!canSend} placeholder="Escreva uma mensagem" className="h-11 min-w-0 flex-1 rounded-full border border-territory-border bg-territory-canvas px-4 text-sm text-territory-ink outline-none placeholder:text-territory-muted focus:border-territory-brand focus:ring-2 focus:ring-territory-brand/20 disabled:cursor-not-allowed disabled:opacity-60" />
-            <button type="submit" aria-label="Enviar mensagem" disabled={!draft.trim() || !canSend || sending} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-territory-sun text-territory-ink transition-transform hover:scale-105 disabled:cursor-not-allowed disabled:opacity-50"><Send className="h-5 w-5" aria-hidden="true" /></button>
+            <button type="submit" aria-label="Enviar mensagem" disabled={!draft.trim() || !canSend || sending} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-territory-brand text-territory-on-brand transition-transform hover:scale-105 disabled:cursor-not-allowed disabled:opacity-50"><Send className="h-5 w-5" aria-hidden="true" /></button>
           </div>
         </form>
       </div>
@@ -577,7 +577,7 @@ function MobileConversationDetail({
           <div className="flex items-center gap-2">
 
             <input value={draft} onChange={(event) => setDraft(event.target.value)} disabled={!canSend} placeholder="Escreva uma mensagem" className="h-11 min-w-0 flex-1 rounded-full border border-territory-border bg-territory-canvas px-4 text-sm text-territory-ink outline-none placeholder:text-territory-muted focus:border-territory-brand focus:ring-2 focus:ring-territory-brand/20 disabled:cursor-not-allowed disabled:opacity-60" />
-            <button type="submit" aria-label="Enviar mensagem" disabled={!draft.trim() || !canSend || sending} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-territory-sun text-territory-ink disabled:cursor-not-allowed disabled:opacity-50"><Send className="h-5 w-5" aria-hidden="true" /></button>
+            <button type="submit" aria-label="Enviar mensagem" disabled={!draft.trim() || !canSend || sending} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-territory-brand text-territory-on-brand disabled:cursor-not-allowed disabled:opacity-50"><Send className="h-5 w-5" aria-hidden="true" /></button>
           </div>
         </form>
       </div>
@@ -597,7 +597,7 @@ function MobileBottomNavigation({ territoryHref }: { territoryHref: string }) {
     <nav className="fixed inset-x-0 bottom-0 z-40 flex h-[4.5rem] border-t border-territory-border bg-territory-surface px-2 pb-[env(safe-area-inset-bottom)] lg:hidden" aria-label="Navegação principal mobile">
       {items.map((item) => {
         const Icon = item.icon;
-        return <Link key={item.label} to={item.href} className={cn("relative flex min-w-0 flex-1 flex-col items-center justify-center gap-1 text-[0.6875rem] font-medium text-territory-muted focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-territory-brand", item.active && "font-semibold text-territory-brand")} aria-current={item.active ? "page" : undefined}><span className="relative"><Icon className="h-5 w-5" strokeWidth={item.active ? 2.2 : 1.8} aria-hidden="true" />{item.active ? <span className="absolute -right-1 -top-1 h-1.5 w-1.5 rounded-full bg-territory-sun" /> : null}</span><span>{item.label}</span></Link>;
+        return <Link key={item.label} to={item.href} className={cn("relative flex min-w-0 flex-1 flex-col items-center justify-center gap-1 text-[0.6875rem] font-medium text-territory-muted focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-territory-brand", item.active && "font-semibold text-territory-brand")} aria-current={item.active ? "page" : undefined}><span className="relative"><Icon className="h-5 w-5" strokeWidth={item.active ? 2.2 : 1.8} aria-hidden="true" />{item.active ? <span className="absolute -right-1 -top-1 h-1.5 w-1.5 rounded-full bg-territory-brand" /> : null}</span><span>{item.label}</span></Link>;
       })}
     </nav>
   );
@@ -751,7 +751,7 @@ export default function MensagensPage() {
           </p>
           <Link
             to="/conta"
-            className="mt-4 inline-flex min-h-10 items-center justify-center rounded-xl bg-territory-brand px-4 text-sm font-semibold text-white"
+            className="mt-4 inline-flex min-h-10 items-center justify-center rounded-xl bg-territory-brand px-4 text-sm font-semibold text-territory-on-brand"
           >
             Abrir conta
           </Link>

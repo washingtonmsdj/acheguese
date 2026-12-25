@@ -276,7 +276,7 @@ export function ExtrasStep({
             type="button"
             onClick={onCreate}
             disabled={isCreating}
-            className="gap-2 bg-territory-sun text-territory-ink hover:bg-territory-sun/90 sm:flex-1"
+            className="gap-2 bg-territory-brand text-territory-on-brand hover:bg-territory-brand-strong sm:flex-1"
           >
             {isCreating ? (
               <>

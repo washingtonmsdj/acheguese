@@ -25,13 +25,18 @@ import {
   type MessagingInboxThread,
   type MessagingProviderId,
 } from "@/core/messaging";
+import { ACCOUNT_PATHS } from "@/core/routing/config/account";
 import { useSessionContext } from "@/core/session/hooks/useSessionContext";
 import { Avatar, AvatarFallback, AvatarImage } from "@/shared/components/ui/avatar";
 import { Button } from "@/shared/components/ui/button";
 import { Input } from "@/shared/components/ui/input";
+import {
+  NoticeLoading,
+  NoticePage,
+} from "@/shared/components/states/NoticePage";
 import { cn } from "@/shared/utils/cn";
 import { logger } from "@/shared/utils/logger";
-import { ActiveProfileIdentity, type ActiveProfileIdentityData } from "@/shared/components/ActiveProfileIdentity";
+import type { ActiveProfileIdentityData } from "@/shared/components/ActiveProfileIdentity";
 import "./MensagensPage.css";
 
 function formatTimestamp(value: string): string {
@@ -308,33 +313,17 @@ export function MessagingInboxScreen({ providers, activeProfile, sessionLoading 
     }
   }
 
-  if (sessionLoading) {
-    return (
-      <main
-        id="main-content"
-        tabIndex={-1}
-        className="flex min-h-[100dvh] items-center justify-center bg-background"
-      >
-        <Loader2 className="h-6 w-6 animate-spin text-primary" />
-      </main>
-    );
-  }
+  if (sessionLoading) return <NoticeLoading label="Abrindo suas mensagens…" />;
 
   if (!activeProfile) {
     return (
-      <main
-        id="main-content"
-        tabIndex={-1}
-        className="mx-auto flex min-h-[100dvh] max-w-xl items-center px-5"
+      <NoticePage
+        title="Escolha um perfil"
+        primary={{ label: "Ver meus perfis", to: ACCOUNT_PATHS.profiles }}
       >
-        <div className="w-full rounded-2xl border bg-card p-6 text-center">
-          <MessageCircle className="mx-auto h-8 w-8 text-primary" />
-          <h1 className="mt-4 text-xl font-semibold">Mensagens</h1>
-          <p className="mt-2 text-sm text-muted-foreground">
-            Selecione um perfil ativo para acessar suas conversas.
-          </p>
-        </div>
-      </main>
+        As conversas ficam separadas por perfil. Escolha com qual você quer
+        conversar.
+      </NoticePage>
     );
   }
 
@@ -345,39 +334,44 @@ export function MessagingInboxScreen({ providers, activeProfile, sessionLoading 
       data-page="messaging-inbox"
       className="messaging-inbox min-h-0 bg-background text-foreground"
     >
-      <header className="messaging-inbox__profile" aria-label="Perfil usado nesta caixa de mensagens">
-        <ActiveProfileIdentity profile={activeProfile} context="conversando como" />
-      </header>
-      <div className="mx-auto grid h-full w-full max-w-7xl md:grid-cols-[22rem_minmax(0,1fr)]">
+      <div className="messaging-inbox__panes">
         <aside
           aria-label="Conversas"
           aria-busy={inboxLoading}
           className={cn(
-            "min-h-0 border-r bg-card/40",
+            "messaging-inbox__list min-h-0",
             threadId ? "hidden md:flex md:flex-col" : "flex flex-col",
           )}
         >
-          <div className="border-b p-4">
-            <div className="flex items-center gap-3">
-              <MessageCircle className="h-5 w-5 text-primary" />
-              <div>
-                <h1 className="font-semibold">Mensagens</h1>
-              </div>
-            </div>
+          <div className="px-4 pb-3 pt-3">
+            <h1>Mensagens</h1>
+            <p className="messaging-inbox__as">
+              Conversando como <strong>{activeProfile.displayName || "seu perfil"}</strong>
+            </p>
             <div className="relative mt-4">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Search className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
               <Input
+                type="search"
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
                 placeholder="Buscar conversa"
-                className="pl-9"
+                className="h-12 rounded-full border-transparent bg-muted pl-12 text-base"
                 aria-label="Buscar conversas"
               />
             </div>
-            <label className="mt-3 flex min-h-11 items-center gap-2 text-sm text-foreground">
-              <input type="checkbox" checked={unreadOnly} onChange={(event) => setUnreadOnly(event.target.checked)} className="h-4 w-4 accent-primary" />
-              Somente não lidas
-            </label>
+            <div className="mt-3 flex gap-2" role="group" aria-label="Filtrar conversas">
+              {([[false, "Todas"], [true, "Não lidas"]] as const).map(([value, label]) => (
+                <button
+                  key={label}
+                  type="button"
+                  aria-pressed={unreadOnly === value}
+                  onClick={() => setUnreadOnly(value)}
+                  className="messaging-inbox__filter"
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
             {error && !threadId ? (
               <p className="mt-3 text-sm text-destructive" role="alert">{error}</p>
             ) : null}
@@ -389,11 +383,11 @@ export function MessagingInboxScreen({ providers, activeProfile, sessionLoading 
                 <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
               </div>
             ) : visibleThreads.length === 0 ? (
-              <div className="p-6 text-center text-sm text-muted-foreground">
-                {error ? "Suas conversas não puderam ser carregadas." : unreadOnly ? "Nenhuma conversa não lida nesta busca." : search.trim() ? "Nenhuma conversa corresponde à sua busca." : "Nenhuma conversa ainda."}
+              <div className="px-6 py-12 text-center text-muted-foreground">
+                {error ? "Suas conversas não puderam ser carregadas." : unreadOnly ? "Nenhuma conversa não lida nesta busca." : search.trim() ? "Nenhuma conversa corresponde à sua busca." : "Quando você falar com uma empresa, a conversa aparece aqui."}
               </div>
             ) : (
-              <div className="divide-y">
+              <div className="messaging-inbox__threads">
                 {visibleThreads.map((thread) => (
                   <button
                     key={`${thread.providerId}:${thread.threadId}`}
@@ -401,13 +395,13 @@ export function MessagingInboxScreen({ providers, activeProfile, sessionLoading 
                     aria-pressed={selectedThread?.threadId === thread.threadId && selectedThread.providerId === thread.providerId}
                     onClick={() => navigate(messagingRoutes.thread(thread.providerId, thread.threadId))}
                     className={cn(
-                      "flex w-full gap-3 p-3 text-left transition hover:bg-muted sm:p-4",
+                      "flex w-full !items-start !justify-start gap-3 px-4 py-3 text-left transition-colors hover:bg-muted",
                       selectedThread?.threadId === thread.threadId &&
                         selectedThread.providerId === thread.providerId &&
                         "bg-primary/10",
                     )}
                   >
-                    <Avatar className="h-11 w-11">
+                    <Avatar className="h-12 w-12 shrink-0">
                       <AvatarImage
                         src={thread.avatarUrl ?? undefined}
                         alt=""
@@ -420,24 +414,24 @@ export function MessagingInboxScreen({ providers, activeProfile, sessionLoading 
                     </Avatar>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-start justify-between gap-2">
-                        <p className="truncate text-sm font-semibold">
+                        <p className="truncate font-semibold">
                           {thread.title}
                         </p>
-                        <span className="shrink-0 text-[0.68rem] text-muted-foreground">
+                        <span className="shrink-0 text-[0.8125rem] text-muted-foreground">
                           {formatTimestamp(thread.lastMessageAt)}
                         </span>
                       </div>
                       {thread.subtitle ? (
-                        <p className="truncate text-xs text-muted-foreground">
+                        <p className="truncate text-sm text-muted-foreground">
                           {thread.subtitle}
                         </p>
                       ) : null}
                       <div className="mt-1 flex items-center gap-2">
-                        <p className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
+                        <p className="min-w-0 flex-1 truncate text-[0.9375rem] text-muted-foreground">
                           {thread.lastMessageText || "Conversa iniciada"}
                         </p>
                         {thread.unreadCount > 0 ? (
-                          <span className="inline-flex min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-[0.65rem] font-semibold text-primary-foreground">
+                          <span className="inline-flex min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-[0.8125rem] font-semibold text-primary-foreground">
                             {thread.unreadCount}
                           </span>
                         ) : null}
@@ -469,7 +463,7 @@ export function MessagingInboxScreen({ providers, activeProfile, sessionLoading 
             </div>
           ) : (
             <>
-              <header className="flex min-h-16 items-center gap-3 border-b px-4">
+              <header className="flex min-h-16 items-center gap-3 border-b px-2 md:px-4">
                 <Button
                   type="button"
                   variant="ghost"
@@ -478,7 +472,7 @@ export function MessagingInboxScreen({ providers, activeProfile, sessionLoading 
                   onClick={() => navigate(messagingRoutes.inbox())}
                   aria-label="Voltar para conversas"
                 >
-                  <ArrowLeft className="h-4 w-4" />
+                  <ArrowLeft className="h-6 w-6" aria-hidden="true" />
                 </Button>
                 <Avatar className="h-9 w-9">
                   <AvatarImage
@@ -492,10 +486,10 @@ export function MessagingInboxScreen({ providers, activeProfile, sessionLoading 
                   </AvatarFallback>
                 </Avatar>
                 <div className="min-w-0">
-                  <h2 className="break-words text-sm font-semibold">
+                  <h2 className="break-words font-semibold">
                     {selectedThread?.title ?? "Conversa"}
                   </h2>
-                  <p className="truncate text-xs text-muted-foreground">
+                  <p className="truncate text-sm text-muted-foreground">
                     {selectedThread?.subtitle ?? "Mensagem privada"}
                   </p>
                 </div>
@@ -538,9 +532,9 @@ export function MessagingInboxScreen({ providers, activeProfile, sessionLoading 
                         >
                           <div
                             className={cn(
-                              "max-w-[82%] rounded-2xl px-3 py-2 text-sm",
+                              "max-w-[82%] rounded-2xl px-3.5 py-2",
                               own
-                                ? "bg-primary/10 text-foreground"
+                                ? "bg-accent text-foreground"
                                 : "bg-muted",
                             )}
                           >
@@ -549,7 +543,7 @@ export function MessagingInboxScreen({ providers, activeProfile, sessionLoading 
                                 ? "Mensagem removida"
                                 : message.body}
                             </p>
-                            <p className="mt-1 text-[0.65rem] text-muted-foreground">
+                            <p className="mt-1 text-[0.8125rem] text-muted-foreground">
                               {formatTimestamp(message.createdAt)}
                             </p>
                           </div>
@@ -585,7 +579,7 @@ export function MessagingInboxScreen({ providers, activeProfile, sessionLoading 
                     value={draft}
                     onChange={(event) => setDraft(event.target.value)}
                     placeholder="Escreva uma mensagem"
-                    rows={2}
+                    rows={1}
                     className="messaging-inbox__draft"
                     maxLength={4000}
                     disabled={
@@ -599,6 +593,7 @@ export function MessagingInboxScreen({ providers, activeProfile, sessionLoading 
                   <Button
                     type="submit"
                     size="icon"
+                    className="rounded-full"
                     disabled={
                       sending || threadLoading ||
                       !draft.trim() ||
@@ -611,11 +606,10 @@ export function MessagingInboxScreen({ providers, activeProfile, sessionLoading 
                     {sending ? (
                       <Loader2 className="h-4 w-4 animate-spin" />
                     ) : (
-                      <Send className="h-4 w-4" />
+                      <Send className="h-5 w-5" aria-hidden="true" />
                     )}
                   </Button>
                 </div>
-                <p className="mx-auto mt-2 max-w-3xl text-xs text-muted-foreground">Mensagens de texto · anexos ainda não disponíveis.</p>
               </form>
             </>
           )}

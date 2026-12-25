@@ -359,7 +359,7 @@ export default function AceiteTermosPage() {
                 <Link
                   to={oauthRetryPath}
                   onClick={clearFailedOAuthJourney}
-                  className="flex h-12 w-full items-center justify-center rounded-xl bg-territory-sun text-[14px] font-semibold text-territory-sun-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+                  className="flex h-12 w-full items-center justify-center rounded-xl bg-territory-brand text-[14px] font-semibold text-territory-on-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
                 >
                   {journeyIntent === AUTH_JOURNEY_INTENTS.signup
                     ? "Voltar para criar conta"
@@ -378,7 +378,7 @@ export default function AceiteTermosPage() {
                 </div>
                 <Link
                   to={loginPath}
-                  className="flex h-12 w-full items-center justify-center rounded-xl bg-territory-sun text-[14px] font-semibold text-territory-sun-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+                  className="flex h-12 w-full items-center justify-center rounded-xl bg-territory-brand text-[14px] font-semibold text-territory-on-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
                 >
                   Voltar para entrar
                 </Link>
@@ -404,7 +404,7 @@ export default function AceiteTermosPage() {
                     setState("checking");
                     setConsentCheckAttempt((attempt) => attempt + 1);
                   }}
-                  className="h-12 w-full rounded-xl bg-territory-sun text-[14px] font-semibold text-territory-sun-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+                  className="h-12 w-full rounded-xl bg-territory-brand text-[14px] font-semibold text-territory-on-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
                 >
                   Tentar verificar novamente
                 </button>
@@ -420,7 +420,7 @@ export default function AceiteTermosPage() {
                       checked={accepted}
                       onCheckedChange={(checked) => setAccepted(checked === true)}
                       disabled={submitting}
-                      className="mt-0.5 h-5 w-5 rounded-[3px] border-territory-brand"
+                      className="mt-0.5 h-5 min-h-0 w-5 min-w-0 rounded-[5px] border-territory-brand"
                     />
                     <Label
                       htmlFor="terms-acceptance"
@@ -457,7 +457,7 @@ export default function AceiteTermosPage() {
                   type="button"
                   disabled={!accepted || submitting}
                   onClick={() => void handleAccept()}
-                  className="h-12 w-full rounded-xl bg-territory-sun text-[14px] font-semibold text-territory-sun-ink transition-colors hover:bg-territory-sun/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 disabled:cursor-not-allowed disabled:opacity-55"
+                  className="h-12 w-full rounded-xl bg-territory-brand text-[14px] font-semibold text-territory-on-brand transition-colors hover:bg-territory-brand-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 disabled:cursor-not-allowed disabled:opacity-55"
                 >
                   {submitting ? "Registrando…" : "Aceitar e continuar"}
                 </button>

@@ -15,11 +15,11 @@ describe("active account settings visual SSOT", () => {
     ];
 
     for (const source of sources) {
-      expect(source).toContain("text-territory-on-image");
+      expect(source).toContain("text-territory-on-brand");
       expect(source).not.toContain("bg-territory-brand text-primary-foreground");
     }
 
-    expect(sources[2]).toContain("text-territory-on-image/80");
-    expect(sources[2]).not.toContain("text-primary-foreground/80");
+    expect(sources[2]).toContain("text-territory-on-brand/90");
+    expect(sources[2]).not.toContain("text-primary-foreground/90");
   });
 });

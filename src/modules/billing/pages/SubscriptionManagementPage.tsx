@@ -72,7 +72,7 @@ export default function SubscriptionManagementPage() {
               </div>
             </div>
             <div className="flex flex-col gap-3 sm:flex-row">
-              <Button className="bg-territory-sun text-territory-ink hover:bg-territory-sun/90" disabled={openingPortal} onClick={() => void handlePortal()}>
+              <Button className="bg-territory-brand text-territory-on-brand hover:bg-territory-brand-strong" disabled={openingPortal} onClick={() => void handlePortal()}>
                 {openingPortal ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" /> : <ExternalLink className="mr-2 h-4 w-4" aria-hidden="true" />}Gerenciar cobrança
               </Button>
               <Button variant="outline" className="border-territory-border bg-territory-surface text-territory-ink hover:bg-territory-raised" onClick={() => navigate(BILLING_PATHS.pricing)}>Ver planos</Button>

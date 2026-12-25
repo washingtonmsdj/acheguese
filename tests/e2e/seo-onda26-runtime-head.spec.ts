@@ -227,7 +227,7 @@ const BUSINESS_SNAPSHOT = {
     description: "Empresa ficticia declarada para a prova de head da onda 26.",
     canonical: BUSINESS_PATH,
     robots:
-      "index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1",
+      "index, follow",
     schemaType: "LocalBusiness",
     hasLocalBusinessSchema: true,
     hasRestaurantSchema: false,

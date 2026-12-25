@@ -81,17 +81,23 @@ export class EmailDeliveryError extends Error {
  * token and this compiled email projection together.
  */
 const EMAIL_BRAND = {
-  petroleum: '#123E3D',
-  solar: '#F3CB4C',
-  ivory: '#FAFBF7',
-  text: '#203534',
-  textSecondary: '#61736C',
-  surface: '#FFFFFF',
-  border: '#D6DFDA',
-  surfaceRaised: '#F6F8F3',
+  blue: '#0F4FFF',
+  blueSoft: '#A9C0FF',
+  paper: '#FFFFFF',
+  ink: '#161B27',
+  text: '#3D4451',
+  muted: '#575E6B',
+  border: '#DEE1E7',
 } as const;
 
-const EMAIL_FONT_STACK = "'Plus Jakarta Sans', Arial, Helvetica, sans-serif";
+const EMAIL_FONT_STACK = 'Figtree, Arial, Helvetica, sans-serif';
+
+/** A marca em tabela: aparece em qualquer leitor de e-mail, sem imagem externa. */
+function renderEmailMark(): string {
+  const cell = (color: string) =>
+    `<td width="12" height="12" bgcolor="${color}" style="width:12px;height:12px;background-color:${color};border-radius:3px;font-size:1px;line-height:1px">&nbsp;</td>`;
+  return `<table cellpadding="0" cellspacing="2" border="0" role="presentation"><tr>${cell(EMAIL_BRAND.blue)}${cell(EMAIL_BRAND.blueSoft)}</tr><tr>${cell(EMAIL_BRAND.blueSoft)}${cell(EMAIL_BRAND.blue)}</tr></table>`;
+}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -112,7 +118,7 @@ function requireHttpsUrl(value: string): string {
     if (url.protocol !== 'https:') throw new Error('unsupported protocol');
     return url.toString();
   } catch {
-    throw new Error('URL externa invalida para o email');
+    throw new Error('URL externa inválida para o e-mail');
   }
 }
 
@@ -123,7 +129,7 @@ function renderEmailDocument(
 ): string {
   const safeTitle = escapeHtml(title);
   const ctaHtml = cta
-    ? `<table cellpadding="0" cellspacing="0" border="0" role="presentation" style="margin-top:28px"><tr><td bgcolor="${EMAIL_BRAND.petroleum}" align="center" style="background-color:${EMAIL_BRAND.petroleum};border-radius:12px"><a href="${escapeHtml(cta.href)}" style="display:inline-block;padding-top:13px;padding-right:22px;padding-bottom:13px;padding-left:22px;font-family:${EMAIL_FONT_STACK};font-size:15px;line-height:22px;font-weight:700;color:${EMAIL_BRAND.surface};text-decoration:none;border-radius:12px">${escapeHtml(cta.label)}</a></td></tr></table>`
+    ? `<table cellpadding="0" cellspacing="0" border="0" role="presentation" style="margin-top:26px"><tr><td bgcolor="${EMAIL_BRAND.blue}" align="center" style="background-color:${EMAIL_BRAND.blue};border-radius:999px"><a href="${escapeHtml(cta.href)}" style="display:inline-block;padding:14px 28px;font-family:${EMAIL_FONT_STACK};font-size:16px;line-height:22px;font-weight:600;color:${EMAIL_BRAND.paper};text-decoration:none;border-radius:999px">${escapeHtml(cta.label)}</a></td></tr></table>`
     : '';
 
   return `<!DOCTYPE html>
@@ -134,34 +140,26 @@ function renderEmailDocument(
   <meta http-equiv="X-UA-Compatible" content="IE=edge">
   <title>${safeTitle}</title>
 </head>
-<body style="margin:0;background-color:${EMAIL_BRAND.ivory};font-family:${EMAIL_FONT_STACK}">
-  <table width="100%" cellpadding="0" cellspacing="0" border="0" role="presentation" style="width:100%;background-color:${EMAIL_BRAND.ivory}">
+<body style="margin:0;background-color:${EMAIL_BRAND.paper};font-family:${EMAIL_FONT_STACK}">
+  <table width="100%" cellpadding="0" cellspacing="0" border="0" role="presentation" style="width:100%;background-color:${EMAIL_BRAND.paper}">
     <tr>
-      <td align="center" style="padding-top:32px;padding-right:16px;padding-bottom:32px;padding-left:16px">
-        <table width="100%" cellpadding="0" cellspacing="0" border="0" role="presentation" style="width:100%;max-width:600px">
+      <td align="center" style="padding:32px 20px">
+        <table width="100%" cellpadding="0" cellspacing="0" border="0" role="presentation" style="width:100%;max-width:520px">
           <tr>
-            <td bgcolor="${EMAIL_BRAND.petroleum}" style="background-color:${EMAIL_BRAND.petroleum};border-top-left-radius:20px;border-top-right-radius:20px;padding-top:20px;padding-right:28px;padding-bottom:20px;padding-left:28px;font-family:${EMAIL_FONT_STACK};font-size:22px;line-height:28px;font-weight:800;color:${EMAIL_BRAND.ivory};letter-spacing:-0.7px">
-              achegue-se<span style="color:${EMAIL_BRAND.solar}">.</span>
+            <td style="padding-bottom:28px">
+              <table cellpadding="0" cellspacing="0" border="0" role="presentation"><tr><td valign="middle" style="padding-right:8px">${renderEmailMark()}</td><td valign="middle" style="font-family:${EMAIL_FONT_STACK};font-size:21px;line-height:28px;font-weight:500;color:${EMAIL_BRAND.ink};letter-spacing:-0.4px">achegue-se</td></tr></table>
             </td>
           </tr>
           <tr>
-            <td bgcolor="${EMAIL_BRAND.surface}" style="background-color:${EMAIL_BRAND.surface};border-right:1px solid ${EMAIL_BRAND.border};border-left:1px solid ${EMAIL_BRAND.border};padding-top:34px;padding-right:34px;padding-bottom:34px;padding-left:34px;font-family:${EMAIL_FONT_STACK};font-size:15px;line-height:24px;color:${EMAIL_BRAND.text}">
-              <table width="100%" cellpadding="0" cellspacing="0" border="0" role="presentation" style="width:100%;margin-bottom:14px">
-                <tr>
-                  <td width="30" valign="middle" style="width:30px">
-                    <table width="20" cellpadding="0" cellspacing="0" border="0" role="presentation" style="width:20px"><tr><td bgcolor="${EMAIL_BRAND.solar}" style="width:20px;height:5px;border-radius:999px;background-color:${EMAIL_BRAND.solar};font-size:1px;line-height:1px;color:${EMAIL_BRAND.solar}">&nbsp;</td></tr></table>
-                  </td>
-                  <td valign="middle" style="font-family:${EMAIL_FONT_STACK};font-size:11px;line-height:16px;font-weight:700;color:${EMAIL_BRAND.textSecondary};letter-spacing:0.9px;text-transform:uppercase">Achegue-se</td>
-                </tr>
-              </table>
-              <h1 style="margin-top:0;margin-right:0;margin-bottom:18px;margin-left:0;font-family:${EMAIL_FONT_STACK};font-size:26px;line-height:33px;font-weight:800;color:${EMAIL_BRAND.text};letter-spacing:-0.6px">${safeTitle}</h1>
-              <div style="font-family:${EMAIL_FONT_STACK};font-size:15px;line-height:24px;font-weight:400;color:${EMAIL_BRAND.textSecondary}">${bodyHtml}</div>
+            <td>
+              <h1 style="margin:0 0 12px;font-family:${EMAIL_FONT_STACK};font-size:28px;line-height:34px;font-weight:600;color:${EMAIL_BRAND.ink};letter-spacing:-0.5px">${safeTitle}</h1>
+              <div style="font-family:${EMAIL_FONT_STACK};font-size:16px;line-height:25px;color:${EMAIL_BRAND.text}">${bodyHtml}</div>
               ${ctaHtml}
             </td>
           </tr>
           <tr>
-            <td bgcolor="${EMAIL_BRAND.surfaceRaised}" style="background-color:${EMAIL_BRAND.surfaceRaised};border-right:1px solid ${EMAIL_BRAND.border};border-bottom:1px solid ${EMAIL_BRAND.border};border-left:1px solid ${EMAIL_BRAND.border};border-bottom-left-radius:20px;border-bottom-right-radius:20px;padding-top:18px;padding-right:34px;padding-bottom:20px;padding-left:34px;font-family:${EMAIL_FONT_STACK};font-size:12px;line-height:18px;font-weight:500;color:${EMAIL_BRAND.textSecondary}">
-              Achegue-se · acheguese.com.br
+            <td style="padding-top:28px">
+              <table width="100%" cellpadding="0" cellspacing="0" border="0" role="presentation" style="width:100%;border-top:1px solid ${EMAIL_BRAND.border}"><tr><td style="padding-top:16px;font-family:${EMAIL_FONT_STACK};font-size:14px;line-height:20px;color:${EMAIL_BRAND.muted}">O seu bairro inteiro, em um só lugar. acheguese.com.br</td></tr></table>
             </td>
           </tr>
         </table>
@@ -206,7 +204,7 @@ export class EmailService {
       }
       const message =
         (await resolveSupabaseFunctionErrorMessage(error)) ??
-        'Nao foi possivel enviar o email.';
+        'Não foi possível enviar o e-mail.';
       logger.error('Error sending email:', { message });
       throw new EmailDeliveryError(message, { code });
     }
@@ -220,7 +218,7 @@ export class EmailService {
       logger.error('Invalid email delivery acknowledgement', {
         userId: params.userId,
       });
-      throw new Error('Resposta invalida do servico de email.');
+      throw new Error('Resposta inválida do serviço de e-mail.');
     }
 
     return { success: true, emailId: data.emailId };
@@ -347,10 +345,10 @@ export class EmailService {
       subject: 'Bem-vindo ao Achegue-se',
       html: renderEmailDocument(
         'Bem-vindo ao Achegue-se',
-        `<p>Olá, <strong>${safeName}</strong>.</p><p>Sua conta está pronta. Complete seu perfil, escolha seu território e encontre empresas por Busca, Mapa e Perto de mim.</p>`,
+        `<p>Olá, <strong>${safeName}</strong>.</p><p>Sua conta está pronta. Agora encontre empresas do bairro pela Busca, no Mapa ou em Perto de mim.</p>`,
         { label: 'Abrir minha conta', href: accountUrl },
       ),
-      text: `Olá, ${name.trim() || 'tudo bem'}?\n\nSua conta no Achegue-se está pronta.\n\nAcesse: ${accountUrl}`,
+      text: `Olá, ${name.trim() || 'tudo bem'}?\n\nSua conta no Achegue-se está pronta. Agora encontre empresas do bairro pela Busca, no Mapa ou em Perto de mim.\n\nAcesse: ${accountUrl}`,
     };
   }
 

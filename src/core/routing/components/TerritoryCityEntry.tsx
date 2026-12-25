@@ -8,9 +8,7 @@
  */
 
 import { Helmet } from "react-helmet-async";
-import { Link } from "react-router-dom";
-import { AchegueMark } from "@/shared/components/branding/AchegueMark";
-import "@/core/community-feed/styles/communityIdentity.css";
+import { NoticePage } from "@/shared/components/states/NoticePage";
 
 interface TerritoryCityEntryProps {
   cityName: string;
@@ -45,27 +43,13 @@ export function TerritoryCityEntry({
         />
       </Helmet>
 
-      <main tabIndex={-1} data-skip-target className="community-scope min-h-[100dvh] bg-territory-surface">
-        <div className="mx-auto flex w-[min(100%_-_2rem,34rem)] flex-col gap-5 py-8">
-          <Link to="/" className="flex min-h-11 items-center gap-2 text-xl font-medium" aria-label="Achegue-se — início">
-            <AchegueMark className="h-7 w-7 fill-territory-brand" />
-            achegue-se
-          </Link>
-          <h1 className="mt-6 text-balance text-territory-ink text-[2rem] font-semibold leading-[1.12] tracking-[-0.02em]">
-            Por enquanto, {communityTarget}.
-          </h1>
-          <p className="text-territory-muted-strong">
-            O Achegue-se começou por um território só: {memberList}. Os outros
-            bairros de {cityName} entram aos poucos.
-          </p>
-          <Link
-            to={communityPath}
-            className="flex min-h-12 items-center justify-center rounded-full bg-territory-brand px-6 py-3 text-center font-semibold !text-[hsl(var(--on-brand))] hover:bg-territory-brand-strong"
-          >
-            Ir para {communityTarget}
-          </Link>
-        </div>
-      </main>
+      <NoticePage
+        title={`Por enquanto, ${communityTarget}.`}
+        primary={{ label: `Ir para ${communityTarget}`, to: communityPath }}
+      >
+        O Achegue-se começou por um território só: {memberList}. Os outros
+        bairros de {cityName} entram aos poucos.
+      </NoticePage>
     </>
   );
 }

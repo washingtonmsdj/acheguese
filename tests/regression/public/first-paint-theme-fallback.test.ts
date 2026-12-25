@@ -87,15 +87,10 @@ describe("refresh first paint", () => {
     const themeInit = read("public/theme-init.js");
     const themeHook = read("src/shared/hooks/useTheme.ts");
     const css = read("src/index.css");
-    const homeCss = read("src/app/pages/TerritoryEntryPage.css");
     expect(themeInit).toContain('window.matchMedia("(prefers-color-scheme: dark)")');
     expect(themeHook).toContain('window.matchMedia("(prefers-color-scheme: dark)")');
     expect(themeHook).toContain("userChoseRef");
     expect(css).toContain(".dark {");
-    expect(css).toContain("--territory-canvas: 178 32% 8%");
     expect(css).toContain("color-scheme: dark");
-    expect(homeCss).not.toContain("right: -1.15rem");
-    expect(homeCss).not.toContain("right: -0.65rem");
-    expect(homeCss).toContain("@media (forced-colors: active)");
   });
 });

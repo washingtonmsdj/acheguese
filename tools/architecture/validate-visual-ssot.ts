@@ -6,11 +6,14 @@ import path from "node:path";
 const ROOT = process.cwd();
 
 const CANONICAL_BRAND_TOKENS = [
-  '--brand-petroleum: 178.636 55% 15.686%; /* #123E3D */',
-  '--brand-solar: 45.629 87.435% 62.549%; /* #F3CB4C */',
-  '--brand-surface: 75 33.333% 97.647%; /* #FAFBF7 */',
-  '--brand-text: 177.143 24.706% 16.667%; /* #203534 */',
-  '--brand-text-secondary: 156.667 8.491% 38%;',
+  '--territory-canvas: 0 0% 100%;',
+  '--territory-ink: 222 28% 12%;',
+  '--territory-muted: 220 10% 38%;',
+  '--territory-brand: 224 100% 53%;',
+  '--territory-canvas: 222 22% 8%;',
+  '--territory-brand: 222 100% 74%;',
+  '--on-brand:',
+  '--territory-star:',
 ] as const;
 
 const MIGRATED_RUNTIME_FILES = [
@@ -113,21 +116,30 @@ const MIGRATED_RUNTIME_FILES = [
   'src/modules/profile/pages/ContaSegurancaPage.tsx',
   'src/app/pages/PrivacySettingsPage.tsx',
   'src/app/pages/EmailLogsPage.tsx',
-  'src/app/pages/OfflineSettingsPage.tsx',
   'src/app/pages/TermosPage.tsx',
   'src/app/pages/DPOContactPage.tsx',
   'src/app/pages/EmpresasLandingPage.tsx',
-  'src/app/pages/TerritoryEntryPage.tsx',
-  'src/app/pages/TerritoryEntryPage.css',
   'src/app/pages/ComoFuncionaPage.tsx',
-  'src/app/pages/ComoFuncionaPage.css',
+  'src/app/pages/AboutPage.tsx',
+  'src/app/pages/ContactPage.tsx',
+  'src/app/pages/PrivacidadePage.tsx',
+  'src/app/pages/NotFound.tsx',
+  'src/app/components/public/PublicInfoPageShell.tsx',
+  'src/app/components/public/PublicInfoPageShell.css',
+  'src/app/components/navigation/AppPageHeader.tsx',
+  'src/core/navigation/BottomNav.tsx',
+  'src/shared/components/states/NoticePage.tsx',
+  'src/shared/components/branding/NeighborhoodHill.css',
+  'src/core/routing/components/PlaceListPage.tsx',
+  'src/modules/profile/styles/accountPages.css',
+  'src/core/residence/components/residence.css',
+  'src/styles/subjects.css',
   'src/app/components/navigation/PublicBrandHeader.tsx',
   'src/app/pages/TerritoryPortalPage.tsx',
   'src/app/pages/TerritoryPortalPage.css',
   'src/core/maps/pages/MapaTerritorialExplorer.css',
   'src/app/pages/MapaPage.tsx',
   'src/app/pages/BuscaPage.tsx',
-  'src/app/pages/BuscarPage.tsx',
   'src/app/pages/NearbyPage.tsx',
   'src/core/nearby/pages/NearbyPage.tsx',
   'src/core/nearby/components/NearbyMiniMap.tsx',
@@ -202,7 +214,8 @@ const LEGACY_BUSINESS_PRIMITIVE_RE =
 const LEGACY_BUSINESS_GENERIC_UTILITY_RE =
   /\b(?:text|bg|border|ring)-(?:primary|secondary|border)(?:\/(?:\[[^\]]+\]|\d+))?(?![-\w])/;
 
-const LEGACY_FONT_RE = /(?:DM Sans|Space Grotesk|Manrope|Bricolage Grotesque)/;
+const LEGACY_FONT_RE = /(?:DM Sans|Space Grotesk|Manrope|Bricolage Grotesque|Plus[ +]Jakarta[ +]Sans)/;
+const THIRD_PARTY_FONT_RE = /fonts\.(?:googleapis|gstatic)\.com/;
 const RAW_RUNTIME_COLOR_RE = /(?:#[0-9a-fA-F]{3,8}\b|\brgba?\s*\()/;
 const NON_SEMANTIC_STATUS_COLOR_RE = /\b(?:text|bg|border)-(?:blue|cyan|teal|emerald|green|lime|rose|red|amber|yellow|slate|gray)-\d{2,3}(?:\/\d+)?\b/;
 const NON_SEMANTIC_PALETTE_COLOR_RE = /\b(?:text|bg|border|from|via|to)-(?:orange|emerald|green|lime|rose|red|pink|sky|cyan|violet|purple|amber|yellow|teal|blue)-\d{2,3}(?:\/\d+)?\b/;
@@ -213,7 +226,6 @@ const SEMANTIC_STATUS_RUNTIME_FILES = new Set([
   'src/modules/profile/pages/ContaSegurancaPage.tsx',
   'src/app/pages/PrivacySettingsPage.tsx',
   'src/app/pages/EmailLogsPage.tsx',
-  'src/app/pages/OfflineSettingsPage.tsx',
   'src/app/pages/TermosPage.tsx',
   'src/app/pages/DPOContactPage.tsx',
 ]);
@@ -227,15 +239,19 @@ const ARBITRARY_TAILWIND_WEIGHT_RE = /font-\[(\d{3})\]/g;
 const APPROVED_FONT_WEIGHTS = new Set(['400', '500', '600', '700', '800']);
 
 const EMAIL_BRAND_HEX = new Set([
-  '#123E3D',
-  '#F3CB4C',
-  '#FAFBF7',
-  '#203534',
-  '#61736C',
+  '#0F4FFF',
+  '#A9C0FF',
+  '#161B27',
+  '#3D4451',
+  '#575E6B',
+  '#DEE1E7',
   '#FFFFFF',
-  '#D6DFDA',
-  '#F6F8F3',
 ]);
+const AUTH_EMAIL_TEMPLATES = [
+  'supabase/templates/confirmation.html',
+  'supabase/templates/recovery.html',
+  'supabase/templates/email-change.html',
+] as const;
 
 function readRequired(relative: string, violations: string[]): string {
   const absolute = path.join(ROOT, relative);
@@ -322,7 +338,7 @@ function main(): void {
     'src/index.css',
     indexCss,
     [
-      '--font-sans: "Plus Jakarta Sans", Arial, Helvetica, sans-serif;',
+      '--font-sans: "Figtree", Arial, Helvetica, sans-serif;',
       '--font-heading: var(--font-sans);',
       '--territory-raised: var(--territory-surface-raised);',
     ],
@@ -353,15 +369,15 @@ function main(): void {
     [
       'class="light" data-theme-storage-key="acheguese-theme"',
       '<script src="/theme-init.js" data-theme-bootstrap></script>',
-      'family=Plus+Jakarta+Sans:wght@400;500;600;700;800',
       '<meta name="theme-color" media="(prefers-color-scheme: light)" content="#FFFFFF"',
       '<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#101319"',
     ],
     violations,
   );
-  if (LEGACY_FONT_RE.test(indexHtml)) {
-    violations.push('index.html: legacy font family found in the global font loader.');
+  if (LEGACY_FONT_RE.test(indexHtml) || THIRD_PARTY_FONT_RE.test(indexHtml)) {
+    violations.push('index.html: the identity font is self-hosted; remove the external font.');
   }
+  readRequired('src/styles/fonts/figtree-latin.woff2', violations);
 
   const themeBootstrap = readRequired('public/theme-init.js', violations);
   requireIncludes(
@@ -457,7 +473,7 @@ function main(): void {
     }
     if (LEGACY_FONT_RE.test(content)) {
       violations.push(
-        `${relative}: legacy font found in an active MVP visual root; use the canonical Plus Jakarta Sans SSOT.`,
+        `${relative}: legacy font found in an active MVP visual root; use the canonical Figtree SSOT.`,
       );
     }
     validateApprovedFontWeights(relative, content, violations);
@@ -480,7 +496,7 @@ function main(): void {
       );
     }
     if (LEGACY_FONT_RE.test(content)) {
-      violations.push(`${relative}: legacy font found after Plus Jakarta Sans migration.`);
+      violations.push(`${relative}: legacy font found; the identity uses Figtree.`);
     }
     if (
       (isBusinessManagementSurface ||
@@ -524,26 +540,18 @@ function main(): void {
     validateApprovedFontWeights(relative, content, violations);
   }
 
-  const authEmail = readRequired('supabase/templates/confirmation.html', violations);
-  requireIncludes(
-    'supabase/templates/confirmation.html',
-    authEmail,
-    [
-      "font-family:'Plus Jakarta Sans', Arial, Helvetica, sans-serif",
-      '{{ .ConfirmationURL }}',
-      '#123E3D',
-      '#F3CB4C',
-      '#FAFBF7',
-      '#203534',
-      '#61736C',
-    ],
-    violations,
-  );
-  for (const color of findHexColors(authEmail)) {
-    if (!EMAIL_BRAND_HEX.has(color.toUpperCase())) {
-      violations.push(
-        `supabase/templates/confirmation.html: non-canonical email color ${color}.`,
-      );
+  for (const template of AUTH_EMAIL_TEMPLATES) {
+    const authEmail = readRequired(template, violations);
+    requireIncludes(
+      template,
+      authEmail,
+      ['Figtree, Arial, Helvetica, sans-serif', '{{ .ConfirmationURL }}', '#0F4FFF', '#161B27'],
+      violations,
+    );
+    for (const color of findHexColors(authEmail)) {
+      if (!EMAIL_BRAND_HEX.has(color.toUpperCase())) {
+        violations.push(`${template}: non-canonical email color ${color}.`);
+      }
     }
   }
 
@@ -555,12 +563,12 @@ function main(): void {
     'src/core/notifications/services/EmailService.ts',
     emailService,
     [
-      "const EMAIL_FONT_STACK = \"'Plus Jakarta Sans', Arial, Helvetica, sans-serif\";",
-      "petroleum: '#123E3D'",
-      "solar: '#F3CB4C'",
-      "ivory: '#FAFBF7'",
-      "text: '#203534'",
-      "textSecondary: '#61736C'",
+      "const EMAIL_FONT_STACK = 'Figtree, Arial, Helvetica, sans-serif';",
+      "blue: '#0F4FFF'",
+      "blueSoft: '#A9C0FF'",
+      "ink: '#161B27'",
+      "text: '#3D4451'",
+      "muted: '#575E6B'",
     ],
     violations,
   );

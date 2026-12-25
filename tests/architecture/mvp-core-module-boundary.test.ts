@@ -10,12 +10,10 @@ describe("MVP core module boundary", () => {
   const platformRegistry = read("src/app/config/platformCapabilityRegistry.ts");
   const nearbyProviderScope = read("src/app/config/nearbyProviderScope.ts");
   const searchProviderScope = read("src/app/config/searchProviderScope.ts");
-  const aiSearchIntentScope = read("src/app/config/aiSearchIntentScope.ts");
   const aiOrchestrator = read(
     "src/core/ai/orchestrator/AIOrchestratorService.ts",
   );
   const aiSearchHook = read("src/core/ai/hooks/useAISearch.ts");
-  const assistedSearchPage = read("src/app/pages/BuscarPage.tsx");
   const nearbyRouteWrapper = read("src/app/pages/NearbyPage.tsx");
   const mapLayerProviderScope = read("src/app/config/mapLayerProviderScope.ts");
   const mapRouteWrapper = read("src/app/pages/MapaPage.tsx");
@@ -34,7 +32,6 @@ describe("MVP core module boundary", () => {
   const launchScope = read("src/app/config/launchScope.ts");
   const presentationModules = read("src/app/config/modules.ts");
   const domainMapping = read("docs/02-domain/DOMAIN-MAPPING.md");
-  const entry = read("src/app/pages/TerritoryEntryPage.tsx");
   const rootEntry = read("src/app/routes/RootRouteEntry.tsx");
   const home = read("src/app/pages/TerritoryHomePage.tsx");
   const howItWorks = read("src/app/pages/ComoFuncionaPage.tsx");
@@ -49,7 +46,7 @@ describe("MVP core module boundary", () => {
   const mapBusinessAdapter = read("src/core/maps/services/MapBusinessLayerRuntimeService.ts");
   const map = read("src/core/maps/pages/MapaPageV4.tsx");
   const nearby = read("src/core/nearby/pages/NearbyPage.tsx");
-  const sidebar = read("src/app/components/navigation/AppSidebar.tsx");
+  const pageHeader = read("src/app/components/navigation/AppPageHeader.tsx");
   const territoryNavigation = read(
     "src/core/navigation/territoryNavigationModes.ts",
   );
@@ -190,18 +187,6 @@ describe("MVP core module boundary", () => {
     expect(rootEntry).not.toContain("três módulos ativos do produto");
   });
 
-  it("keeps the public entry pointed only at the MVP core", () => {
-    expect(entry).toContain("launchBusinessUrl");
-    expect(entry).toContain("launchMapUrl");
-    expect(entry).toContain("launchNearbyUrl");
-    expect(entry).toContain("launchSearchUrl");
-    expect(entry).not.toContain("LAUNCH_URLS.community");
-    expect(entry).not.toContain("/indicar-comunidade");
-    expect(entry).not.toContain("serviços e histórias");
-    expect(entry).toContain("buildLoginPath(ACCOUNT_PATHS.home)");
-    expect(entry).not.toContain('const ACCOUNT_PATH = "/conta"');
-  });
-
   it("keeps institutional product copy aligned with Business plus active platform capabilities", () => {
     expect(howItWorks).toContain('title: "Empresas"');
     expect(howItWorks).toContain('title: "Mapa"');
@@ -313,18 +298,6 @@ describe("MVP core module boundary", () => {
     expect(aiOrchestrator).not.toContain("isLaunchSurfaceEnabled");
     expect(aiOrchestrator).toContain("input.allowedIntentTypes");
     expect(aiSearchHook).toContain("allowedIntentTypes");
-    expect(aiSearchIntentScope).toContain(
-      'isPlatformCapabilityEnabled("search")',
-    );
-    expect(aiSearchIntentScope).toContain(
-      "isProductModuleEnabled(INTENT_PRODUCT_MODULE[intentType])",
-    );
-    expect(aiSearchIntentScope).toContain('business_search: "business"');
-    expect(aiSearchIntentScope).toContain('service_search: "services"');
-    expect(assistedSearchPage).toContain("getActiveAISearchIntentTypes()");
-    expect(assistedSearchPage).toContain(
-      "allowedIntentTypes: activeAISearchIntentTypes",
-    );
   });
 
   it("keeps Map horizontal while Business is a lifecycle-scoped layer provider", () => {
@@ -387,7 +360,7 @@ describe("MVP core module boundary", () => {
     }
   });
 
-  it("does not query paused module availability from the active sidebar", () => {
+  it("does not query paused module availability from the active page header", () => {
     for (const forbidden of [
       "useGroupAvailability",
       "communityContext",
@@ -396,7 +369,7 @@ describe("MVP core module boundary", () => {
       "ModuleKey",
       "buildCommunityNavigationModuleUrls",
     ]) {
-      expect(sidebar).not.toContain(forbidden);
+      expect(pageHeader).not.toContain(forbidden);
     }
   });
 

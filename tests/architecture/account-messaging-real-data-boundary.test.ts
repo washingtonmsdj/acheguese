@@ -10,7 +10,7 @@ const platformRegistry = read("src/app/config/platformCapabilityRegistry.ts");
 const messagingRoutes = read("src/core/messaging/routes/messagingRoutes.ts");
 const account = read("src/modules/profile/pages/ContaHubPage.tsx");
 const appUrls = read("src/core/routing/hooks/useAppUrls.ts");
-const appTopbar = read("src/app/components/navigation/AppTopbar.tsx");
+const pageHeader = read("src/app/components/navigation/AppPageHeader.tsx");
 const inbox = read("src/modules/messaging/pages/MensagensPage.tsx");
 const providerRegistry = read(
   "src/core/messaging/providers/messagingProviderRegistry.ts",
@@ -62,12 +62,12 @@ describe("account and horizontal messaging real-data boundary", () => {
   });
 
   it("keeps the global Messaging action lifecycle-owned", () => {
-    expect(appTopbar).toContain(
+    expect(pageHeader).toContain(
       'const showMessages = isPlatformCapabilityEnabled("messaging")',
     );
-    expect(appTopbar).not.toContain("isLaunchSurfaceEnabled");
-    expect(appTopbar).not.toContain('"communityCommunication"');
-    expect(appTopbar).toContain("to={appUrls.messages}");
+    expect(pageHeader).not.toContain("isLaunchSurfaceEnabled");
+    expect(pageHeader).not.toContain('"communityCommunication"');
+    expect(pageHeader).toContain("to={appUrls.messages}");
   });
 
   it("keeps the active global Inbox provider-based instead of Business-owned", () => {

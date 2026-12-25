@@ -25,7 +25,7 @@ const ACTION_BUTTON_TONES: Record<ActionButtonTone, ActionButtonToneStyles> = {
   },
   success: {
     solid:
-      'border-territory-success/40 bg-territory-success text-territory-on-image hover:bg-territory-success/90',
+      'border-territory-success/40 bg-territory-success text-territory-on-status hover:bg-territory-success/90',
     softActive:
       'border-territory-success/35 bg-territory-success/12 text-territory-success',
     softIdle:
@@ -35,7 +35,7 @@ const ACTION_BUTTON_TONES: Record<ActionButtonTone, ActionButtonToneStyles> = {
   },
   info: {
     solid:
-      'border-territory-info/40 bg-territory-info text-territory-on-image hover:bg-territory-info/90',
+      'border-territory-info/40 bg-territory-info text-territory-on-status hover:bg-territory-info/90',
     softActive:
       'border-territory-info/35 bg-territory-info/12 text-territory-info',
     softIdle:

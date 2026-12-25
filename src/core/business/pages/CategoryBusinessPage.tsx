@@ -1,25 +1,23 @@
 /**
- * CategoryBusinessPage — Listagem de empresas por categoria (niche-aware)
- *
- * ✅ Filtros específicos por nicho (restaurante ≠ saúde ≠ educação)
- * ✅ Status aberto/fechado em tempo real
- * ✅ Usa BusinessService (SSOT) via useBusinessList
- * ✅ Integração territorial
- * ✅ Infinite scroll
- * ✅ Responsivo + dark theme
+ * CategoryBusinessPage: empresas de uma categoria no território, com os filtros
+ * que fazem sentido para ela.
  */
 
 import { useMemo, useState, useCallback } from "react";
-import { useNavigate, useParams } from "react-router-dom";
-import { motion, AnimatePresence } from "framer-motion";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import {
-  ArrowLeft, Search, X, SlidersHorizontal, ChevronDown,
-  Star, MapPin, Clock, Navigation, BadgeCheck, Heart, MessageCircle,
-  Truck, Phone, Store, Loader2, AlertCircle, Locate,
+  ArrowLeft,
+  BadgeCheck,
+  ChevronDown,
+  MessageCircle,
+  Navigation,
+  Phone,
+  Search,
+  Star,
 } from "lucide-react";
-import { Button } from "@/shared/components/ui/button";
-import { Input } from "@/shared/components/ui/input";
-import { Badge } from "@/shared/components/ui/badge";
+import { BusinessTile } from "@/core/business/components/BusinessTile";
+import { NoticePage } from "@/shared/components/states/NoticePage";
+import { getBusinessCategorySubject } from "@/shared/taxonomy/businessCategoryIdentity";
 import { cn } from "@/shared/utils/cn";
 import { extractErrorMessage } from "@/shared/utils/friendlyError";
 import { buildTelUrl, buildWhatsAppUrl, openContactUrl } from "@/shared/utils/contactLinks";
@@ -33,7 +31,6 @@ import { resolveOpenNow } from "@/core/business/utils/openingHoursHelpers";
 import { formatDistance } from "@/shared/utils/geolocation";
 import { openSafeExternalUrl } from "@/shared/utils/safeRedirect";
 import { useTerritoryLabels, getCategoryDescription } from "@/core/location/hooks/useTerritoryLabels";
-import type { CategoryConfig, FilterOption } from "@/core/business/config/categoryFilters";
 import type { Business } from "@/core/business/types/Business";
 import type { ResolvedTerritory } from "@/core/routing/hooks/useResolveTerritoryFromUrl";
 
@@ -42,28 +39,11 @@ interface CategoryBusinessPageProps {
   activeMemberIds?: string[];
 }
 
-// ── Skeleton ─────────────────────────────────────────────────────────
-function CardSkeleton() {
-  return (
-    <div className="overflow-hidden rounded-xl bg-territory-surface border border-territory-border animate-pulse">
-      <div className="h-36 bg-territory-raised/50" />
-      <div className="p-4 space-y-3">
-        <div className="flex gap-3">
-          <div className="w-12 h-12 rounded-xl bg-territory-raised" />
-          <div className="flex-1 space-y-2">
-            <div className="h-4 bg-territory-raised rounded w-3/4" />
-            <div className="h-3 bg-territory-raised rounded w-1/2" />
-          </div>
-        </div>
-        <div className="h-3 bg-territory-raised rounded w-1/3" />
-        <div className="flex gap-2">
-          <div className="h-8 bg-territory-raised rounded flex-1" />
-          <div className="h-8 bg-territory-raised rounded flex-1" />
-        </div>
-      </div>
-    </div>
-  );
-}
+const CHIP_CLASS =
+  "inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full border border-territory-border bg-territory-surface px-4 text-[0.9375rem] font-medium text-territory-ink aria-pressed:border-transparent aria-pressed:bg-[hsl(var(--accent))] aria-pressed:text-territory-brand disabled:opacity-60";
+const LIST_CLASS = "m-0 mt-1 list-none gap-x-8 p-0 md:grid md:grid-cols-2";
+const CONTACT_CLASS =
+  "h-11 w-11 shrink-0 rounded-full text-territory-muted-strong hover:bg-territory-raised";
 
 // ── Main Page Component ──────────────────────────────────────────────
 export default function CategoryBusinessPage({
@@ -84,7 +64,6 @@ export default function CategoryBusinessPage({
     loading: positionLoading,
     error: positionError,
     isAvailable: gpsAvailable,
-    hasPermission: gpsPermission,
   } = useUserPosition();
 
   // Resolve niche config
@@ -96,7 +75,6 @@ export default function CategoryBusinessPage({
   const [searchQuery, setSearchQuery] = useState("");
   const [activeFilterKeys, setActiveFilterKeys] = useState<Set<string>>(new Set());
   const [sortBy, setSortBy] = useState("rating");
-  const [showFilters, setShowFilters] = useState(false);
   const [nearbyFilterActive, setNearbyFilterActive] = useState(false);
 
   // Fetch businesses for this category
@@ -136,9 +114,6 @@ export default function CategoryBusinessPage({
           break;
         case "verified":
           result = result.filter((b) => b.is_verified);
-          break;
-        case "premium":
-          result = result.filter((b) => b.is_premium);
           break;
         case "delivery":
           result = result.filter((b) => b.tem_delivery);
@@ -221,458 +196,278 @@ export default function CategoryBusinessPage({
   // ── Fallback if unknown category ───────────────────────────────────
   if (!config) {
     return (
-      <div className="min-h-screen bg-territory-canvas flex items-center justify-center p-4">
-        <div className="text-center">
-          <Store className="h-16 w-16 text-territory-muted mx-auto mb-4" />
-          <h1 className="text-2xl font-bold text-territory-ink mb-2">Categoria não encontrada</h1>
-          <p className="text-territory-muted mb-4">A categoria "{categorySlug}" não existe.</p>
-          <Button onClick={() => navigate(businessUrls.list)} variant="outline" className="border-territory-border bg-territory-surface text-territory-ink hover:bg-territory-raised">Voltar</Button>
-        </div>
-      </div>
+      <NoticePage
+        title="Categoria não encontrada"
+        primary={{ label: "Ver todas as empresas", to: businessUrls.list }}
+      >
+        Esse endereço não corresponde a nenhuma categoria.
+      </NoticePage>
     );
   }
 
   const Icon = config.icon;
-  const hasActiveFilters = activeFilterKeys.size > 0 || searchQuery.trim().length > 0;
+  const hasActiveFilters =
+    activeFilterKeys.size > 0 || searchQuery.trim().length > 0;
+  const showDistance = nearbyFilterActive && Boolean(userPosition);
 
   return (
-    <div className="min-h-screen bg-territory-canvas text-territory-ink flex flex-col">
-      {/* ── HERO HEADER ──────────────────────────────────────────── */}
-      <section className="relative border-b border-territory-border bg-gradient-to-br from-territory-brand/10 via-territory-surface to-territory-sun/10">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 md:py-10">
-          {/* Back button */}
-          <button
-            onClick={() => navigate(businessUrls.list)}
-            className="flex items-center gap-1.5 text-territory-muted hover:text-territory-ink transition-colors mb-4 text-sm"
-          >
-            <ArrowLeft className="h-4 w-4" /> Voltar
-          </button>
+    <main className="mx-auto w-[min(100%_-_2rem,60rem)] bg-territory-canvas pb-10 pt-2 text-territory-ink">
+      <Link
+        to={businessUrls.list}
+        className="inline-flex min-h-11 items-center gap-2 text-territory-muted-strong"
+      >
+        <ArrowLeft className="h-5 w-5" aria-hidden="true" /> Empresas
+      </Link>
 
-          <div className="flex items-center gap-4">
-            <div className="rounded-2xl border border-territory-border bg-territory-brand/10 p-3 md:p-4">
-              <Icon className="h-7 w-7 text-territory-brand md:h-9 md:w-9" />
-            </div>
-            <div>
-              <h1 className="text-2xl md:text-3xl font-bold text-territory-ink font-heading">
-                {config.labelPlural}
-              </h1>
-              <p className="text-sm text-territory-muted mt-1 max-w-lg">
-                {getCategoryDescription(config.description, resolved)}
-              </p>
-            </div>
-          </div>
-
-          {/* Search */}
-          <div className="mt-5 max-w-xl relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-territory-muted pointer-events-none" />
-            <Input
-              type="search"
-              placeholder={`Buscar em ${config.labelPlural.toLowerCase()}...`}
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="pl-10 pr-10 h-11 bg-territory-surface border-territory-border text-territory-ink placeholder:text-territory-muted rounded-lg"
-            />
-            {searchQuery && (
-              <button
-                onClick={() => setSearchQuery("")}
-                className="absolute right-3 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-territory-raised flex items-center justify-center hover:bg-territory-raised/80 transition-colors"
-              >
-                <X className="w-3.5 h-3.5 text-territory-muted" />
-              </button>
-            )}
-          </div>
-        </div>
-      </section>
-
-      {/* ── FILTERS BAR ──────────────────────────────────────────── */}
-      <div className="sticky top-0 z-40 bg-territory-surface/95 backdrop-blur-lg border-b border-territory-border">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3">
-          {/* Filter chips (scrollable) */}
-          <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-hide">
-            {/* Perto de mim button */}
-            {gpsAvailable && (
-              <button
-                onClick={() => {
-                  if (!userPosition && !positionLoading) {
-                    requestPosition();
-                  }
-                  setNearbyFilterActive(!nearbyFilterActive);
-                }}
-                disabled={positionLoading}
-                className={cn(
-                  "flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition-all shrink-0 border",
-                  nearbyFilterActive && userPosition
-                    ? "bg-territory-brand text-territory-on-image border-territory-brand shadow-md"
-                    : "bg-territory-surface border-territory-border text-territory-muted hover:border-territory-brand/40 hover:text-territory-brand",
-                  positionLoading && "opacity-50 cursor-wait"
-                )}
-              >
-                {positionLoading ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                ) : (
-                  <Locate className="h-3.5 w-3.5" />
-                )}
-                Perto de mim
-                {nearbyFilterActive && userPosition && <X className="h-3 w-3 ml-0.5" />}
-              </button>
-            )}
-            
-            {/* Toggle filters panel */}
-            <button
-              onClick={() => setShowFilters(!showFilters)}
-              className={cn(
-                "flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-medium border transition-all shrink-0",
-                showFilters
-                  ? "bg-territory-brand/10 border-territory-brand/30 text-territory-brand"
-                  : "bg-territory-raised border-territory-border text-territory-muted hover:border-territory-brand/30"
-              )}
-            >
-              <SlidersHorizontal className="h-3.5 w-3.5" />
-              Filtros
-              {activeFilterKeys.size > 0 && (
-                <span className="bg-territory-brand text-territory-on-image text-[10px] font-bold rounded-full h-4 w-4 flex items-center justify-center">
-                  {activeFilterKeys.size}
-                </span>
-              )}
-            </button>
-
-            {/* Quick filter chips */}
-            {config.filters.map((filter) => {
-              const FilterIcon = filter.icon;
-              const isActive = activeFilterKeys.has(filter.filterKey);
-              return (
-                <button
-                  key={filter.id}
-                  onClick={() => toggleFilter(filter.filterKey)}
-                  className={cn(
-                    "flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition-all shrink-0 border",
-                    isActive
-                      ? "bg-territory-brand text-territory-on-image border-territory-brand shadow-md"
-                      : "bg-territory-surface border-territory-border text-territory-muted hover:border-territory-brand/40 hover:text-territory-brand"
-                  )}
-                >
-                  <FilterIcon className="h-3.5 w-3.5" />
-                  {filter.label}
-                  {isActive && <X className="h-3 w-3 ml-0.5" />}
-                </button>
-              );
-            })}
-          </div>
-          
-          {/* GPS Error Message */}
-          {positionError && nearbyFilterActive && (
-            <div className="mt-2 px-3 py-2 bg-destructive/10 border border-destructive/20 rounded-lg flex items-start gap-2">
-              <AlertCircle className="h-4 w-4 text-destructive flex-shrink-0 mt-0.5" />
-              <div className="flex-1">
-                <p className="text-xs text-destructive font-medium">{positionError}</p>
-                <button
-                  onClick={requestPosition}
-                  className="text-xs text-destructive underline hover:no-underline mt-1"
-                >
-                  Tentar novamente
-                </button>
-              </div>
-            </div>
-          )}
-
-          {/* Expanded filter panel */}
-          <AnimatePresence>
-            {showFilters && (
-              <motion.div
-                initial={{ height: 0, opacity: 0 }}
-                animate={{ height: "auto", opacity: 1 }}
-                exit={{ height: 0, opacity: 0 }}
-                className="overflow-hidden"
-              >
-                <div className="pt-3 pb-1 flex items-center justify-between">
-                  {/* Sort */}
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs text-territory-muted">Ordenar:</span>
-                    <select
-                      value={sortBy}
-                      onChange={(e) => setSortBy(e.target.value)}
-                      className="bg-territory-raised border border-territory-border rounded-lg px-2.5 py-1.5 text-xs text-territory-ink focus:outline-none focus:ring-1 focus:ring-territory-focus"
-                    >
-                      {config.sortOptions.map((opt) => (
-                        <option key={opt.id} value={opt.id}>{opt.label}</option>
-                      ))}
-                    </select>
-                  </div>
-
-                  {hasActiveFilters && (
-                    <Button size="sm" variant="ghost" onClick={clearAllFilters}
-                      className="text-xs text-territory-muted hover:text-territory-ink">
-                      Limpar filtros
-                    </Button>
-                  )}
-                </div>
-              </motion.div>
-            )}
-          </AnimatePresence>
-        </div>
-      </div>
-
-      {/* ── RESULTS COUNT ────────────────────────────────────────── */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 pt-4 pb-2">
-        <p className="text-sm text-territory-muted">
-          {isLoading ? (
-            "Carregando..."
-          ) : (
-            <>
-              <span className="font-semibold text-territory-ink">{filteredBusinesses.length}</span>{" "}
-              {filteredBusinesses.length === 1 ? "resultado" : "resultados"}
-              {hasActiveFilters && " com os filtros aplicados"}
-            </>
-          )}
-        </p>
-      </div>
-
-      {/* ── GRID ─────────────────────────────────────────────────── */}
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 py-4 flex-1 w-full">
-        {/* Loading */}
-        {isLoading && (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {Array.from({ length: 6 }).map((_, i) => <CardSkeleton key={i} />)}
-          </div>
-        )}
-
-        {/* Error */}
-        {isError && (
-          <div className="text-center py-16">
-            <AlertCircle className="h-12 w-12 text-destructive mx-auto mb-4" />
-            <h3 className="text-lg font-bold text-territory-ink mb-2">Erro ao carregar</h3>
-            <p className="text-sm text-territory-muted mb-4">{extractErrorMessage(error, "Tente novamente.")}</p>
-            <Button onClick={() => refetch()} variant="outline" className="border-territory-border bg-territory-surface text-territory-ink hover:bg-territory-raised">Tentar novamente</Button>
-          </div>
-        )}
-
-        {/* Empty */}
-        {!isLoading && !isError && filteredBusinesses.length === 0 && (
-          <div className="text-center py-16">
-            <Icon className="mx-auto mb-4 h-12 w-12 text-territory-brand" />
-            <h3 className="text-lg font-bold text-territory-ink mb-2">Nenhum resultado</h3>
-            <p className="text-sm text-territory-muted mb-4">
-              {hasActiveFilters
-                ? "Nenhuma empresa corresponde aos filtros. Tente ajustar."
-                : `Ainda não há ${config.labelPlural.toLowerCase()} cadastrados ${territoryLabels.emptyContext}.`}
-            </p>
-            {hasActiveFilters && (
-              <Button onClick={clearAllFilters} variant="outline" size="sm" className="border-territory-border bg-territory-surface text-territory-ink hover:bg-territory-raised">Limpar filtros</Button>
-            )}
-          </div>
-        )}
-
-        {/* Business Cards */}
-        {!isLoading && !isError && filteredBusinesses.length > 0 && (
-          <motion.div
-            className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"
-            initial="hidden"
-            animate="visible"
-            variants={{
-              hidden: { opacity: 0 },
-              visible: { opacity: 1, transition: { staggerChildren: 0.04 } },
-            }}
-          >
-            {filteredBusinesses.map((business) => {
-              const openStatus = config.showOpenStatus
-                ? resolveOpenNow(business.horario_funcionamento)
-                : null;
-
-              return (
-                <motion.article
-                  key={business.id}
-                  variants={{ hidden: { opacity: 0, y: 16 }, visible: { opacity: 1, y: 0 } }}
-                  whileHover={{ scale: 1.01 }}
-                  onClick={() => handleBusinessClick(business)}
-                  className="group relative overflow-hidden rounded-xl bg-territory-surface border border-territory-border hover:border-territory-brand/40 hover:shadow-lg transition-all cursor-pointer"
-                  role="article"
-                  aria-label={`${business.name} - ${config.label}`}
-                >
-                  {/* Cover */}
-                  <div className="relative h-36 bg-territory-raised/30 overflow-hidden">
-                    {business.banner_url ? (
-                      <img
-                        src={business.banner_url}
-                        alt={`Capa de ${business.name}`}
-                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                        loading="lazy"
-                      />
-                    ) : (
-                      <div className="w-full h-full flex items-center justify-center">
-                        <div className="flex h-14 w-14 items-center justify-center rounded-full bg-territory-brand/10">
-                          <Icon className="h-7 w-7 text-territory-brand" />
-                        </div>
-                      </div>
-                    )}
-                    <div className="absolute inset-0 bg-gradient-to-t from-territory-image-overlay/50 via-transparent to-transparent" />
-
-                    {/* Badges */}
-                    <div className="absolute top-3 left-3 flex items-center gap-1.5">
-                      {business.is_premium && (
-                        <Badge className="bg-warning text-warning-foreground border-0 text-[10px] font-bold shadow-md">
-                          ⭐ Premium
-                        </Badge>
-                      )}
-                    </div>
-
-                    {/* Open/Closed status */}
-                    {openStatus !== null && (
-                      <div className="absolute bottom-3 left-3">
-                        <Badge className={cn(
-                          "border-0 shadow-md text-[10px] font-semibold",
-                          openStatus
-                            ? "bg-success/90 text-success-foreground"
-                            : "bg-destructive/90 text-destructive-foreground"
-                        )}>
-                          <Clock className="w-3 h-3 mr-1" />
-                          {openStatus ? "Aberto agora" : "Fechado"}
-                        </Badge>
-                      </div>
-                    )}
-
-                    {/* Delivery badge */}
-                    {config.showDeliveryBadge && business.tem_delivery && (
-                      <div className="absolute bottom-3 right-3">
-                        <Badge className="bg-territory-sun/90 text-territory-ink border-0 text-[10px] shadow-md">
-                          <Truck className="w-3 h-3 mr-1" /> Delivery
-                        </Badge>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Content */}
-                  <div className="p-4 space-y-2.5">
-                    {/* Name + verified */}
-                    <div className="flex items-start gap-2.5">
-                      {business.logo_url && (
-                        <img
-                          src={business.logo_url}
-                          alt={`Logo ${business.name}`}
-                          className="w-11 h-11 rounded-xl object-cover border border-territory-border shrink-0"
-                          loading="lazy"
-                        />
-                      )}
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-1.5">
-                          <h3 className="font-bold text-territory-ink truncate group-hover:text-territory-brand transition-colors text-sm">
-                            {business.name}
-                          </h3>
-                          {business.is_verified && (
-                            <BadgeCheck className="w-4 h-4 text-territory-brand shrink-0" />
-                          )}
-                        </div>
-                        {business.subcategoria && (
-                          <p className="text-xs text-territory-muted truncate">{business.subcategoria}</p>
-                        )}
-                      </div>
-                    </div>
-
-                    {/* Rating */}
-                    <div className="flex items-center gap-2">
-                      <div className="flex items-center gap-0.5">
-                        {[...Array(5)].map((_, i) => (
-                          <Star
-                            key={i}
-                            className={cn(
-                              "w-3.5 h-3.5",
-                              i < Math.floor(business.rating) ? "fill-warning text-warning" : "text-territory-border"
-                            )}
-                          />
-                        ))}
-                      </div>
-                      <span className="text-xs font-semibold text-territory-ink">{business.rating.toFixed(1)}</span>
-                      <span className="text-xs text-territory-muted">({business.total_reviews})</span>
-                      {/* Distance badge */}
-                      {business.distance !== null && nearbyFilterActive && (
-                        <Badge variant="secondary" className="border-territory-border bg-territory-raised px-1.5 py-0 ml-auto text-[10px] text-territory-ink">
-                          <Navigation className="w-3 h-3 mr-0.5" />
-                          {formatDistance(business.distance)}
-                        </Badge>
-                      )}
-                    </div>
-
-                    {/* Specialties chips */}
-                    {business.especialidades && business.especialidades.length > 0 && (
-                      <div className="flex gap-1.5 overflow-hidden">
-                        {business.especialidades.slice(0, 3).map((spec) => (
-                          <span
-                            key={spec}
-                            className="text-[10px] bg-territory-raised text-territory-muted-strong px-2 py-0.5 rounded-full border border-territory-border truncate"
-                          >
-                            {spec}
-                          </span>
-                        ))}
-                        {business.especialidades.length > 3 && (
-                          <span className="text-[10px] text-territory-muted">+{business.especialidades.length - 3}</span>
-                        )}
-                      </div>
-                    )}
-
-                    {/* Actions */}
-                    <div className="flex gap-2 pt-1">
-                      {business.whatsapp && (
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          className="flex-1 h-8 text-xs bg-success/10 border-success/30 hover:bg-success/20 text-success"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            const url = buildWhatsAppUrl(business.whatsapp);
-                            if (url) {
-                              openSafeExternalUrl(url, {
-                                context: "category-business-whatsapp",
-                              });
-                            }
-                          }}
-                        >
-                          <MessageCircle className="w-3.5 h-3.5 mr-1" /> WhatsApp
-                        </Button>
-                      )}
-                      {business.phone && (
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          className="flex-1 h-8 border-territory-border bg-territory-surface text-xs text-territory-muted hover:border-territory-brand/30 hover:bg-territory-raised hover:text-territory-brand"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            const url = buildTelUrl(business.phone);
-                            openContactUrl(url);
-                          }}
-                        >
-                          <Phone className="w-3.5 h-3.5 mr-1" /> Ligar
-                        </Button>
-                      )}
-                    </div>
-                  </div>
-                </motion.article>
-              );
-            })}
-          </motion.div>
-        )}
-
-        {/* Infinite scroll trigger */}
-        {hasNextPage && (
-          <div className="py-8 flex justify-center">
-            {isFetchingNextPage ? (
-              <div className="flex items-center gap-2 text-territory-brand">
-                <Loader2 className="w-5 h-5 animate-spin" />
-                <span className="text-sm">Carregando mais...</span>
-              </div>
-            ) : (
-              <Button onClick={() => loadMore()} variant="outline" size="sm" className="border-territory-border bg-territory-surface text-territory-ink hover:bg-territory-raised">
-                Carregar mais
-              </Button>
-            )}
-          </div>
-        )}
-
-        {/* End message */}
-        {!hasNextPage && filteredBusinesses.length > 0 && !isLoading && (
-          <p className="text-center py-8 text-territory-muted text-sm">
-            {territoryLabels.allResultsLabel}
+      <header
+        className="community-type mt-1 flex items-start gap-4"
+        data-subject={getBusinessCategorySubject(config.slug)}
+      >
+        <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-[hsl(var(--type-soft))] text-[hsl(var(--type))]">
+          <Icon className="h-6 w-6" aria-hidden="true" />
+        </span>
+        <div className="min-w-0">
+          <h1 className="mb-0 mt-0 text-territory-ink text-[1.75rem] font-semibold leading-tight tracking-[-0.02em]">
+            {config.labelPlural}
+          </h1>
+          <p className="mb-0 mt-1 text-territory-muted-strong">
+            {getCategoryDescription(config.description, resolved)}
           </p>
-        )}
-      </main>
-    </div>
+        </div>
+      </header>
+
+      <label className="relative mt-5 block">
+        <span className="sr-only">Buscar em {config.labelPlural}</span>
+        <Search
+          className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-territory-muted"
+          aria-hidden="true"
+        />
+        <input
+          type="search"
+          value={searchQuery}
+          onChange={(event) => setSearchQuery(event.target.value)}
+          placeholder={`Buscar em ${config.labelPlural.toLowerCase()}`}
+          className="h-12 w-full rounded-full bg-territory-raised pl-12 pr-4 placeholder:text-territory-muted focus:ring-2 focus:ring-territory-focus"
+        />
+      </label>
+
+      <div
+        className="-mx-4 mt-3 flex gap-2 overflow-x-auto px-4 pb-1 scrollbar-hide"
+        role="group"
+        aria-label="Ordem e filtros"
+      >
+        <label className="relative mb-0 shrink-0">
+          <span className="sr-only">Ordenar</span>
+          <select
+            value={sortBy}
+            disabled={showDistance}
+            onChange={(event) => setSortBy(event.target.value)}
+            className={cn(CHIP_CLASS, "appearance-none pr-10")}
+          >
+            {config.sortOptions.map((option) => (
+              <option key={option.id} value={option.id}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+          <ChevronDown
+            className="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2"
+            aria-hidden="true"
+          />
+        </label>
+        {gpsAvailable ? (
+          <button
+            type="button"
+            aria-pressed={showDistance}
+            disabled={positionLoading}
+            onClick={() => {
+              if (!userPosition && !positionLoading) requestPosition();
+              setNearbyFilterActive(!nearbyFilterActive);
+            }}
+            className={CHIP_CLASS}
+          >
+            <Navigation className="h-4 w-4" aria-hidden="true" />
+            {positionLoading ? "Localizando…" : "Perto de mim"}
+          </button>
+        ) : null}
+        {config.filters.map((filter) => {
+          const FilterIcon = filter.icon;
+          return (
+            <button
+              key={filter.id}
+              type="button"
+              aria-pressed={activeFilterKeys.has(filter.filterKey)}
+              onClick={() => toggleFilter(filter.filterKey)}
+              className={CHIP_CLASS}
+            >
+              <FilterIcon className="h-4 w-4" aria-hidden="true" />
+              {filter.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {positionError && nearbyFilterActive ? (
+        <p className="mb-0 mt-3 text-territory-error" role="alert">
+          {positionError}{" "}
+          <button
+            type="button"
+            onClick={requestPosition}
+            className="font-semibold underline underline-offset-4"
+          >
+            Tentar novamente
+          </button>
+        </p>
+      ) : null}
+
+      <div className="mt-5 flex items-center justify-between gap-3">
+        <h2 className="mb-0 mt-0 text-lg font-semibold" aria-live="polite">
+          {isLoading
+            ? "Procurando…"
+            : filteredBusinesses.length === 1
+              ? "1 empresa"
+              : `${filteredBusinesses.length} empresas`}
+        </h2>
+        {hasActiveFilters ? (
+          <button
+            type="button"
+            onClick={clearAllFilters}
+            className="font-semibold text-territory-brand"
+          >
+            Limpar
+          </button>
+        ) : null}
+      </div>
+
+      {isLoading ? (
+        <ul className={LIST_CLASS} aria-hidden="true">
+          {[0, 1, 2, 3].map((row) => (
+            <li key={row} className="flex min-h-[5.5rem] items-center gap-3.5">
+              <span className="h-16 w-16 animate-pulse rounded-2xl bg-territory-raised motion-reduce:animate-none" />
+              <span className="h-10 flex-1 animate-pulse rounded-xl bg-territory-raised motion-reduce:animate-none" />
+            </li>
+          ))}
+        </ul>
+      ) : isError ? (
+        <div className="py-12 text-center" role="alert">
+          <p className="mb-0 font-semibold">Não foi possível carregar as empresas</p>
+          <p className="mb-0 mt-1 text-territory-muted-strong">
+            {extractErrorMessage(error, "Tente de novo em instantes.")}
+          </p>
+          <button
+            type="button"
+            onClick={() => refetch()}
+            className="mt-4 rounded-full bg-territory-brand px-6 font-semibold text-territory-on-brand"
+          >
+            Tentar novamente
+          </button>
+        </div>
+      ) : filteredBusinesses.length === 0 ? (
+        <div className="py-12 text-center">
+          <p className="mb-0 font-semibold">Nada por aqui ainda</p>
+          <p className="mb-0 mt-1 text-territory-muted-strong">
+            {hasActiveFilters
+              ? "Tente tirar um filtro ou mudar a busca."
+              : `Ainda não há ${config.labelPlural.toLowerCase()} ${territoryLabels.emptyContext}.`}
+          </p>
+        </div>
+      ) : (
+        <ul className={LIST_CLASS}>
+          {filteredBusinesses.map((business) => {
+            const openStatus = config.showOpenStatus
+              ? resolveOpenNow(business.horario_funcionamento)
+              : null;
+            const phoneUrl = buildTelUrl(business.phone);
+            const whatsAppUrl = buildWhatsAppUrl(business.whatsapp);
+            return (
+              <li key={business.id} className="flex min-w-0 items-center">
+                <button
+                  type="button"
+                  onClick={() => handleBusinessClick(business)}
+                  className="min-h-[5.5rem] min-w-0 flex-1 !justify-start gap-3.5 text-left"
+                >
+                  <BusinessTile
+                    category={business.category}
+                    logoUrl={business.logo_url}
+                    className="h-16 w-16 shrink-0 rounded-[1.125rem]"
+                  />
+                  <span className="min-w-0 text-[0.9375rem] leading-snug text-territory-muted">
+                    <span className="block text-base font-medium text-territory-ink">
+                      {business.name}
+                      {business.is_verified ? (
+                        <BadgeCheck
+                          className="ml-1 inline h-4 w-4 align-[-0.125rem] text-territory-brand"
+                          role="img"
+                          aria-label="Empresa verificada"
+                        />
+                      ) : null}
+                    </span>
+                    {business.subcategoria ? (
+                      <span className="block truncate">{business.subcategoria}</span>
+                    ) : null}
+                    <span className="flex flex-wrap gap-x-3">
+                      {openStatus === null ? null : (
+                        <span className={openStatus ? "font-medium text-territory-success" : undefined}>
+                          {openStatus ? "Aberto agora" : "Fechado agora"}
+                        </span>
+                      )}
+                      {business.total_reviews > 0 ? (
+                        <span className="inline-flex items-center gap-1 font-medium text-territory-ink">
+                          <Star className="h-4 w-4 fill-territory-star text-territory-star" aria-hidden="true" />
+                          {business.rating.toFixed(1).replace(".", ",")}
+                          <span className="font-normal text-territory-muted">
+                            ({business.total_reviews})
+                          </span>
+                        </span>
+                      ) : null}
+                      {showDistance && business.distance !== null ? (
+                        <span>{formatDistance(business.distance)}</span>
+                      ) : null}
+                      {config.showDeliveryBadge && business.tem_delivery ? (
+                        <span>Entrega</span>
+                      ) : null}
+                    </span>
+                  </span>
+                </button>
+                {whatsAppUrl ? (
+                  <button
+                    type="button"
+                    className={CONTACT_CLASS}
+                    aria-label={`Chamar ${business.name} no WhatsApp`}
+                    onClick={() =>
+                      openSafeExternalUrl(whatsAppUrl, {
+                        context: "category-business-whatsapp",
+                      })
+                    }
+                  >
+                    <MessageCircle className="h-5 w-5" aria-hidden="true" />
+                  </button>
+                ) : phoneUrl ? (
+                  <button
+                    type="button"
+                    className={CONTACT_CLASS}
+                    aria-label={`Ligar para ${business.name}`}
+                    onClick={() => openContactUrl(phoneUrl)}
+                  >
+                    <Phone className="h-5 w-5" aria-hidden="true" />
+                  </button>
+                ) : null}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+
+      {hasNextPage ? (
+        <button
+          type="button"
+          onClick={() => loadMore()}
+          disabled={isFetchingNextPage}
+          className="mt-4 min-h-12 w-full rounded-full border border-territory-border bg-territory-surface font-semibold sm:w-auto sm:px-8"
+        >
+          {isFetchingNextPage ? "Carregando…" : "Ver mais"}
+        </button>
+      ) : null}
+    </main>
   );
 }

@@ -1,6 +1,6 @@
 {
  "ceilings": {
-  "src/app": 22,
+  "src/app": 21,
   "src/core": 268,
   "src/resto": 21,
   "src/modules/business": 87,
@@ -26,10 +26,6 @@
   },
   {
    "path": "src/app/pages/PreLaunchWaitlist.spec.tsx",
-   "reason": "diagnostics-only"
-  },
-  {
-   "path": "src/app/pages/__tests__/BuscarPage.spec.tsx",
    "reason": "diagnostics-only"
   },
   {

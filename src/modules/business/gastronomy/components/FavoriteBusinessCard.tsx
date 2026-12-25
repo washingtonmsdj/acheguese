@@ -78,7 +78,7 @@ export function FavoriteBusinessCard({ favorite: fav }: FavoriteBusinessCardProp
         <div className="flex items-center justify-between gap-2">
           {fav.business_rating > 0 ? (
             <div className="flex items-center gap-1">
-              <Star className="h-4 w-4 fill-territory-sun text-territory-sun" aria-hidden="true" />
+              <Star className="h-4 w-4 fill-territory-star text-territory-star" aria-hidden="true" />
               <span className="text-sm font-bold">{fav.business_rating.toFixed(1)}</span>
               <span className="text-xs text-territory-muted">
                 ({fav.business_total_reviews})

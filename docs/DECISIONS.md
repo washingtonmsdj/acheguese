@@ -18,7 +18,7 @@
 
 ## D-004 — Nomenclatura canônica de telas
 
-`TerritoryEntryPage · TerritoryHomePage · BuscaPage · ComunidadePage · PostPage · CommunityInterestPage`. “Territory Feed” permanece o conceito de produto; o owner técnico é `ComunidadePage` em `core/community-feed`, sem um segundo arquivo de página. O alias `TerritoryExplorerPage` foi aposentado em 2026-09-09; descoberta ampla pertence a Busca/Mapa, não a uma segunda Home. Superfícies pausadas não mantêm uma página app-level substituta; URL sem owner ativo chega ao `NotFound` canônico. **Ref.:** `06-navigation/NAVIGATION-MAPPING.md`.
+`NordesteHomePage · TerritoryHomePage · BuscaPage · ComunidadePage · PostPage · CommunityInterestPage`. “Territory Feed” permanece o conceito de produto; o owner técnico é `ComunidadePage` em `core/community-feed`, sem um segundo arquivo de página. O alias `TerritoryExplorerPage` foi aposentado em 2026-09-09; descoberta ampla pertence a Busca/Mapa, não a uma segunda Home. Superfícies pausadas não mantêm uma página app-level substituta; URL sem owner ativo chega ao `NotFound` canônico. **Ref.:** `06-navigation/NAVIGATION-MAPPING.md`.
 
 ## D-005 — Voz editorial consistente por superfície ativa
 

@@ -17,9 +17,6 @@ const notificationRoutes = read(
 );
 const searchProviders = read("src/core/search/providers/searchProviders.ts");
 const searchPage = read("src/app/pages/BuscaPage.tsx");
-const publicCitySelector = read(
-  "src/app/components/navigation/PublicCitySelector.tsx",
-);
 const screenMap = read("docs/SCREEN-MAP.md");
 const featureMap = read("docs/FEATURE-MAP.md");
 const homeInventory = read("docs/05-ux/HOME-INVENTORY.md");
@@ -122,11 +119,6 @@ describe("MVP launch-scope alignment", () => {
     expect(searchPage).toContain('isProductModuleEnabled("education")');
     expect(searchPage).not.toContain("@/app/config/launchScope");
     expect(searchPage).not.toContain("isLaunchSurfaceEnabled");
-
-    expect(publicCitySelector).toContain("isProductModuleEnabled(entry.surface)");
-    expect(publicCitySelector).toContain(
-      "isPlatformCapabilityEnabled(entry.surface)",
-    );
   });
 
   it("keeps active documentation aligned with domain/capability lifecycle", () => {

@@ -38,11 +38,11 @@ describe("Business detail content visual SSOT", () => {
     expect(productCard).toContain("territory-action-on-image");
     expect(productCard).toContain("territory-image-overlay");
     expect(productCard).toContain("territory-success");
-    expect(productCard).toContain("territory-sun");
+    expect(productCard).toContain("territory-brand");
 
     expect(nearbyBusinessCard).toContain("territory-action-on-image");
     expect(nearbyBusinessCard).toContain("territory-image-overlay");
-    expect(nearbyBusinessCard).toContain("territory-sun");
+    expect(nearbyBusinessCard).toContain("territory-star");
     expect(nearbyBusinessCard).toContain("shadow-territory-highlight");
 
     expect(photosSection).toContain("territory-action-on-image");

@@ -58,8 +58,8 @@ export function ProfileActiveRideCard({ ride }: ProfileActiveRideCardProps) {
               <Car className="h-5 w-5 text-primary" />
             </div>
             <div className="min-w-0">
-              <p className="text-sm font-semibold text-foreground">Corrida ativa</p>
-              <p className="text-xs text-muted-foreground">
+              <p className="text-sm font-semibold text-territory-ink">Corrida ativa</p>
+              <p className="text-[0.8125rem] text-territory-muted">
                 Resumo operacional da mobilidade
               </p>
             </div>
@@ -71,32 +71,32 @@ export function ProfileActiveRideCard({ ride }: ProfileActiveRideCardProps) {
         </div>
 
         <div className="grid gap-3 sm:grid-cols-2">
-          <div className="rounded-xl border border-border bg-background/70 p-3">
-            <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground mb-1">
+          <div className="rounded-xl bg-territory-raised p-3">
+            <p className="text-[11px] font-medium text-territory-muted mb-1">
               Origem
             </p>
-            <div className="flex items-start gap-2 text-sm text-foreground">
-              <MapPin className="h-4 w-4 mt-0.5 text-muted-foreground shrink-0" />
+            <div className="flex items-start gap-2 text-sm text-territory-ink">
+              <MapPin className="h-4 w-4 mt-0.5 text-territory-muted shrink-0" />
               <span>{origin}</span>
             </div>
           </div>
 
-          <div className="rounded-xl border border-border bg-background/70 p-3">
-            <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground mb-1">
+          <div className="rounded-xl bg-territory-raised p-3">
+            <p className="text-[11px] font-medium text-territory-muted mb-1">
               Destino
             </p>
-            <div className="flex items-start gap-2 text-sm text-foreground">
-              <MapPin className="h-4 w-4 mt-0.5 text-muted-foreground shrink-0" />
+            <div className="flex items-start gap-2 text-sm text-territory-ink">
+              <MapPin className="h-4 w-4 mt-0.5 text-territory-muted shrink-0" />
               <span>{destination}</span>
             </div>
           </div>
         </div>
 
         <div className="flex items-center justify-between gap-3">
-          <div className="text-sm text-muted-foreground">
+          <div className="text-sm text-territory-muted">
             {parseFareMoney(ride.final_price) != null ? (
               <span>
-                Valor estimado: <strong className="text-foreground">{formatBrl(parseFareMoney(ride.final_price) as number)}</strong>
+                Valor estimado: <strong className="text-territory-ink">{formatBrl(parseFareMoney(ride.final_price) as number)}</strong>
               </span>
             ) : (
               <span>Abra a central de mobilidade para acompanhar os detalhes.</span>

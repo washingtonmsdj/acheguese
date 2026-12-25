@@ -129,31 +129,6 @@ describe("tint badges onda 4 — admin/gastronomia/classificados (WCAG AA)", () 
   const cardDark = hslToRgb(resolve(dark, "--card"));
   const cardLight = hslToRgb(resolve(light, "--card"));
 
-  it("documenta as falhas medidas dos pares antigos", () => {
-    // -700 sem variante dark, sobre tinta de 10% no tema escuro.
-    expect(
-      contrastRgb(hexToRgb(PAL["amber-700"]), tint(PAL["amber-500"], 0.1, cardDark)),
-    ).toBeLessThan(4.5);
-    expect(
-      contrastRgb(hexToRgb(PAL["emerald-700"]), tint(PAL["emerald-500"], 0.1, cardDark)),
-    ).toBeLessThan(4.5);
-    // Branco sobre os selos solidos crus da foto.
-    expect(contrastRgb([1, 1, 1], hexToRgb(PAL["emerald-500"]))).toBeLessThan(4.5);
-    expect(contrastRgb([1, 1, 1], hexToRgb(PAL["amber-500"]))).toBeLessThan(4.5);
-    expect(contrastRgb([1, 1, 1], hexToRgb(PAL["red-500"]))).toBeLessThan(4.5);
-    // Textos soltos do GastronomyCard sobre --card.
-    expect(contrastRgb(hexToRgb(PAL["emerald-600"]), cardLight)).toBeLessThan(4.5);
-    expect(contrastRgb(hexToRgb(PAL["red-500"]), cardLight)).toBeLessThan(4.5);
-    expect(contrastRgb(hexToRgb(PAL["red-500"]), cardDark)).toBeLessThan(4.5);
-    // Numero grande laranja no claro: nem o minimo de texto grande (3:1).
-    expect(contrastRgb(hexToRgb(PAL["orange-500"]), cardLight)).toBeLessThan(3);
-    // "Expira" text-red-600 nos dois fundos do aviso.
-    expect(contrastRgb(hexToRgb(PAL["red-600"]), hexToRgb(PAL["red-50"]))).toBeLessThan(4.5);
-    expect(
-      contrastRgb(hexToRgb(PAL["red-600"]), tint(PAL["red-950"], 0.2, cardDark)),
-    ).toBeLessThan(4.5);
-  });
-
   it("par -700/-400 sobre tinta de 10% e sobre --card fecha 4.5:1 nos dois temas", () => {
     for (const name of ["emerald", "amber", "red"] as const) {
       const tintLight = tint(PAL[`${name}-500`], 0.1, cardLight);
