@@ -1,11 +1,9 @@
 import { useState } from "react";
-import { ArrowRight, MapPin, Eye, Store } from "lucide-react";
 import { AddressEditor } from "@/core/business/components/settings/AddressEditor";
 import { LocationPickerSheet } from "@/core/maps/components/LocationPickerSheet";
 import { useActiveBusinessDashboardContext } from "@/modules/business/dashboard/businessDashboardContext";
 import { useBusinessEdit } from "@/modules/business/hooks/useBusinessEdit";
 import { BusinessManagementIdentity } from "../components/BusinessManagementIdentity";
-import { Button } from "@/shared/components/ui/button";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -17,8 +15,6 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/shared/components/ui/alert-dialog";
-import { getBusinessCategoryLabel } from "@/shared/taxonomy/businessCategories";
-import { resolveMediaAssetSource } from "@/shared/media/mediaAssetReference";
 import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 import "./BusinessLocationPage.css";
 import type { BusinessManagementIdentityData } from "../components/BusinessManagementIdentity";
@@ -104,7 +100,6 @@ export function BusinessLocationView({
 }: BusinessLocationViewProps) {
   const hasPin =
     address.latitude !== undefined && address.longitude !== undefined;
-  const image = resolveMediaAssetSource(business.logo_url);
   const updateAddress = (next: Address) => {
     const locatorChanged = [
       "street",
@@ -157,7 +152,7 @@ export function BusinessLocationView({
       ) : null}
       <div className="business-location__grid">
         <form
-          className="business-location__panel"
+          className="business-location__form"
           onSubmit={async (event) => {
             event.preventDefault();
             if (!changed || isSaving) return;
@@ -168,14 +163,10 @@ export function BusinessLocationView({
             }
           }}
         >
-          <header>
-            <MapPin aria-hidden="true" />
+          <header className="biz-page-head">
             <div>
               <h1 className="business-management-title">Localização</h1>
-              <p>
-                Defina o endereço da sua empresa. Ele será exibido no mapa e
-                ajudará as pessoas a encontrá-la.
-              </p>
+              <p className="biz-lead">É o que coloca sua casinha no mapa e o &quot;Como chegar&quot; na sua página.</p>
             </div>
           </header>
           <AddressEditor
@@ -188,17 +179,12 @@ export function BusinessLocationView({
             features={{ cepLookup: true, coordinates: false }}
           />
           <section className="business-location__pin">
-            <div className="business-location__pin-note">
-              <MapPin aria-hidden="true" />
-              <div>
-                <h2>Ajuste o ponto no mapa</h2>
-                <p>
-                  {hasPin
-                    ? "Arraste o marcador ou toque no mapa para ajustar o local."
-                    : "Referência do território. Ajuste e confirme o pin no endereço da empresa."}
-                </p>
-              </div>
-            </div>
+            <h2 className="biz-heading">Ponto no mapa</h2>
+            <p className="biz-hint">
+              {hasPin
+                ? "Arraste o marcador ou toque no lugar certo."
+                : "O mapa mostra o bairro. Toque onde fica a sua empresa e confirme."}
+            </p>
             <LocationPickerSheet
               open={false}
               onOpenChange={() => undefined}
@@ -220,19 +206,15 @@ export function BusinessLocationView({
               }
             />
           </section>
-          {error && <p role="alert">{error}</p>}
-          <footer>
+          {error ? <p className="biz-error" role="alert">{error}</p> : null}
+          <footer className="biz-actions">
             <AlertDialog>
               <AlertDialogTrigger asChild>
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={!changed || isSaving}
-                >
+                <button type="button" className="biz-button" data-quiet disabled={!changed || isSaving}>
                   Descartar
-                </Button>
+                </button>
               </AlertDialogTrigger>
-              <AlertDialogContent className="w-[calc(100%-2rem)] rounded-xl">
+              <AlertDialogContent className="w-[calc(100%-2rem)] rounded-3xl">
                 <AlertDialogHeader>
                   <AlertDialogTitle>Descartar alterações?</AlertDialogTitle>
                   <AlertDialogDescription>
@@ -250,78 +232,11 @@ export function BusinessLocationView({
                 </AlertDialogFooter>
               </AlertDialogContent>
             </AlertDialog>
-            <Button disabled={!changed || isSaving || !address.street?.trim()}>
+            <button type="submit" className="biz-button" disabled={!changed || isSaving || !address.street?.trim()}>
               {isSaving ? "Salvando…" : "Salvar alterações"}
-              <ArrowRight size={16} aria-hidden="true" />
-            </Button>
+            </button>
           </footer>
         </form>
-        <aside className="business-location__panel business-location__preview">
-          <header>
-            <Eye aria-hidden="true" />
-            <div>
-              <h2>Pré-visualização da página pública</h2>
-              <p>Veja como suas informações aparecem no mapa.</p>
-            </div>
-          </header>
-          <div className="business-location__preview-map">
-            <LocationPickerSheet
-              open={false}
-              onOpenChange={() => undefined}
-              inline
-              readOnly
-              compact
-              initialLat={
-                address.latitude ??
-                business.location?.canonical_lat ??
-                undefined
-              }
-              initialLng={
-                address.longitude ??
-                business.location?.canonical_lng ??
-                undefined
-              }
-              initialZoom={13.5}
-              onConfirm={() => undefined}
-            />
-            <div className="business-location__public-card">
-              <span className="business-location__public-icon">
-                {image ? (
-                  <img src={image} alt="" />
-                ) : (
-                  <Store aria-hidden="true" />
-                )}
-              </span>
-              <div className="business-location__public-copy">
-                <strong>{business.name}</strong>
-                {business.category && (
-                  <span className="business-location__preview-label">
-                    {getBusinessCategoryLabel(business.category)}
-                  </span>
-                )}
-                <p>
-                  {[address.street, address.number]
-                    .filter(Boolean)
-                    .join(", ") || "Endereço não informado"}
-                </p>
-                <p>
-                  {[address.neighborhood, address.city, address.state]
-                    .filter(Boolean)
-                    .join(" · ")}
-                </p>
-                {address.postal_code && <p>{address.postal_code}</p>}
-                <small>
-                  {hasPin
-                    ? "Ponto confirmado no mapa"
-                    : "Prévia pela referência territorial"}
-                </small>
-              </div>
-            </div>
-          </div>
-          <p className="business-location__preview-note">
-            A prévia acompanha o ponto e o endereço confirmados antes de salvar.
-          </p>
-        </aside>
       </div>
     </div>
   );

@@ -4,7 +4,7 @@ import { vi } from "vitest";
 import { BusinessSlugSection } from "@/modules/business/components/identity/BusinessSlugSection";
 
 describe("BusinessSlugSection", () => {
-  it("mostra preview publico curto e separa o link premium /p", () => {
+  it("mostra o endereço da página, sem anunciar link pago", () => {
     const queryClient = new QueryClient({
       defaultOptions: { queries: { retry: false } },
     });
@@ -19,8 +19,7 @@ describe("BusinessSlugSection", () => {
       </QueryClientProvider>,
     );
 
-    expect(screen.getByText(/\/:uf\/:cidade\/:territorio\/empresas\/seu-link/)).toBeInTheDocument();
-    expect(screen.getByText(/\/:uf\/:cidade\/:territorio\/empresas\/padaria-x/)).toBeInTheDocument();
-    expect(screen.getByText(/\/p\/padaria-x/)).toBeInTheDocument();
+    expect(screen.getByText(/\/…\/empresas\/padaria-x/)).toBeInTheDocument();
+    expect(screen.queryByText(/\/p\/padaria-x/)).not.toBeInTheDocument();
   });
 });

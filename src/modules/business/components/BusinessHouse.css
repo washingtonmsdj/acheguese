@@ -1,0 +1,47 @@
+.business-house {
+  display: block;
+  flex: none;
+  width: 6rem;
+  height: auto;
+}
+.business-house__wall {
+  fill: hsl(var(--type, var(--territory-brand)));
+}
+.business-house__slab {
+  fill: color-mix(in srgb, hsl(var(--type, var(--territory-brand))) 78%, #000);
+}
+.business-house__tank {
+  fill: hsl(213 100% 65%);
+}
+.business-house__window,
+.business-house__door {
+  fill: hsl(var(--type-on, var(--on-brand)) / 0.24);
+  transition: fill 0.4s ease;
+}
+.business-house__window[data-lit],
+.business-house[data-complete] .business-house__door {
+  fill: hsl(45 100% 68%);
+}
+@media (prefers-reduced-motion: reduce) {
+  .business-house__window,
+  .business-house__door {
+    transition: none;
+  }
+}
+@media (forced-colors: active) {
+  .business-house__wall,
+  .business-house__slab,
+  .business-house__tank {
+    fill: Canvas;
+    stroke: CanvasText;
+  }
+  .business-house__window,
+  .business-house__door {
+    fill: Canvas;
+    stroke: CanvasText;
+  }
+  .business-house__window[data-lit],
+  .business-house[data-complete] .business-house__door {
+    fill: Highlight;
+  }
+}

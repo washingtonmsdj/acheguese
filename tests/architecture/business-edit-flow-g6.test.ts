@@ -78,7 +78,11 @@ describe("Business edit flow (G6)", () => {
   });
 
   it("projects the active editor from the canonical territory visual SSOT", () => {
-    const editorCss = read("src/modules/business/pages/EditarEmpresaPage.css");
+    const editorCss = [
+      "src/modules/business/pages/EditarEmpresaPage.css",
+      "src/modules/business/styles/businessWorkspace.css",
+      "src/modules/business/components/StepProgress.css",
+    ].map(read).join("\n");
 
     for (const legacyPrimitive of [
       "var(--primary)",
@@ -93,8 +97,8 @@ describe("Business edit flow (G6)", () => {
 
     for (const territoryToken of [
       "var(--territory-brand)",
-      "var(--territory-surface)",
-      "var(--territory-surface-raised)",
+      "var(--territory-canvas)",
+      "var(--territory-raised)",
       "var(--territory-border)",
       "var(--territory-ink)",
       "var(--territory-muted)",
@@ -108,7 +112,7 @@ describe("Business edit flow (G6)", () => {
       "src/modules/business/components/edit/BasicInfoStep.tsx",
       "src/modules/business/components/edit/ContactStep.tsx",
       "src/modules/business/components/edit/ExtrasStep.tsx",
-      "src/modules/business/components/edit/StepProgress.tsx",
+      "src/modules/business/components/StepProgress.tsx",
     ];
 
     for (const relativePath of innerVisualConsumers) {
@@ -128,11 +132,6 @@ describe("Business edit flow (G6)", () => {
       ]) {
         expect(content, `${relativePath}: ${genericUtility}`).not.toContain(genericUtility);
       }
-
-      expect(content, `${relativePath}: territory surface`).toContain("territory-surface");
-      expect(content, `${relativePath}: territory border`).toContain("territory-border");
-      expect(content, `${relativePath}: territory ink`).toContain("territory-ink");
-      expect(content, `${relativePath}: territory brand`).toContain("territory-brand");
     }
   });
 });

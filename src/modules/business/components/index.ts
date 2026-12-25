@@ -28,13 +28,12 @@ export { NeighborhoodMap } from "@/core/business/components/NeighborhoodMap";
 export { BasicInfoStep as CreateBasicInfoStep } from "./create/BasicInfoStep";
 export { ContactLocationStep } from "./create/ContactLocationStep";
 export { ExtrasStep as CreateExtrasStep } from "./create/ExtrasStep";
-export { StepIndicator } from "./create/StepIndicator";
 
 // Edit
 export { BasicInfoStep as EditBasicInfoStep } from "./edit/BasicInfoStep";
 export { ContactStep } from "./edit/ContactStep";
 export { ExtrasStep as EditExtrasStep } from "./edit/ExtrasStep";
-export { StepProgress } from "./edit/StepProgress";
+export { StepProgress } from "./StepProgress";
 
 // Identity
 export { BusinessSlugSection } from "./identity/BusinessSlugSection";

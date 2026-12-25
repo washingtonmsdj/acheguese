@@ -139,7 +139,7 @@ export function Preview() {
           publicação.
         </p>
         <div className="grid min-w-0 gap-4 lg:grid-cols-[220px_minmax(0,1fr)]">
-          <BusinessDashboardNavigation count={sections.length}>
+          <BusinessDashboardNavigation>
             {sections.map(({ label, icon: Icon, href }) =>
               href ? (
                 <a

@@ -1,21 +1,14 @@
 import { useEffect, useMemo } from "react";
-import {
-  NavLink,
-  Outlet,
-  useLocation,
-  useNavigate,
-  useParams,
-} from "react-router-dom";
+import { Link, NavLink, Outlet, useLocation, useParams } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
 
 import { useBusiness } from "@/core/business/hooks/useBusiness";
 import { useResolvedBusinessPublicUrl } from "@/core/business/hooks/useResolvedBusinessPublicUrl";
-import {
-  businessManagementRoutes,
-  getBusinessManagementSectionLabel,
-} from "@/core/business/utils/businessManagementRoutes";
+import { businessManagementRoutes } from "@/core/business/utils/businessManagementRoutes";
+import { useDocumentIdentity } from "@/core/community-feed/hooks/useDocumentIdentity";
 import { useMultiProfileContext } from "@/core/profiles/contexts/multi-profile-runtime-context";
 import type { ActiveBusinessDashboardContextValue } from "@/modules/business/dashboard/businessDashboardContext";
+import { getBusinessCategorySubject } from "@/shared/taxonomy/businessCategoryIdentity";
 import { Skeleton } from "@/shared/components/ui/skeleton";
 import { BusinessDashboardNavigation } from "../components/BusinessDashboardNavigation";
 import type { BusinessManagementNavigationItem } from "../businessManagementNavigation";
@@ -25,7 +18,6 @@ export default function BusinessDashboardShellPage({ navigationItems }: {
   navigationItems: readonly BusinessManagementNavigationItem[];
 }) {
   const { businessId } = useParams<{ businessId: string }>();
-  const navigate = useNavigate();
   const location = useLocation();
   const { setModuleContext } = useMultiProfileContext();
 
@@ -35,6 +27,8 @@ export default function BusinessDashboardShellPage({ navigationItems }: {
   }, [setModuleContext]);
 
   const { business, isLoading } = useBusiness(businessId || "");
+  const subject = getBusinessCategorySubject(business?.category);
+  useDocumentIdentity(subject);
 
   const publicUrlContext = useMemo(() => {
     if (!business?.id || !business.slug || !business.geographic_path)
@@ -55,13 +49,10 @@ export default function BusinessDashboardShellPage({ navigationItems }: {
 
   if (isLoading) {
     return (
-      <div className="mx-auto max-w-[1440px] space-y-4 px-4 py-6 sm:px-6 xl:px-8">
-        <Skeleton className="h-8 w-full max-w-80" />
-        <Skeleton className="h-28 w-full" />
-        <div className="grid gap-4 lg:grid-cols-[280px_1fr]">
-          <Skeleton className="h-96 w-full" />
-          <Skeleton className="h-96 w-full" />
-        </div>
+      <div className="biz-scope mx-auto w-full max-w-[76rem] space-y-4 px-4 py-4" role="status" aria-label="Carregando empresa">
+        <Skeleton className="h-12 w-full max-w-80 rounded-2xl" />
+        <Skeleton className="h-10 w-full rounded-full" />
+        <Skeleton className="h-56 w-full rounded-3xl" />
       </div>
     );
   }
@@ -75,8 +66,6 @@ export default function BusinessDashboardShellPage({ navigationItems }: {
     ...item, to: item.buildRoute(businessId),
   }));
 
-  const sectionLabel = getBusinessManagementSectionLabel(location.pathname);
-
   const outletContext: ActiveBusinessDashboardContextValue = {
     businessId,
     business,
@@ -84,65 +73,32 @@ export default function BusinessDashboardShellPage({ navigationItems }: {
   };
 
   return (
-    <div className="mx-auto max-w-[1440px] space-y-3 px-4 py-3 sm:space-y-4 sm:px-6 sm:py-5 xl:px-8">
-      <nav
-        aria-label="Caminho da central"
-        className="flex min-w-0 items-center gap-2 overflow-hidden text-xs text-muted-foreground sm:text-sm"
-      >
-        <button
-          type="button"
-          aria-label="Voltar para minhas empresas"
-          className="inline-flex min-h-10 shrink-0 items-center gap-1.5 font-semibold text-foreground hover:text-primary sm:hidden"
-          onClick={() => navigate(businessManagementRoutes.list())}
-        >
-          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-        </button>
-        <button
-          type="button"
-          className="hidden shrink-0 hover:text-foreground sm:inline"
-          onClick={() => navigate("/central")}
-        >
-          Central
-        </button>
-        <span className="hidden sm:inline">/</span>
-        <button
-          type="button"
-          className="hidden shrink-0 hover:text-foreground sm:inline"
-          onClick={() => navigate(businessManagementRoutes.list())}
-        >
-          Empresas
-        </button>
-        <span className="hidden sm:inline">/</span>
-        <span className="truncate font-medium text-foreground">
-          {business.name}
-        </span>
-        <span className="hidden sm:inline">/</span>
-        <span className="hidden shrink-0 sm:inline">{sectionLabel}</span>
-      </nav>
+    <div className="biz-scope biz-shell community-scope community-subject" data-subject={subject}>
+      <div className="biz-shell__top">
+        <Link className="biz-back" to={businessManagementRoutes.list()} aria-label="Voltar para minhas empresas">
+          <ArrowLeft aria-hidden="true" />
+        </Link>
+        <BusinessManagementIdentity business={business} publicUrl={publicUrl} />
+      </div>
 
-      <div className="business-management-workspace">
-        <div className="business-management-workspace__identity"><BusinessManagementIdentity business={business} publicUrl={publicUrl} /></div>
-        <BusinessDashboardNavigation count={navItems.length} sectionLabel={sectionLabel}>
-          {navItems.map((item) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              aria-label={item.label}
-              end={item.to === basePath}
-              className="business-dashboard-nav__item"
-            >
-              <item.icon
-                className="h-[18px] w-[18px] shrink-0 sm:h-4 sm:w-4"
-                aria-hidden="true"
-              />
-              <span>{item.label}</span>
-            </NavLink>
-          ))}
-        </BusinessDashboardNavigation>
+      <BusinessDashboardNavigation activeKey={location.pathname}>
+        {navItems.map((item) => (
+          <NavLink
+            key={item.to}
+            to={item.to}
+            aria-label={item.label}
+            end={item.to === basePath}
+            className="business-dashboard-nav__item"
+          >
+            <item.icon aria-hidden="true" />
+            <span className="business-dashboard-nav__long">{item.label}</span>
+            <span className="business-dashboard-nav__short">{item.mobileLabel}</span>
+          </NavLink>
+        ))}
+      </BusinessDashboardNavigation>
 
-        <div className="business-management-workspace__content">
-          <Outlet context={outletContext} />
-        </div>
+      <div className="biz-shell__content">
+        <Outlet context={outletContext} />
       </div>
     </div>
   );

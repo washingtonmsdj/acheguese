@@ -1,11 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Loader2, Save, Trash2 } from 'lucide-react';
+import { Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { CoverageType } from '@/core/coverage';
 import type { CoverageDefinition } from '@/core/coverage';
-import { Button } from '@/shared/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/shared/components/ui/card';
 import { Label } from '@/shared/components/ui/label';
 import { Slider } from '@/shared/components/ui/slider';
 import { useConfirmActionDialog } from '@/shared/hooks/useConfirmActionDialog';
@@ -52,7 +50,7 @@ export function BusinessCoverageSettings({
 
   const saveMutation = useMutation({
     mutationFn: async () => {
-      if (!locationId) throw new Error('A empresa precisa de um territorio principal.');
+      if (!locationId) throw new Error('A empresa precisa de um território principal.');
 
       const retained: CoverageDefinition[] = coverageAreas
         .filter(({ coverage }) => coverage.id !== currentRadius?.coverage.id)
@@ -75,9 +73,9 @@ export function BusinessCoverageSettings({
     },
     onSuccess: async () => {
       await refreshCoverage();
-      toast.success('Area de cobertura atualizada.');
+      toast.success('Área de atendimento atualizada.');
     },
-    onError: () => toast.error('Nao foi possivel atualizar a cobertura.'),
+    onError: () => toast.error('Não foi possível salvar a área de atendimento.'),
   });
 
   const removeMutation = useMutation({
@@ -85,15 +83,15 @@ export function BusinessCoverageSettings({
       businessCoverageService.removeBusinessCoverage(businessDataId, coverageId),
     onSuccess: async () => {
       await refreshCoverage();
-      toast.success('Area de cobertura removida.');
+      toast.success('Área de atendimento removida.');
     },
-    onError: () => toast.error('Nao foi possivel remover a cobertura.'),
+    onError: () => toast.error('Não foi possível remover a área de atendimento.'),
   });
 
   const handleRemove = async (coverageId: string) => {
     const accepted = await confirm({
-      title: 'Remover area de cobertura',
-      description: 'A empresa deixara de aparecer como disponivel nessa area.',
+      title: 'Remover área de atendimento',
+      description: 'A empresa deixa de aparecer para quem está nessa área.',
       confirmLabel: 'Remover',
       variant: 'destructive',
     });
@@ -103,95 +101,76 @@ export function BusinessCoverageSettings({
 
   return (
     <>
-      <Card className={className}>
-        <CardHeader>
-          <CardTitle>Area de cobertura</CardTitle>
-          <CardDescription>
-            Defina onde a empresa atende a partir do territorio principal cadastrado.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-6">
-          {isLoading ? (
-            <div className="flex min-h-24 items-center justify-center" aria-label="Carregando cobertura">
-              <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
-            </div>
-          ) : isError ? (
-            <p className="text-sm text-destructive">
-              Nao foi possivel carregar as areas de cobertura.
-            </p>
-          ) : (
-            <>
-              {coverageAreas.length > 0 ? (
-                <div className="space-y-2">
-                  <Label>Areas configuradas</Label>
-                  {coverageAreas.map(({ coverage, location_name }) => (
-                    <div
-                      key={coverage.id}
-                      className="flex min-h-12 items-center justify-between gap-3 rounded-md border px-3 py-2"
-                    >
-                      <div className="min-w-0 text-sm">
-                        <p className="truncate font-medium">{location_name}</p>
-                        <p className="text-xs text-muted-foreground">
-                          {coverage.coverage_type === CoverageType.RADIUS
-                            ? `Raio de ${coverage.radius_km} km`
-                            : coverage.coverage_type === CoverageType.CITY
-                              ? 'Cidade inteira'
-                              : 'Bairro'}
-                        </p>
-                      </div>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        aria-label={`Remover cobertura de ${location_name}`}
-                        disabled={removeMutation.isPending || saveMutation.isPending}
-                        onClick={() => handleRemove(coverage.id)}
-                      >
-                        <Trash2 className="h-4 w-4" aria-hidden="true" />
-                      </Button>
+      <div className={["biz-group", className].filter(Boolean).join(" ")}>
+        <div>
+          <h3 className="biz-heading">Até onde você atende</h3>
+          <p className="biz-hint">A distância conta a partir do bairro da empresa.</p>
+        </div>
+        {isLoading ? (
+          <p className="biz-hint" role="status">Carregando área de atendimento…</p>
+        ) : isError ? (
+          <p className="biz-error" role="alert">Não foi possível carregar a área de atendimento.</p>
+        ) : (
+          <>
+            {coverageAreas.length > 0 ? (
+              <ul aria-label="Áreas de atendimento">
+                {coverageAreas.map(({ coverage, location_name }) => (
+                  <li key={coverage.id} className="flex min-h-14 items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="break-words font-medium">{location_name}</p>
+                      <p className="biz-hint">
+                        {coverage.coverage_type === CoverageType.RADIUS
+                          ? `Até ${coverage.radius_km} km`
+                          : coverage.coverage_type === CoverageType.CITY
+                            ? 'Cidade inteira'
+                            : 'Bairro'}
+                      </p>
                     </div>
-                  ))}
-                </div>
-              ) : null}
+                    <button
+                      type="button"
+                      className="grid h-11 w-11 flex-none place-items-center text-territory-muted hover:text-destructive"
+                      aria-label={`Remover cobertura de ${location_name}`}
+                      disabled={removeMutation.isPending || saveMutation.isPending}
+                      onClick={() => handleRemove(coverage.id)}
+                    >
+                      <Trash2 className="h-5 w-5" aria-hidden="true" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
 
-              {locationId ? (
-                <div className="space-y-4 border-t pt-5">
-                  <div className="flex items-center justify-between gap-3">
-                    <Label htmlFor="business-coverage-radius">Raio de atendimento</Label>
-                    <output className="text-sm font-semibold text-primary">{radiusKm} km</output>
-                  </div>
-                  <Slider
-                    id="business-coverage-radius"
-                    min={1}
-                    max={100}
-                    step={1}
-                    value={[radiusKm]}
-                    onValueChange={([value]) => setRadiusKm(value)}
-                    aria-label="Raio de atendimento em quilometros"
-                  />
-                  <Button
-                    type="button"
-                    className="w-full"
-                    disabled={saveMutation.isPending || removeMutation.isPending}
-                    onClick={() => saveMutation.mutate()}
-                  >
-                    {saveMutation.isPending ? (
-                      <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />
-                    ) : (
-                      <Save className="mr-2 h-4 w-4" aria-hidden="true" />
-                    )}
-                    Salvar raio
-                  </Button>
+            {locationId ? (
+              <div className="grid gap-4">
+                <div className="flex items-center justify-between gap-3">
+                  <Label htmlFor="business-coverage-radius">Distância de atendimento</Label>
+                  <output className="font-semibold text-territory-brand">{radiusKm} km</output>
                 </div>
-              ) : (
-                <p className="text-sm text-muted-foreground">
-                  Defina o territorio principal da empresa antes de configurar a cobertura.
-                </p>
-              )}
-            </>
-          )}
-        </CardContent>
-      </Card>
+                <Slider
+                  id="business-coverage-radius"
+                  min={1}
+                  max={100}
+                  step={1}
+                  value={[radiusKm]}
+                  onValueChange={([value]) => setRadiusKm(value)}
+                  aria-label="Distância de atendimento em quilômetros"
+                />
+                <button
+                  type="button"
+                  className="biz-button justify-self-start"
+                  data-quiet
+                  disabled={saveMutation.isPending || removeMutation.isPending}
+                  onClick={() => saveMutation.mutate()}
+                >
+                  {saveMutation.isPending ? 'Salvando…' : 'Salvar distância'}
+                </button>
+              </div>
+            ) : (
+              <p className="biz-hint">Escolha primeiro o bairro da empresa.</p>
+            )}
+          </>
+        )}
+      </div>
       <ConfirmDialog />
     </>
   );

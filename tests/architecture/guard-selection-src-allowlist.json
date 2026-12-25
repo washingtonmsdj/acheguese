@@ -3,7 +3,7 @@
   "src/app": 21,
   "src/core": 267,
   "src/resto": 21,
-  "src/modules/business": 85,
+  "src/modules/business": 87,
   "src/modules/mobility": 128,
   "src/shared": 41
  },
@@ -1278,6 +1278,14 @@
   },
   {
    "path": "src/modules/business/company/pages/__tests__/TerritoryBusinessDetail.spec.tsx",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/modules/business/components/BusinessCategoryPicker.spec.tsx",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/modules/business/dashboard/utils/pageCompleteness.spec.ts",
    "reason": "diagnostics-only"
   },
   {

@@ -6,8 +6,6 @@
 import { useState } from "react";
 import { BusinessIdentityField } from "@/core/public-identity/components/domains/BusinessIdentityField";
 import {
-  BUSINESS_PUBLIC_URL_PREVIEW_SLUG,
-  buildBusinessPremiumUrl,
   buildBusinessPublicUrlPreview,
 } from "@/core/business/utils/businessPublicUrls";
 import { IdentityImpactNotice } from "@/core/public-identity/components/IdentityImpactNotice";
@@ -60,10 +58,6 @@ export function BusinessSlugSection({
     return buildPublicAbsoluteUrl(buildBusinessPublicUrlPreview(value));
   };
 
-  const canonicalPreviewSkeleton = buildPublicAbsoluteUrl(
-    buildBusinessPublicUrlPreview(BUSINESS_PUBLIC_URL_PREVIEW_SLUG),
-  );
-
   const previewFn = canonicalPreviewFn;
 
   const slugSafety =
@@ -79,14 +73,13 @@ export function BusinessSlugSection({
   const newUrl = slug ? previewFn(slug) : "";
 
   return (
-    <div className="space-y-3 rounded-lg border bg-card p-4">
-      <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-        Seu link público
-      </p>
-      <p className="text-xs text-muted-foreground">{copy.identityHelper}</p>
-      <p className="text-xs text-muted-foreground">
-        URL pública: <span className="font-mono">{canonicalPreviewSkeleton}</span>
-      </p>
+    <div className="grid gap-3">
+      <div>
+        <h3 className="text-[1.0625rem] font-semibold">Link da sua página</h3>
+        <p className="text-[0.9375rem] text-muted-foreground">
+          Você escolhe o final. A cidade e o bairro entram sozinhos.
+        </p>
+      </div>
 
       <BusinessIdentityField
         value={slug}
@@ -106,40 +99,39 @@ export function BusinessSlugSection({
         {!manualMode && (
           <Button
             type="button"
-            variant="outline"
-            size="sm"
+            variant="link"
+            className="h-auto min-h-11 px-0 text-base font-semibold"
             onClick={() => onManualModeChange?.(true)}
             disabled={disabled}
           >
-            Editar link manualmente
+            Escolher outro link
           </Button>
         )}
         {manualMode && (
           <Button
             type="button"
-            variant="outline"
-            size="sm"
+            variant="link"
+            className="h-auto min-h-11 px-0 text-base font-semibold"
             onClick={() => {
               onResetToAuto?.();
               onManualModeChange?.(false);
             }}
             disabled={disabled}
           >
-            Usar link automático pelo nome
+            Usar o nome da empresa
           </Button>
         )}
       </div>
 
       {!manualMode && (
-        <p className="text-xs text-muted-foreground">
-          O link está em modo automático e acompanha o nome do negócio.
+        <p className="text-[0.9375rem] text-muted-foreground">
+          O link acompanha o nome da empresa.
         </p>
       )}
 
       {shouldShowSafetyWarning && (
-        <p className="text-xs text-amber-700">
-          Este link está distante do nome informado. Para reduzir risco de fraude, use um link mais próximo do
-          nome oficial.
+        <p className="text-[0.9375rem] font-medium text-warning">
+          Este link está bem diferente do nome. Use algo mais próximo, para ninguém se confundir.
         </p>
       )}
 
@@ -151,15 +143,6 @@ export function BusinessSlugSection({
           originalUrl={originalUrl}
           newUrl={newUrl}
         />
-      )}
-
-      {!isPremium && (
-        <p className="text-xs text-muted-foreground">
-          Link curto premium disponível no plano pago:{" "}
-          <span className="font-mono">
-            {buildPublicAbsoluteUrl(buildBusinessPremiumUrl(slug || BUSINESS_PUBLIC_URL_PREVIEW_SLUG))}
-          </span>
-        </p>
       )}
 
       <IdentityChangeConfirmDialog

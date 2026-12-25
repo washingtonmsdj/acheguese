@@ -220,7 +220,7 @@ export function LocationPickerSheet({
               if (!inline) onOpenChange(false);
             }}
             size="sm"
-            className="min-h-11 shrink-0 rounded-full px-3 text-xs sm:px-5 sm:text-sm"
+            className="min-h-11 shrink-0 rounded-full px-4 text-sm sm:px-5"
           >
             <Check className="mr-1.5 h-4 w-4" />
             {inline ? "Confirmar ponto" : "Confirmar local"}

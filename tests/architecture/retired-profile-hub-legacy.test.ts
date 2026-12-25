@@ -72,7 +72,6 @@ describe("retired profile hub legacy", () => {
     const businessModules = read(
       "src/core/profiles/components/hub/BusinessModulesSection.tsx",
     );
-    expect(businessModules).toContain("SectionFrame");
     expect(businessModules).toContain("EmptyPanel");
   });
 });

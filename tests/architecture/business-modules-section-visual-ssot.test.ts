@@ -29,10 +29,8 @@ describe("Business modules section visual SSOT", () => {
     }
 
     for (const territoryUtility of [
-      "border-territory-border",
-      "bg-territory-surface",
+      "divide-territory-border",
       "bg-territory-raised",
-      "bg-territory-sun",
       "text-territory-ink",
       "text-territory-muted",
     ]) {

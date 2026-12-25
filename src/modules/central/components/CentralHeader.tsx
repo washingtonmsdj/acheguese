@@ -32,7 +32,7 @@ export function CentralHeader({
   };
 
   return (
-    <header className="sticky top-0 z-40 flex h-14 w-full items-center gap-3 border-b border-territory-border bg-territory-surface/80 px-4 text-territory-ink backdrop-blur-sm">
+    <header className="sticky top-0 z-40 flex h-14 w-full items-center gap-3 border-b border-territory-border bg-territory-surface px-4 text-territory-ink">
       {showNavigation ? (
         <SidebarTrigger className="text-territory-muted hover:text-territory-ink md:mr-2" />
       ) : null}
@@ -42,7 +42,7 @@ export function CentralHeader({
         <MultiProfileSwitcher compact />
         <SafeLink
           href={publicHomeUrl}
-          className="hidden items-center gap-1.5 text-xs text-territory-muted transition-colors hover:text-territory-ink sm:inline-flex"
+          className="hidden min-h-11 items-center gap-1.5 text-territory-muted-strong transition-colors hover:text-territory-ink sm:inline-flex"
           aria-label="Voltar ao site"
         >
           <Home className="h-4 w-4" />
@@ -51,20 +51,20 @@ export function CentralHeader({
         {billingEnabled ? (
           <Link
             to="/planos"
-            className="hidden text-xs text-territory-muted transition-colors hover:text-territory-ink sm:inline"
+            className="hidden min-h-11 items-center text-territory-muted-strong transition-colors hover:text-territory-ink sm:inline-flex"
           >
             Planos
           </Link>
         ) : null}
         <Link
           to="/sobre"
-          className="hidden text-xs text-territory-muted transition-colors hover:text-territory-ink sm:inline"
+          className="hidden min-h-11 items-center text-territory-muted-strong transition-colors hover:text-territory-ink sm:inline-flex"
         >
           Sobre
         </Link>
         <Link
           to="/conta"
-          className="hidden text-sm text-territory-ink transition-colors hover:text-territory-brand sm:inline"
+          className="hidden min-h-11 items-center font-medium text-territory-ink transition-colors hover:text-territory-brand sm:inline-flex"
           aria-label="Minha conta"
         >
           Conta
@@ -72,11 +72,11 @@ export function CentralHeader({
         <Button
           variant="ghost"
           size="icon"
-          className="h-10 w-10 shrink-0 text-territory-muted hover:bg-territory-raised hover:text-territory-ink"
+          className="h-11 w-11 shrink-0 rounded-full text-territory-muted hover:bg-territory-raised hover:text-territory-ink"
           aria-label="Sair da conta"
           onClick={handleLogout}
         >
-          <LogOut className="h-4 w-4" />
+          <LogOut className="h-5 w-5" />
         </Button>
       </div>
     </header>

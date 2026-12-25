@@ -30,33 +30,33 @@ export function IdentityHistoryPanel({
 
   return (
     <div className="space-y-2">
-      <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+      <div className="flex items-center gap-1.5 text-sm font-medium text-muted-foreground">
         <History className="h-3.5 w-3.5" aria-hidden="true" />
         Histórico de alterações
       </div>
 
       {isLoading && (
-        <p className="text-xs text-muted-foreground">Carregando histórico...</p>
+        <p className="text-sm text-muted-foreground">Carregando histórico…</p>
       )}
 
       {!isLoading && history.length === 0 && (
-        <p className="text-xs text-muted-foreground">Nenhuma alteração registrada.</p>
+        <p className="text-sm text-muted-foreground">Nenhuma alteração registrada.</p>
       )}
 
       {!isLoading && history.length > 0 && (
         <ul className="space-y-1.5" aria-label="Histórico de identificadores">
           {history.map((record) => (
-            <li key={record.id} className="text-xs text-muted-foreground">
-              <span className="font-mono text-foreground">{record.oldIdentifier}</span>
+            <li key={record.id} className="text-sm text-muted-foreground">
+              <span className="break-all text-foreground">{record.oldIdentifier}</span>
               {record.newIdentifier && (
                 <>
-                  {' -> '}
-                  <span className="font-mono text-foreground">{record.newIdentifier}</span>
+                  {' → '}
+                  <span className="break-all text-foreground">{record.newIdentifier}</span>
                 </>
               )}
-              {' · '}
+              {', '}
               {REASON_LABELS[record.reason]}
-              {' · '}
+              {', '}
               {new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short' }).format(record.changedAt)}
             </li>
           ))}

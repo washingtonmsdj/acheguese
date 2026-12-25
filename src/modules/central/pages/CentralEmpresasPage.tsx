@@ -1,11 +1,11 @@
-import { Building2, Sparkles } from "lucide-react";
+import { Plus } from "lucide-react";
 import { useNavigate } from "react-router-dom";
-import { Button } from "@/shared/components/ui/button";
-import { Card, CardContent } from "@/shared/components/ui/card";
 import { BusinessModulesSection } from "@/core/profiles/components/hub/BusinessModulesSection";
 import { useProfileHub } from "@/core/profiles/hooks/useProfileHub";
 import { useAppUrls } from "@/core/routing/hooks/useAppUrls";
+import { BusinessHouse } from "@/modules/business/components/BusinessHouse";
 import { navigateToSafeRedirect } from "@/shared/utils/safeRedirect";
+import "@/modules/business/styles/businessWorkspace.css";
 import "./CentralEmpresasPage.css";
 
 /**
@@ -48,96 +48,59 @@ export default function CentralEmpresasPage({
 
   if (profileHub.loading) {
     return (
-      <div className="central-business-page space-y-4" role="status" aria-label="Carregando suas empresas">
-        <div className="space-y-2">
-          <div className="h-7 w-40 animate-pulse rounded-md bg-muted" />
-          <div className="h-4 w-72 max-w-full animate-pulse rounded-md bg-muted" />
-        </div>
-        <Card className="rounded-xl">
-          <CardContent className="space-y-3 p-6">
-            <div className="h-4 w-56 max-w-full animate-pulse rounded-md bg-muted" />
-            <div className="h-4 w-full animate-pulse rounded-md bg-muted" />
-            <div className="h-4 w-5/6 animate-pulse rounded-md bg-muted" />
-          </CardContent>
-        </Card>
+      <div className="biz-scope central-business-page" role="status" aria-label="Carregando suas empresas">
+        <div className="h-8 w-56 max-w-full animate-pulse rounded-full bg-muted" />
+        <div className="mt-6 h-20 animate-pulse rounded-3xl bg-muted" />
+        <div className="mt-3 h-20 animate-pulse rounded-3xl bg-muted" />
       </div>
     );
   }
 
   if (profileHub.error) {
     return (
-      <div className="central-business-page">
-        <header className="central-business-heading">
-          <div>
-            <span className="central-business-eyebrow">Sua central</span>
-            <h1>Minhas empresas</h1>
-            <p>Cuide da presença do seu negócio no território.</p>
-          </div>
-        </header>
-        <Card className="central-business-empty" role="alert">
-          <CardContent className="space-y-4 p-6 text-center">
-            <div className="space-y-2">
-              <h2 className="text-lg font-semibold">
-                Não foi possível carregar suas empresas
-              </h2>
-              <p className="text-sm text-muted-foreground">
-                A leitura da sua Central não terminou corretamente. Tente novamente para confirmar o estado atual.
-              </p>
-            </div>
-            <Button
-              type="button"
-              onClick={() => {
-                void profileHub.refreshWorkspace();
-              }}
-              className="w-full sm:w-auto"
-            >
-              Tentar novamente
-            </Button>
-          </CardContent>
-        </Card>
+      <div className="biz-scope central-business-page">
+        <h1 className="biz-title">Minhas empresas</h1>
+        <section className="central-business-state" role="alert">
+          <h2 className="biz-heading">Não foi possível carregar suas empresas</h2>
+          <p>Elas continuam salvas. Tente de novo em alguns instantes.</p>
+          <button
+            type="button"
+            className="biz-button"
+            onClick={() => {
+              void profileHub.refreshWorkspace();
+            }}
+          >
+            Tentar novamente
+          </button>
+        </section>
       </div>
     );
   }
 
-  if (!profileHub.loading && profileHub.businessModules.length === 0) {
+  if (profileHub.businessModules.length === 0) {
     return (
-      <div className="central-business-page">
-        <header className="central-business-heading"><div><span className="central-business-eyebrow">Sua central</span><h1>Minhas empresas</h1><p>Cuide da presença do seu negócio no território.</p></div></header>
-        <Card className="central-business-empty">
-          <CardContent className="space-y-4 p-6 text-center">
-            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-primary/10">
-              <Building2 className="h-8 w-8 text-primary" />
-            </div>
-            <div className="space-y-2">
-              <h2 className="text-lg font-semibold">Seu negócio começa aqui</h2>
-              <p className="text-sm text-muted-foreground">
-                Você ainda não possui empresas administradas. Crie sua primeira empresa para começar a usar o painel empresarial.
-              </p>
-            </div>
-            <Button onClick={handleCreateBusiness} className="central-business-create w-full gap-2 sm:w-auto">
-              <Sparkles className="h-4 w-4" />
-              Criar empresa
-            </Button>
-          </CardContent>
-        </Card>
+      <div className="biz-scope central-business-page">
+        <h1 className="biz-title">Minhas empresas</h1>
+        <section className="central-business-state">
+          <BusinessHouse lit={0} total={4} />
+          <h2 className="biz-heading">Seu negócio começa aqui</h2>
+          <p>O cadastro é de graça e leva poucos minutos. Você completa o resto depois.</p>
+          <button type="button" className="biz-button" onClick={handleCreateBusiness}>
+            Criar empresa
+          </button>
+        </section>
       </div>
     );
   }
 
   return (
-    <div className="central-business-page">
+    <div className="biz-scope central-business-page">
       <header className="central-business-heading">
-        <div>
-          <span className="central-business-eyebrow">Sua central</span>
-          <h1>Minhas empresas</h1>
-          <p>Atualize seus dados, acompanhe seus negócios e veja suas páginas públicas.</p>
-        </div>
-        <Button onClick={handleCreateBusiness} className="central-business-create gap-2">
-          <Sparkles className="h-4 w-4" />
-          Nova empresa
-        </Button>
+        <h1 className="biz-title">Minhas empresas</h1>
+        <button type="button" className="biz-button" data-quiet onClick={handleCreateBusiness}>
+          <Plus aria-hidden="true" /> Nova empresa
+        </button>
       </header>
-
       <BusinessModulesSection
         showCreateAction={false}
         businessModules={profileHub.businessModules}

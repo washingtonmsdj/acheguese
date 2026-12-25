@@ -37,7 +37,7 @@ export function CentralRoutes() {
             brand={
               <Link
                 to="/"
-                className="inline-flex items-center gap-2 font-heading text-base font-bold tracking-tight text-foreground sm:text-xl"
+                className="inline-flex min-h-11 items-center gap-2 text-lg font-medium tracking-tight text-foreground"
                 aria-label="Achegue-se, início"
               >
                 <BrandMark />

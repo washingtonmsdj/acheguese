@@ -547,13 +547,13 @@ describe("business lifecycle broker", () => {
     await expect(updateBusiness("profile-1", {
       address_id: addressId,
       address_complement: "Sala que seria ignorada",
-    })).rejects.toThrow("Escolha um endereco existente ou informe novos dados fisicos");
+    })).rejects.toThrow("Escolha um endereço existente ou informe novos dados físicos");
 
     await expect(createBusiness({
       ...businessInput,
       address_id: addressId,
       address_street: "Rua que seria ignorada",
-    })).rejects.toThrow("Escolha um endereco existente ou informe novos dados fisicos");
+    })).rejects.toThrow("Escolha um endereço existente ou informe novos dados físicos");
 
     expect(mocks.createBusinessRpc).not.toHaveBeenCalled();
     expect(mocks.updateBusinessRpc).not.toHaveBeenCalled();

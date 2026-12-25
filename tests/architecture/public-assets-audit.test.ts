@@ -142,7 +142,6 @@ describe("public assets audit", () => {
   it("consumidores nao montam URL de hero por template fora do manifesto", () => {
     for (const consumer of [
       "src/app/pages/TerritoryPortalPage.tsx",
-      "src/modules/business/pages/CriarEmpresaPage.tsx",
     ]) {
       const src = fs.readFileSync(path.join(ROOT, consumer), "utf8");
       expect(src, consumer).toContain("getTerritoryHeroImage");

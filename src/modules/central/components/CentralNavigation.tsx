@@ -6,7 +6,6 @@ import {
   SidebarFooter,
   SidebarGroup,
   SidebarGroupContent,
-  SidebarGroupLabel,
   SidebarHeader,
   SidebarMenu,
   SidebarMenuButton,
@@ -48,11 +47,11 @@ export function CentralNavigation({
     >
       <SidebarHeader className="p-4">
         <Link to="/central" className="flex items-center gap-2">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-territory-sun text-territory-ink">
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-territory-brand/10 text-territory-brand">
             <LayoutGrid className="h-5 w-5" />
           </div>
           {!collapsed ? (
-            <span className="font-display text-lg font-bold text-territory-ink">
+            <span className="text-lg font-semibold text-territory-ink">
               Central
             </span>
           ) : null}
@@ -61,9 +60,6 @@ export function CentralNavigation({
 
       <SidebarContent className="flex-1 overflow-hidden">
         <SidebarGroup>
-          <SidebarGroupLabel className="text-xs text-territory-muted">
-            Menu
-          </SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
               {navItems.map((item) => (
@@ -72,7 +68,7 @@ export function CentralNavigation({
                     <Link
                       to={item.href}
                       className={cn(
-                        "rounded-xl text-territory-ink transition-colors hover:bg-territory-raised",
+                        "min-h-11 rounded-xl text-base text-territory-ink transition-colors hover:bg-territory-raised",
                         isActive(item.href) &&
                           "bg-territory-brand/10 font-medium text-territory-brand",
                       )}
@@ -91,7 +87,7 @@ export function CentralNavigation({
       <SidebarFooter className="space-y-3 border-t border-territory-border p-4">
         <button
           onClick={toggleTheme}
-          className="flex w-full items-center gap-2 rounded-xl px-2 py-2 text-sm text-territory-muted transition-colors hover:bg-territory-raised hover:text-territory-ink"
+          className="flex w-full items-center gap-2 min-h-11 rounded-xl px-2 text-territory-muted-strong transition-colors hover:bg-territory-raised hover:text-territory-ink"
         >
           {theme === "dark" ? (
             <Sun className="h-4 w-4" />
@@ -99,7 +95,7 @@ export function CentralNavigation({
             <Moon className="h-4 w-4" />
           )}
           {!collapsed ? (
-            <span>{theme === "dark" ? "Modo Claro" : "Modo Escuro"}</span>
+            <span>{theme === "dark" ? "Modo claro" : "Modo escuro"}</span>
           ) : null}
         </button>
 
@@ -118,10 +114,10 @@ export function CentralNavigation({
 
           {!collapsed ? (
             <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-medium text-territory-ink">
-                {activeProfile?.displayName || user?.email || "Usuario"}
+              <p className="truncate font-medium text-territory-ink">
+                {activeProfile?.displayName || user?.email || "Usuário"}
               </p>
-              <span className="text-xs text-territory-muted">Ver perfil</span>
+              <span className="text-sm text-territory-muted">Ver perfil</span>
             </div>
           ) : null}
         </Link>

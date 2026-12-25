@@ -27,12 +27,6 @@ describe("Central hub visual SSOT", () => {
     for (const territoryUtility of [
       "text-territory-ink",
       "text-territory-muted",
-      "bg-territory-surface",
-      "bg-territory-raised",
-      "bg-territory-sun",
-      "border-territory-border",
-      "border-territory-brand",
-      "text-territory-brand",
     ]) {
       expect(hub).toContain(territoryUtility);
     }

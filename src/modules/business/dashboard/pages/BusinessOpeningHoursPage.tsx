@@ -1,11 +1,9 @@
-import { useId, useState, type FormEvent } from "react";
-import { ArrowRight, ChevronDown, Clock, Eye, Loader2 } from "lucide-react";
+import { useState, type FormEvent } from "react";
 import type { BusinessHours } from "@/core/business/types/Business";
 import { WEEK_DAYS, WEEK_DAY_LABELS } from "@/core/business/constants/weekDays";
 import { OpeningHoursEditor } from "@/core/business/components/settings/OpeningHoursEditor";
 import { useActiveBusinessDashboardContext } from "@/modules/business/dashboard/businessDashboardContext";
 import { useBusinessEdit } from "@/modules/business/hooks/useBusinessEdit";
-import { Button } from "@/shared/components/ui/button";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -113,8 +111,6 @@ export function BusinessOpeningHoursView({
   onSubmit,
   onDiscard,
 }: BusinessOpeningHoursViewProps) {
-  const [previewExpanded, setPreviewExpanded] = useState(false);
-  const previewId = useId();
   const invalidDays = WEEK_DAYS.filter((day) => getScheduleError(hours[day]));
   const valid = invalidDays.length === 0;
   return (
@@ -123,13 +119,10 @@ export function BusinessOpeningHoursView({
         business={businessIdentity ?? { name: businessName }}
         publicUrl={publicUrl}
       /> : null}
-      <header className="business-hours-page__heading">
-        <Clock aria-hidden="true" />
+      <header className="biz-page-head">
         <div>
           <h1 className="business-management-title">Horário de funcionamento</h1>
-          <p>
-            Defina quando sua empresa atende. Revise a prévia antes de salvar.
-          </p>
+          <p className="biz-lead">Quem procura quer saber se você está aberto agora.</p>
         </div>
       </header>
       <div className="business-hours-page__layout">
@@ -143,24 +136,25 @@ export function BusinessOpeningHoursView({
             <OpeningHoursEditor hours={hours} onChange={onChange} />
           </fieldset>
           {!valid && (
-            <p role="status" className="business-hours-page__error">
+            <p role="status" className="biz-error mt-4">
               Revise:{" "}
               {invalidDays.map((day) => WEEK_DAY_LABELS[day]).join(", ")}.
             </p>
           )}
-          <footer className="business-hours-page__actions">
+          <footer className="biz-actions">
             <AlertDialog>
               <AlertDialogTrigger asChild>
-                <Button
+                <button
                   type="button"
-                  variant="outline"
+                  className="biz-button"
+                  data-quiet
                   aria-label="Descartar alterações"
                   disabled={!changed || isSaving}
                 >
                   Descartar
-                </Button>
+                </button>
               </AlertDialogTrigger>
-              <AlertDialogContent className="w-[calc(100%-2rem)] rounded-xl">
+              <AlertDialogContent className="w-[calc(100%-2rem)] rounded-3xl">
                 <AlertDialogHeader>
                   <AlertDialogTitle>Descartar alterações?</AlertDialogTitle>
                   <AlertDialogDescription>
@@ -178,69 +172,27 @@ export function BusinessOpeningHoursView({
                 </AlertDialogFooter>
               </AlertDialogContent>
             </AlertDialog>
-            <Button
-              type="submit"
-              className="business-hours-page__save"
-              disabled={!changed || !valid || isSaving}
-            >
-              {isSaving && <Loader2 className="animate-spin" size={16} />}{" "}
+            <button type="submit" className="biz-button" disabled={!changed || !valid || isSaving}>
               {isSaving ? "Salvando…" : "Salvar horários"}
-              {!isSaving && <ArrowRight size={16} aria-hidden="true" />}
-            </Button>
+            </button>
           </footer>
         </form>
-        <aside
-          className="business-hours-page__preview"
-          aria-label="Prévia dos horários"
-        >
-          <div className="business-hours-page__preview-heading">
-            <Eye size={20} aria-hidden="true" />
-            <h2>Prévia dos horários</h2>
-            <button
-              type="button"
-              aria-label={
-                previewExpanded
-                  ? "Recolher prévia dos horários"
-                  : "Expandir prévia dos horários"
-              }
-              aria-expanded={previewExpanded}
-              aria-controls={previewId}
-              onClick={() => setPreviewExpanded((expanded) => !expanded)}
-            >
-              <ChevronDown size={20} aria-hidden="true" />
-            </button>
-          </div>
-          <p>
-            {changed
-              ? "Prévia — alterações ainda não salvas."
-              : "Horários cadastrados."}
+        <aside className="business-hours-page__preview" aria-label="Prévia dos horários">
+          <h2 className="biz-heading">Como vai aparecer</h2>
+          <dl>
+            {WEEK_DAYS.map((day) => {
+              const value = hours[day];
+              return (
+                <div key={day} data-state={!value ? "unknown" : value.closed ? "closed" : "open"}>
+                  <dt>{WEEK_DAY_LABELS[day]}</dt>
+                  <dd>{getSchedulePreview(value)}</dd>
+                </div>
+              );
+            })}
+          </dl>
+          <p className="biz-hint">
+            {changed ? "Ainda não foi salvo." : "É o que está na sua página hoje."} Dia sem informação não aparece como aberto.
           </p>
-          <div
-            id={previewId}
-            className={`business-hours-page__preview-content${previewExpanded ? " is-expanded" : ""}`}
-          >
-            <dl>
-              {WEEK_DAYS.map((day) => {
-                const value = hours[day];
-                return (
-                  <div key={day}>
-                    <dt>{WEEK_DAY_LABELS[day]}</dt>
-                    <dd
-                      data-state={
-                        !value ? "unknown" : value.closed ? "closed" : "open"
-                      }
-                    >
-                      {getSchedulePreview(value)}
-                    </dd>
-                  </div>
-                );
-              })}
-            </dl>
-            <p>
-              Não informe horários estimados. Dias sem informação permanecem sem
-              horário publicado.
-            </p>
-          </div>
         </aside>
       </div>
     </div>

@@ -70,14 +70,13 @@ describe("Business Central shared presentation", () => {
     expect(screen.queryByText("284")).not.toBeInTheDocument();
   });
 
-  it("opens the mobile section menu and closes it after selection", () => {
+  it("keeps every section one tap away, without a menu to open first", () => {
     open("dados");
-    const toggle = screen.getByRole("button", { name: "Dados da empresa" });
-    expect(toggle).toHaveAttribute("aria-expanded", "false");
-    fireEvent.click(toggle);
-    expect(toggle).toHaveAttribute("aria-expanded", "true");
-    fireEvent.click(screen.getByRole("link", { name: "Configurações" }));
-    expect(screen.getByRole("button", { name: "Configurações" })).toHaveAttribute("aria-expanded", "false");
+    const sections = screen.getByRole("navigation", { name: "Seções da empresa" });
+    expect(within(sections).queryByRole("button")).not.toBeInTheDocument();
+    fireEvent.click(within(sections).getByRole("link", { name: "Configurações" }));
+    expect(within(sections).getByRole("link", { name: "Configurações" })).toHaveAttribute("aria-current", "page");
+    expect(within(sections).getByRole("link", { name: "Dados da empresa" })).not.toHaveAttribute("aria-current");
     expect(screen.getByTestId("access-profile")).toHaveTextContent("real-id");
     expect(screen.queryByText("Preferências pessoais")).not.toBeInTheDocument();
   });
@@ -90,37 +89,5 @@ describe("Business Central shared presentation", () => {
     expect(screen.getByRole("link", { name: "Minha conta" })).toHaveAttribute("href", "/conta");
     expect(screen.queryByText("Entrar")).not.toBeInTheDocument();
     expect(screen.queryByText("Planos")).not.toBeInTheDocument();
-  });
-
-  it("returns focus to the menu toggle when Escape closes its sections", () => {
-    open("dados");
-    const toggle = screen.getByRole("button", { name: "Dados da empresa" });
-    fireEvent.click(toggle);
-    const link = screen.getByRole("link", { name: "Configurações" });
-    link.focus();
-    fireEvent.keyDown(link, { key: "Escape" });
-    expect(toggle).toHaveAttribute("aria-expanded", "false");
-    expect(toggle).toHaveFocus();
-  });
-
-  it("closes the section menu with Escape while its toggle has focus", () => {
-    open("dados");
-    const toggle = screen.getByRole("button", { name: "Dados da empresa" });
-    fireEvent.click(toggle);
-    toggle.focus();
-    fireEvent.keyDown(toggle, { key: "Escape" });
-    expect(toggle).toHaveAttribute("aria-expanded", "false");
-    expect(toggle).toHaveFocus();
-  });
-
-  it("does not move desktop focus to a hidden mobile toggle", () => {
-    open("dados");
-    const toggle = screen.getByRole("button", { name: "Dados da empresa" });
-    fireEvent.click(toggle);
-    toggle.style.display = "none";
-    const link = screen.getByRole("link", { name: "Configurações" });
-    link.focus();
-    fireEvent.keyDown(link, { key: "Escape" });
-    expect(link).toHaveFocus();
   });
 });

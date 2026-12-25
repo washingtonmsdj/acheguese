@@ -32,11 +32,10 @@ describe("alt do hero territorial", () => {
     expect(portal).not.toContain("Vista e moradores");
   });
 
-  it("mantem o hero territorial de CriarEmpresa tambem decorativo", () => {
+  it("CriarEmpresa abre sem foto de territorio", () => {
     const page = read("src/modules/business/pages/CriarEmpresaPage.tsx");
 
-    expect(page).toContain('className="bcr-hero__territory-image"');
-    expect(page).toContain('aria-hidden="true"');
+    expect(page).not.toContain("getTerritoryHeroImage");
     expect(page).not.toContain("Vista e moradores");
   });
 });

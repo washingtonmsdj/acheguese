@@ -26,7 +26,7 @@ describe("Central header visual SSOT", () => {
 
     for (const territoryUtility of [
       "border-territory-border",
-      "bg-territory-surface/80",
+      "bg-territory-surface",
       "bg-territory-raised",
       "text-territory-ink",
       "text-territory-muted",

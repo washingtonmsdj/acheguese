@@ -25,7 +25,6 @@ describe("MVP business signup copy", () => {
     }
 
     expect(landing).toContain("<CriarEmpresaPage");
-    expect(create).toContain('"Para quem empreende"');
     expect(create).toContain('"Cadastrar empresa"');
     expect(create).toContain("Divulgue seu negócio");
     expect(create).toContain("Revisar e publicar");

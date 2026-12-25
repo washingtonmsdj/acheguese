@@ -30,7 +30,6 @@ describe("Central navigation visual SSOT", () => {
 
     for (const territoryUtility of [
       "bg-territory-surface",
-      "bg-territory-sun",
       "bg-territory-brand/10",
       "bg-territory-raised",
       "border-territory-border",

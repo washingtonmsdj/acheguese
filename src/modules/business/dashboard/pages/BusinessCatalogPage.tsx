@@ -1,17 +1,6 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  Package,
-  Plus,
-  Search,
-  Pencil,
-  Trash2,
-  Eye,
-  Wrench,
-  Info,
-  SlidersHorizontal,
-  MoreVertical,
-} from "lucide-react";
+import { Package, Plus, Search, Trash2, Wrench } from "lucide-react";
 import { toast } from "sonner";
 import { useActiveBusinessDashboardContext } from "../businessDashboardContext";
 import {
@@ -24,17 +13,10 @@ import {
   type CatalogInput,
 } from "@/core/business/services/businessCatalogService";
 import { businessGalleryService } from "@/core/business/services/BusinessGalleryService";
-import { Button } from "@/shared/components/ui/button";
 import { formatBrl } from "@/shared/utils/currency";
 import { Input } from "@/shared/components/ui/input";
 import { Textarea } from "@/shared/components/ui/textarea";
 import { Switch } from "@/shared/components/ui/switch";
-import {
-  DropdownMenu,
-  DropdownMenuTrigger,
-  DropdownMenuContent,
-  DropdownMenuItem,
-} from "@/shared/components/ui/dropdown-menu";
 import {
   Dialog,
   DialogContent,
@@ -153,7 +135,6 @@ export function BusinessCatalogView({
   const [search, setSearch] = useState("");
   const [kind, setKind] = useState("all");
   const [sort, setSort] = useState("recent");
-  const [filtersOpen, setFiltersOpen] = useState(false);
   const [editing, setEditing] = useState<BusinessCatalogItem | null>(null);
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<CatalogInput>(EMPTY_ITEM);
@@ -199,279 +180,145 @@ export function BusinessCatalogView({
   return (
     <div className="business-catalog">
       {showIdentity ? <BusinessManagementIdentity business={business} publicUrl={publicUrl} /> : null}
-      <div className="business-catalog__grid">
-        <section className="business-catalog__panel">
-          <header className="business-catalog__heading">
-            <Package aria-hidden="true" />
-            <div>
-              <h1 className="business-management-title">Produtos e serviços</h1>
-              <p>Gerencie os produtos e serviços que sua empresa oferece.</p>
-            </div>
-            <Button
-              onClick={() => startEditing(null)}
-              disabled={pending || isLoading || !!error}
-            >
-              <Plus size={16} aria-hidden="true" />
-              Adicionar item
-            </Button>
-          </header>
-          <div
-            className={`business-catalog__filters${filtersOpen ? " business-catalog__filters--open" : ""}`}
-          >
+      <header className="biz-page-head">
+        <div>
+          <h1 className="business-management-title">Produtos e serviços</h1>
+          <p className="biz-lead">O que você vende ou faz. Dá para deixar sem preço.</p>
+        </div>
+        <button
+          type="button"
+          className="biz-button"
+          onClick={() => startEditing(null)}
+          disabled={pending || isLoading || !!error}
+        >
+          <Plus aria-hidden="true" /> Adicionar item
+        </button>
+      </header>
+
+      {isLoading ? (
+        <p className="biz-hint" role="status">Carregando catálogo…</p>
+      ) : error ? (
+        <div role="alert">
+          <p>Não foi possível carregar o catálogo. Seus itens continuam salvos.</p>
+          <button type="button" className="biz-link" onClick={onRetry}>Tentar novamente</button>
+        </div>
+      ) : items.length === 0 ? (
+        <div className="business-catalog__empty">
+          <Package aria-hidden="true" />
+          <h2 className="biz-heading">Seu catálogo começa aqui</h2>
+          <p>Coloque primeiro o que mais sai. Um item já aparece na sua página.</p>
+        </div>
+      ) : (
+        <>
+          <div className="business-catalog__filters">
             <label className="business-catalog__search">
-              <Search size={16} aria-hidden="true" />
+              <Search aria-hidden="true" />
               <Input
+                type="search"
                 aria-label="Buscar produtos e serviços"
-                placeholder="Buscar no catálogo..."
+                placeholder="Buscar no catálogo"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
               />
             </label>
-            <Button
-              className="business-catalog__filter-toggle"
-              variant="outline"
-              size="icon"
-              aria-label="Filtros do catálogo"
-              data-active={kind !== "all"}
-              aria-expanded={filtersOpen}
-              aria-controls="business-catalog-filter-options"
-              onClick={() => setFiltersOpen((value) => !value)}
+            <select
+              aria-label="Filtrar por tipo"
+              value={kind}
+              onChange={(e) => setKind(e.target.value)}
             >
-              <SlidersHorizontal size={18} aria-hidden="true" />
-            </Button>
-            <div
-              id="business-catalog-filter-options"
-              className="business-catalog__filter-options"
+              <option value="all">Tudo</option>
+              <option value="product">Produtos</option>
+              <option value="service">Serviços</option>
+            </select>
+            <select
+              aria-label="Ordenar catálogo"
+              value={sort}
+              onChange={(e) => setSort(e.target.value)}
             >
-              <select
-                aria-label="Filtrar por tipo"
-                value={kind}
-                onChange={(e) => setKind(e.target.value)}
-              >
-                <option value="all">Todos os tipos</option>
-                <option value="product">Produtos</option>
-                <option value="service">Serviços</option>
-              </select>
-              <select
-                aria-label="Ordenar catálogo"
-                value={sort}
-                onChange={(e) => setSort(e.target.value)}
-              >
-                <option value="recent">Mais recentes</option>
-                <option value="name">Nome A–Z</option>
-              </select>
-            </div>
+              <option value="recent">Mais recentes</option>
+              <option value="name">Ordem alfabética</option>
+            </select>
           </div>
           <div className="business-catalog__count">
-            <p aria-live="polite">
+            <p className="biz-hint" aria-live="polite">
               {filtered.length} {filtered.length === 1 ? "item" : "itens"}
-              {kind !== "all" &&
-                ` · ${kind === "product" ? "Produtos" : "Serviços"}`}
             </p>
-            {(search.trim() || kind !== "all") && (
-              <Button
-                variant="ghost"
+            {search.trim() || kind !== "all" ? (
+              <button
+                type="button"
+                className="biz-link"
                 onClick={() => {
                   setSearch("");
                   setKind("all");
                 }}
               >
                 Limpar filtros
-              </Button>
-            )}
+              </button>
+            ) : null}
           </div>
-          {isLoading ? (
-            <p role="status">Carregando catálogo…</p>
-          ) : error ? (
-            <div role="alert">
-              <p>Não foi possível carregar o catálogo.</p>
-              <Button variant="outline" onClick={onRetry}>
-                Tentar novamente
-              </Button>
-            </div>
-          ) : filtered.length === 0 ? (
-            <div className="business-catalog__empty">
-              <Package size={32} aria-hidden="true" />
-              <h2>
-                {items.length
-                  ? "Nenhum item encontrado"
-                  : "Seu catálogo começa aqui"}
-              </h2>
-              <p>
-                {items.length
-                  ? "Tente outro nome ou tipo."
-                  : "Cadastre seu primeiro produto ou serviço, sem precisar montar uma loja online."}
-              </p>
-            </div>
+          {filtered.length === 0 ? (
+            <p>Nada com esse nome ou tipo.</p>
           ) : (
             <ul className="business-catalog__list">
               {filtered.map((item) => (
-                <li key={`${item.kind}:${item.id}`}>
-                  <CatalogImage item={item} />
-                  <div className="business-catalog__copy">
+                <li key={`${item.kind}:${item.id}`} data-active={item.active}>
+                  <button
+                    type="button"
+                    className="business-catalog__item"
+                    aria-label={`Editar ${item.name}`}
+                    disabled={pending}
+                    onClick={() => startEditing(item)}
+                  >
+                    <CatalogImage item={item} />
                     <span>
-                      {item.kind === "product" ? "Produto" : "Serviço"}
-                      {item.category ? ` · ${item.category}` : ""}
+                      <strong>{item.name}</strong>
+                      <span>{catalogPrice(item.price)}</span>
+                      <small>
+                        {item.active
+                          ? [item.kind === "product" ? "Produto" : "Serviço", item.category].filter(Boolean).join(", ")
+                          : "Escondido da sua página"}
+                      </small>
                     </span>
-                    <div className="business-catalog__item-heading">
-                      <h2>{item.name}</h2>
-                    </div>
-                    {item.description && <p>{item.description}</p>}
-                    <div className="business-catalog__item-meta">
-                      <strong>{catalogPrice(item.price)}</strong>
-                      <Button
-                        className="business-catalog__quick-edit"
-                        size="icon"
-                        variant="ghost"
-                        aria-label={`Editar item: ${item.name}`}
-                        disabled={pending}
-                        onClick={() => startEditing(item)}
-                      >
-                        <Pencil size={17} aria-hidden="true" />
-                      </Button>
-                    </div>
-                  </div>
-                  <div className="business-catalog__actions">
-                    <span
-                      className={`business-catalog__status${item.active ? " business-catalog__status--active" : ""}`}
-                    >
-                      {item.active ? "Ativo" : "Inativo"}
-                    </span>
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Button
-                          className="business-catalog__item-menu"
-                          size="icon"
-                          variant="ghost"
-                          disabled={pending}
-                          aria-label={`Opções de ${item.name}`}
-                        >
-                          <MoreVertical size={18} aria-hidden="true" />
-                        </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent
-                        align="end"
-                        className="business-catalog__menu-content"
-                      >
-                        <DropdownMenuItem onSelect={() => startEditing(item)}>
-                          <Pencil size={16} aria-hidden="true" /> Editar item
-                        </DropdownMenuItem>
-                        <DropdownMenuItem
-                          onSelect={() =>
-                            void run(
-                              () =>
-                                onSave(
-                                  { ...item, active: !item.active },
-                                  item.id,
-                                ),
-                              item.active
-                                ? "Item desativado."
-                                : "Item ativado.",
-                            )
-                          }
-                        >
-                          {item.active ? "Desativar item" : "Ativar item"}
-                        </DropdownMenuItem>
-                        <DropdownMenuItem onSelect={() => setRemoving(item)}>
-                          <Trash2 size={16} aria-hidden="true" /> Remover item
-                        </DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                    <label>
-                      <span>{item.active ? "Ativo" : "Inativo"}</span>
-                      <Switch
-                        checked={item.active}
-                        disabled={pending}
-                        aria-label={`Disponibilidade de ${item.name}`}
-                        onCheckedChange={(active) =>
-                          void run(
-                            () => onSave({ ...item, active }, item.id),
-                            active ? "Item ativado." : "Item desativado.",
-                          )
-                        }
-                      />
-                    </label>
-                    <div>
-                      <Button
-                        size="icon"
-                        variant="outline"
-                        aria-label={`Editar ${item.name}`}
-                        disabled={pending}
-                        onClick={() => startEditing(item)}
-                      >
-                        <Pencil size={17} />
-                      </Button>
-                      <Button
-                        size="icon"
-                        variant="ghost"
-                        aria-label={`Remover ${item.name}`}
-                        disabled={pending}
-                        onClick={() => setRemoving(item)}
-                      >
-                        <Trash2 size={17} />
-                      </Button>
-                    </div>
-                  </div>
+                  </button>
+                  <Switch
+                    checked={item.active}
+                    disabled={pending}
+                    aria-label={`Mostrar ${item.name} na página`}
+                    onCheckedChange={(active) =>
+                      void run(
+                        () => onSave({ ...item, active }, item.id),
+                        active ? "Item na sua página." : "Item escondido da sua página.",
+                      )
+                    }
+                  />
+                  <button
+                    type="button"
+                    className="business-catalog__remove"
+                    aria-label={`Remover ${item.name}`}
+                    disabled={pending}
+                    onClick={() => setRemoving(item)}
+                  >
+                    <Trash2 aria-hidden="true" />
+                  </button>
                 </li>
               ))}
             </ul>
           )}
-          <div className="business-catalog__note">
-            <Info size={17} aria-hidden="true" />
-            <p>
-              As alterações são salvas por item. Preço vazio significa
-              “Consultar preço”; zero significa “Gratuito”.
-            </p>
-          </div>
-        </section>
-        <aside className="business-catalog__panel business-catalog__preview">
-          <header className="business-catalog__heading">
-            <Eye aria-hidden="true" />
-            <div>
-              <h2>Pré-visualização do catálogo</h2>
-              <p>Apenas itens ativos são mostrados nesta prévia.</p>
-            </div>
-          </header>
-          <BusinessManagementIdentity business={business} />
-          <ul>
-            {items
-              .filter((item) => item.active)
-              .slice(0, 4)
-              .map((item) => (
-                <li key={`${item.kind}:${item.id}`}>
-                  <CatalogImage item={item} />
-                  <div>
-                    <strong>{item.name}</strong>
-                    <p>{catalogPrice(item.price)}</p>
-                  </div>
-                </li>
-              ))}
-          </ul>
-          {!items.some((item) => item.active) && (
-            <p>Nenhum item ativo no momento.</p>
-          )}
-          <div className="business-catalog__note">
-            <Info size={17} aria-hidden="true" />
-            <p>
-              Use descrições claras e fotos reais. Serviços não precisam ter
-              preço definido.
-            </p>
-          </div>
-        </aside>
-      </div>
+        </>
+      )}
       <Dialog
         open={open}
         onOpenChange={(value) => {
           if (!pending) setOpen(value);
         }}
       >
-        <DialogContent className="business-catalog__dialog w-[calc(100%-24px)] max-w-[520px] bg-territory-surface">
+        <DialogContent className="business-catalog__dialog biz-scope">
           <DialogHeader className="pr-8 text-left">
             <DialogTitle>
               {editing ? "Editar item" : "Adicionar produto ou serviço"}
             </DialogTitle>
             <DialogDescription>
-              Preencha as informações que seus clientes precisam saber.
+              Só o nome é obrigatório.
             </DialogDescription>
           </DialogHeader>
           <form
@@ -536,10 +383,10 @@ export function BusinessCatalogView({
               />
             </label>
             <label>
-              Preço (opcional)
+              Preço em reais (opcional)
               <Input
                 inputMode="decimal"
-                placeholder="Consultar preço"
+                placeholder="Vazio: consultar preço"
                 value={price}
                 disabled={pending}
                 onChange={(e) => setPrice(e.target.value)}
@@ -579,32 +426,27 @@ export function BusinessCatalogView({
                     ))}
                   </select>
                 </label>
-                <p className="business-catalog__hint">
-                  Adicione fotos na seção Fotos da empresa para usá-las aqui.
+                <p className="biz-hint">
+                  As fotos vêm da sua galeria, na aba Fotos.
                 </p>
               </>
             )}
             <label className="business-catalog__availability">
-              Disponível
+              Mostrar na página
               <Switch
                 checked={draft.active}
                 disabled={pending}
                 onCheckedChange={(active) => setDraft({ ...draft, active })}
               />
             </label>
-            {formError && <p role="alert">{formError}</p>}
-            <footer>
-              <Button
-                type="button"
-                variant="outline"
-                disabled={pending}
-                onClick={() => setOpen(false)}
-              >
+            {formError ? <p className="biz-error" role="alert">{formError}</p> : null}
+            <footer className="biz-actions">
+              <button type="button" className="biz-button" data-quiet disabled={pending} onClick={() => setOpen(false)}>
                 Cancelar
-              </Button>
-              <Button type="submit" disabled={pending || !draft.name.trim()}>
+              </button>
+              <button type="submit" className="biz-button" disabled={pending || !draft.name.trim()}>
                 {pending ? "Salvando…" : "Salvar item"}
-              </Button>
+              </button>
             </footer>
           </form>
         </DialogContent>
@@ -619,8 +461,8 @@ export function BusinessCatalogView({
           <AlertDialogHeader>
             <AlertDialogTitle>Remover este item?</AlertDialogTitle>
             <AlertDialogDescription>
-              “{removing?.name}” será removido do catálogo. Você também pode
-              apenas desativá-lo para mantê-lo cadastrado.
+              “{removing?.name}” sai do catálogo de vez. Se for só por
+              um tempo, você pode apenas esconder da página.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -649,12 +491,12 @@ function CatalogImage({ item }: { item: BusinessCatalogItem }) {
   const source = resolveMediaAssetSource(item.image);
   const Icon = item.kind === "service" ? Wrench : Package;
   return (
-    <div className="business-catalog__image">
+    <span className="business-catalog__image">
       {source ? (
         <img src={source} alt="" loading="lazy" />
       ) : (
         <Icon size={24} aria-hidden="true" />
       )}
-    </div>
+    </span>
   );
 }

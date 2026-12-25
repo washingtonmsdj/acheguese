@@ -77,14 +77,14 @@ export function MultiProfileSwitcher({ compact = false }: { compact?: boolean })
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <button aria-label={`Trocar perfil: ${effectiveProfile.display_name}`} className="flex min-h-10 items-center gap-2 px-2.5 py-1.5 rounded-xl border border-border hover:bg-muted/50 transition-colors max-w-[180px]">
+        <button aria-label={`Trocar perfil: ${effectiveProfile.display_name}`} className="flex min-h-11 items-center gap-2 px-2.5 py-1.5 rounded-xl border border-border hover:bg-muted/50 transition-colors max-w-[180px]">
           <Avatar className="h-6 w-6 flex-shrink-0">
             <AvatarImage src={effectiveProfile.avatar_url || undefined} />
-            <AvatarFallback className="text-[10px]">{getInitials(effectiveProfile.display_name)}</AvatarFallback>
+            <AvatarFallback className="text-xs">{getInitials(effectiveProfile.display_name)}</AvatarFallback>
           </Avatar>
           <div className={compact ? "hidden sm:flex items-center gap-1 min-w-0" : "flex items-center gap-1 min-w-0"}>
             <Icon className={`h-3 w-3 flex-shrink-0 ${color}`} />
-            <span className="text-xs font-medium truncate">{effectiveProfile.display_name}</span>
+            <span className="truncate text-sm font-medium">{effectiveProfile.display_name}</span>
             {/* Indicador de contexto automático */}
             {isContextual && (
               <Zap className="h-3 w-3 text-amber-500 flex-shrink-0" aria-label="Contexto automático do módulo" />
@@ -111,7 +111,7 @@ export function MultiProfileSwitcher({ compact = false }: { compact?: boolean })
           </>
         )}
 
-        <DropdownMenuLabel className="text-xs text-muted-foreground font-normal">
+        <DropdownMenuLabel className="text-sm text-muted-foreground font-normal">
           Trocar perfil global
         </DropdownMenuLabel>
 
@@ -132,14 +132,14 @@ export function MultiProfileSwitcher({ compact = false }: { compact?: boolean })
             >
               <Avatar className="h-6 w-6 flex-shrink-0">
                 <AvatarImage src={profile.avatar_url || undefined} />
-                <AvatarFallback className="text-[10px]">{getInitials(profile.display_name)}</AvatarFallback>
+                <AvatarFallback className="text-xs">{getInitials(profile.display_name)}</AvatarFallback>
               </Avatar>
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-1">
                   <PIcon className={`h-3 w-3 flex-shrink-0 ${pColor}`} />
                   <span className="text-sm truncate">{profile.display_name}</span>
                 </div>
-                <p className="text-xs text-muted-foreground truncate">@{profile.handle}</p>
+                <p className="text-sm text-muted-foreground truncate">@{profile.handle}</p>
               </div>
               {isActive && (
                 <div className="w-1.5 h-1.5 rounded-full bg-primary flex-shrink-0" />

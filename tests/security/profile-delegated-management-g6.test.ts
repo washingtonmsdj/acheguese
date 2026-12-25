@@ -20,7 +20,7 @@ describe("G6 delegated profile management authority", () => {
       "Storage role admin is surfaced as Gestor/Manager, never platform admin",
     );
     expect(ui).toContain("case 'admin': return 'Gestor'");
-    expect(ui).toContain("Somente o proprietario pode convidar");
+    expect(ui).toContain("Somente o proprietário pode convidar");
   });
 
   it("transfers structural ownership through profiles.user_id and exposes the canonical product path", () => {

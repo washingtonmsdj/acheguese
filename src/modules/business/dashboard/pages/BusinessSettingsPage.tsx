@@ -1,18 +1,10 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import {
-  Copy,
-  ExternalLink,
-  Settings,
-  Users,
-  Pencil,
-  MapPin,
-} from "lucide-react";
+import { Copy } from "lucide-react";
 import { toast } from "sonner";
 import { businessManagementRoutes } from "@/core/business/utils/businessManagementRoutes";
 import { ProfileMembersManager } from "@/core/profiles/components/ProfileMembersManager";
 import { useActiveBusinessDashboardContext } from "@/modules/business/dashboard/businessDashboardContext";
-import { Button } from "@/shared/components/ui/button";
 import { getBusinessStatusPresentation } from "../presentation/businessStatusPresentation";
 import { BusinessSettingsRiskAction } from "../components/BusinessSettingsRiskAction";
 
@@ -24,7 +16,6 @@ export default function BusinessSettingsPage() {
   } = useActiveBusinessDashboardContext();
   const publicUrl = business.status === "active" ? resolvedPublicUrl : null;
   const status = getBusinessStatusPresentation(business.status);
-  const StatusIcon = status.icon;
   const [copying, setCopying] = useState(false);
 
   async function copyPublicLink() {
@@ -45,118 +36,51 @@ export default function BusinessSettingsPage() {
   }
 
   return (
-    <div className="grid min-w-0 gap-4">
-      <section className="business-management-panel">
-        <div className="flex items-start gap-3">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-territory-brand/10 text-territory-brand">
-            <Settings className="h-5 w-5" aria-hidden="true" />
-          </span>
-          <div className="min-w-0">
-            <h1 className="business-management-title">
-              Configurações da empresa
-            </h1>
-            <p className="mt-1 text-sm leading-5 text-muted-foreground">
-              Confira a página pública e gerencie o acesso da sua equipe.
-            </p>
-          </div>
+    <div>
+      <header className="biz-page-head">
+        <div>
+          <h1 className="business-management-title">Configurações da empresa</h1>
+          <p className="biz-lead">O link para divulgar e quem pode mexer aqui.</p>
+        </div>
+      </header>
+
+      <section className="business-management-panel" aria-labelledby="business-public-settings">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 id="business-public-settings" className="biz-heading">Página pública</h2>
+          <span className="biz-status" data-tone={status.tone}>{status.label}</span>
+        </div>
+        <p className="biz-lead mt-1">
+          {publicUrl
+            ? "Mande este link no WhatsApp ou coloque no seu Instagram."
+            : status.unavailablePublicMessage}
+        </p>
+        {publicUrl ? (
+          <>
+            <a href={publicUrl} className="mt-3 block break-all rounded-2xl bg-territory-raised px-4 py-3">
+              {publicUrl}
+            </a>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <button type="button" className="biz-button" disabled={copying} onClick={() => void copyPublicLink()}>
+                <Copy aria-hidden="true" /> Copiar link
+              </button>
+              <Link className="biz-button" data-quiet to={publicUrl}>Ver página pública</Link>
+            </div>
+          </>
+        ) : null}
+      </section>
+
+      <section className="business-management-panel" aria-labelledby="business-settings-shortcuts">
+        <h2 id="business-settings-shortcuts" className="biz-heading">Informações e contato</h2>
+        <p className="biz-lead mt-1">Nome, categoria e contato ficam em Editar. O endereço tem uma tela só dele.</p>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <Link className="biz-button" data-quiet to={businessManagementRoutes.edit(businessId)}>Editar dados</Link>
+          <Link className="biz-button" data-quiet to={businessManagementRoutes.location(businessId)}>Editar localização</Link>
         </div>
       </section>
 
-      <div className="grid min-w-0 items-start gap-4 xl:grid-cols-2">
-        <section
-          className="business-management-panel"
-          aria-labelledby="business-public-settings"
-        >
-          <h2 id="business-public-settings" className="font-semibold">
-            Página pública
-          </h2>
-          <span
-            className={`mt-3 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-medium ${status.badgeClassName}`}
-          >
-            <StatusIcon className="h-4 w-4" aria-hidden="true" />
-            {status.label}
-          </span>
-          <p className="mt-2 text-sm leading-5 text-muted-foreground">
-            {publicUrl
-              ? "Compartilhe a página da empresa com moradores e clientes."
-              : status.unavailablePublicMessage}
-          </p>
-          {publicUrl ? (
-            <div className="mt-4 grid min-w-0 gap-3">
-              <a
-                href={publicUrl}
-                className="break-all text-sm text-territory-brand underline underline-offset-4"
-              >
-                {publicUrl}
-              </a>
-              <div className="flex flex-wrap gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="min-h-11 gap-2"
-                  disabled={copying}
-                  onClick={() => void copyPublicLink()}
-                >
-                  <Copy className="h-4 w-4" aria-hidden="true" />
-                  Copiar link
-                </Button>
-                <Button asChild variant="outline" className="min-h-11 gap-2">
-                  <Link to={publicUrl}>
-                    <ExternalLink className="h-4 w-4" aria-hidden="true" />
-                    Ver página pública
-                  </Link>
-                </Button>
-              </div>
-            </div>
-          ) : null}
-        </section>
-        <section
-          className="business-management-panel"
-          aria-labelledby="business-settings-shortcuts"
-        >
-          <h2 id="business-settings-shortcuts" className="font-semibold">
-            Informações e contato
-          </h2>
-          <p className="mt-2 text-sm leading-5 text-muted-foreground">
-            Nome, categoria e canais de contato são atualizados em Editar
-            empresa. O endereço tem sua própria seção.
-          </p>
-          <div className="mt-4 flex flex-wrap gap-2">
-            <Button asChild variant="outline" className="min-h-11 gap-2">
-              <Link to={businessManagementRoutes.edit(businessId)}>
-                <Pencil className="h-4 w-4" aria-hidden="true" />
-                Editar dados
-              </Link>
-            </Button>
-            <Button asChild variant="outline" className="min-h-11 gap-2">
-              <Link to={businessManagementRoutes.location(businessId)}>
-                <MapPin className="h-4 w-4" aria-hidden="true" />
-                Editar localização
-              </Link>
-            </Button>
-          </div>
-        </section>
-      </div>
-
       {business.profile_id ? (
-        <section
-          className="business-management-panel"
-          aria-label="Equipe e acessos"
-        >
-          <div className="mb-4 flex items-start gap-3">
-            <Users
-              className="mt-0.5 h-5 w-5 shrink-0 text-territory-brand"
-              aria-hidden="true"
-            />
-            <p className="text-sm leading-5 text-muted-foreground">
-              O proprietário controla quem pode administrar este perfil. As
-              alterações de acesso são aplicadas a cada ação.
-            </p>
-          </div>
-          <ProfileMembersManager
-            profileId={business.profile_id}
-            profileType="business"
-          />
+        <section className="business-management-panel" aria-label="Equipe e acessos">
+          <ProfileMembersManager profileId={business.profile_id} profileType="business" />
         </section>
       ) : null}
       <BusinessSettingsRiskAction />

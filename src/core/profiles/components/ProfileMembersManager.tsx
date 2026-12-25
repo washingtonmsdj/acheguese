@@ -234,30 +234,30 @@ export function ProfileMembersManager({ profileId, profileType }: ProfileMembers
           </p>
         </div>
         {canManageAccess ? (
-          <Button onClick={() => setShowAdd(!showAdd)} size="sm">
+          <Button onClick={() => setShowAdd(!showAdd)} className="min-h-11">
             <Plus className="w-4 h-4 mr-2" />
             Adicionar pessoa
           </Button>
         ) : null}
       </div>
 
-      <div className="grid gap-2 rounded-lg border bg-muted/30 p-3 text-xs text-muted-foreground sm:grid-cols-3">
-        <div><strong className="text-foreground">Proprietario</strong><br />Controle total, pessoas/acesso e transferencia.</div>
-        <div><strong className="text-foreground">Gestor</strong><br />Opera o dia a dia, mas nao gerencia acessos.</div>
-        <div><strong className="text-foreground">Membro</strong><br />Vinculo limitado; nao administra a Central da empresa hoje.</div>
+      <div className="grid gap-3 text-[0.9375rem] text-muted-foreground sm:grid-cols-3">
+        <div><strong className="text-foreground">Proprietário</strong><br />Controla tudo, inclusive quem tem acesso.</div>
+        <div><strong className="text-foreground">Gestor</strong><br />Cuida do dia a dia, mas não mexe nos acessos.</div>
+        <div><strong className="text-foreground">Membro</strong><br />Faz parte, mas não administra a empresa.</div>
       </div>
 
       {!canManageAccess ? (
-        <p className="rounded-lg border border-dashed p-3 text-sm text-muted-foreground">
-          Somente o proprietario pode convidar, remover ou alterar o acesso de outras pessoas.
+        <p className="text-[0.9375rem] text-muted-foreground">
+          Somente o proprietário pode convidar, remover ou alterar o acesso de outras pessoas.
         </p>
       ) : null}
 
       {/* Formulário de Adição */}
       {canManageAccess && showAdd && (
-        <div className="bg-muted p-4 rounded-lg space-y-4">
+        <div className="space-y-4 rounded-2xl bg-muted p-4">
           <div>
-            <Label htmlFor="email">Email do Usuário</Label>
+            <Label htmlFor="email">E-mail da pessoa</Label>
             <Input
               id="email"
               type="email"
@@ -266,13 +266,13 @@ export function ProfileMembersManager({ profileId, profileType }: ProfileMembers
               onChange={(e) => setNewMember({ ...newMember, email: e.target.value })}
               disabled={addingMember}
             />
-            <p className="text-xs text-muted-foreground mt-1">
-              Digite o email do usuário que deseja adicionar
+            <p className="text-sm text-muted-foreground mt-1">
+              O e-mail da conta dela no Achegue-se.
             </p>
           </div>
 
           <div>
-            <Label htmlFor="role">Nivel de acesso</Label>
+            <Label htmlFor="role">Nível de acesso</Label>
             <Select
               value={newMember.role}
               onValueChange={(value) => setNewMember({ ...newMember, role: value as EditableProfileRole })}
@@ -291,7 +291,7 @@ export function ProfileMembersManager({ profileId, profileType }: ProfileMembers
           </div>
 
           <div className="flex gap-2">
-            <Button onClick={handleInviteMember} size="sm" disabled={addingMember}>
+            <Button onClick={handleInviteMember} className="min-h-11" disabled={addingMember}>
               {addingMember ? (
                 <>
                   <Loader2 className="w-4 h-4 mr-2 animate-spin" />
@@ -301,7 +301,7 @@ export function ProfileMembersManager({ profileId, profileType }: ProfileMembers
                 'Adicionar'
               )}
             </Button>
-            <Button onClick={() => setShowAdd(false)} variant="outline" size="sm" disabled={addingMember}>
+            <Button onClick={() => setShowAdd(false)} variant="outline" className="min-h-11" disabled={addingMember}>
               Cancelar
             </Button>
           </div>
@@ -314,11 +314,11 @@ export function ProfileMembersManager({ profileId, profileType }: ProfileMembers
           Nenhum membro adicionado ainda
         </div>
       ) : (
-        <div className="space-y-2">
+        <div className="divide-y">
           {members.map(member => (
             <div
               key={member.id}
-              className="flex min-w-0 flex-wrap items-center gap-3 p-3 bg-card rounded-lg border sm:p-4"
+              className="flex min-w-0 flex-wrap items-center gap-3 py-3"
             >
               {getRoleIcon(member.role)}
               
@@ -327,7 +327,7 @@ export function ProfileMembersManager({ profileId, profileType }: ProfileMembers
                   {member.display_name || member.email || 'Pessoa da equipe'}
                 </p>
                 <p className="text-sm text-muted-foreground">
-                  {member.email ? <span>{member.email} · </span> : null}
+                  {member.email ? <span className="block">{member.email}</span> : null}
                   Entrou em {new Date(member.joined_at).toLocaleDateString('pt-BR')}
                 </p>
               </div>
@@ -376,7 +376,7 @@ export function ProfileMembersManager({ profileId, profileType }: ProfileMembers
 
                   <Button
                     variant="ghost"
-                    size="sm"
+                    className="min-h-11 min-w-11"
                     disabled={transferringOwnerId !== null}
                     onClick={() => handleRemove(member.user_id)}
                     aria-label="Remover acesso"
@@ -385,7 +385,7 @@ export function ProfileMembersManager({ profileId, profileType }: ProfileMembers
                   </Button>
                 </>
               ) : (
-                <span className="rounded-md border px-3 py-2 text-center text-sm">
+                <span className="text-[0.9375rem] text-muted-foreground">
                   {getRoleLabel(member.role)}
                 </span>
               )}

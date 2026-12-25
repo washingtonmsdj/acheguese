@@ -72,7 +72,9 @@ export function TerritorialSelector({
   const [selectedNeighborhoodId, setSelectedNeighborhoodId] = useState<
     string | null
   >(null);
-  const [isResolvingLocation, setIsResolvingLocation] = useState(false);
+  // Já nasce resolvendo quando há bairro inicial: senão o primeiro aviso ao pai
+  // seria "sem bairro" e apagaria a escolha antes de ela ser carregada.
+  const [isResolvingLocation, setIsResolvingLocation] = useState(Boolean(initialLocationId));
   const [resolvedLabels, setResolvedLabels] =
     useState<SelectedLocationData | null>(null);
 
@@ -86,7 +88,7 @@ export function TerritorialSelector({
   } = useLocationCascade(selectedStateId, selectedCityId);
 
   useEffect(() => {
-    if (!initialLocationId || selectedStateId || isResolvingLocation) return;
+    if (!initialLocationId || selectedStateId) return;
 
     let isMounted = true;
     setIsResolvingLocation(true);
@@ -98,6 +100,7 @@ export function TerritorialSelector({
     ])
       .then(([currentLocation, ancestors]) => {
         if (!isMounted) return;
+        setIsResolvingLocation(false);
 
         const state = ancestors.find((location) => location.type === "state");
         const city = ancestors.find((location) => location.type === "city");
@@ -135,15 +138,16 @@ export function TerritorialSelector({
       })
       .catch((error) => {
         logger.error("Erro ao resolver localizacao inicial do TerritorialSelector", error);
-      })
-      .finally(() => {
         if (isMounted) setIsResolvingLocation(false);
       });
 
     return () => {
       isMounted = false;
+      setIsResolvingLocation(false);
     };
-  }, [initialLocationId, selectedStateId, isResolvingLocation, cityOnly, allowCityOnly]);
+    // `isResolvingLocation` fica fora: ao mudar, ele cancelaria a própria busca
+    // e o seletor ficaria carregando para sempre.
+  }, [initialLocationId, selectedStateId, cityOnly, allowCityOnly]);
 
   useEffect(() => {
     if (initialLocationId) return;
@@ -291,6 +295,9 @@ export function TerritorialSelector({
   ]);
 
   const handleStateChange = (stateId: string) => {
+    // O Select avisa sozinho (com vazio ou com o mesmo valor) quando a lista
+    // chega depois da escolha; isso não é uma troca feita pela pessoa.
+    if (!stateId || stateId === selectedStateId) return;
     setResolvedLabels(null);
     setSelectedStateId(stateId);
     setSelectedCityId(null);
@@ -298,12 +305,14 @@ export function TerritorialSelector({
   };
 
   const handleCityChange = (cityId: string) => {
+    if (!cityId || cityId === selectedCityId) return;
     setResolvedLabels(null);
     setSelectedCityId(cityId);
     setSelectedNeighborhoodId(null);
   };
 
   const handleNeighborhoodChange = (neighborhoodId: string) => {
+    if (!neighborhoodId || neighborhoodId === selectedNeighborhoodId) return;
     setResolvedLabels(null);
     setSelectedNeighborhoodId(neighborhoodId);
   };
@@ -321,9 +330,9 @@ export function TerritorialSelector({
       <div>
         <Label htmlFor="territorial-state">{labels.state || "Estado (UF)"} *</Label>
         {loadingStates || isLoadingInitialState ? (
-          <div className="flex h-10 items-center gap-2 rounded-md border bg-muted px-3">
+          <div className="flex h-12 items-center gap-2 rounded-xl border bg-muted px-3">
             <Loader2 className="h-4 w-4 animate-spin" />
-            <span className="text-sm text-muted-foreground">Carregando estados...</span>
+            <span className="text-base text-muted-foreground">Carregando estados…</span>
           </div>
         ) : (
           <Select value={selectedStateId || "none"} onValueChange={handleStateChange}>
@@ -348,9 +357,9 @@ export function TerritorialSelector({
         <div>
           <Label htmlFor="territorial-city">{labels.city || "Cidade"} *</Label>
           {loadingCities ? (
-            <div className="flex h-10 items-center gap-2 rounded-md border bg-muted px-3">
+            <div className="flex h-12 items-center gap-2 rounded-xl border bg-muted px-3">
               <Loader2 className="h-4 w-4 animate-spin" />
-              <span className="text-sm text-muted-foreground">Carregando cidades...</span>
+              <span className="text-base text-muted-foreground">Carregando cidades…</span>
             </div>
           ) : (
             <Select
@@ -386,9 +395,9 @@ export function TerritorialSelector({
             {visibleLocalityLabel} {!allowCityOnly && "*"}
           </Label>
           {loadingNeighborhoods ? (
-            <div className="flex h-10 items-center gap-2 rounded-md border bg-muted px-3">
+            <div className="flex h-12 items-center gap-2 rounded-xl border bg-muted px-3">
               <Loader2 className="h-4 w-4 animate-spin" />
-              <span className="text-sm text-muted-foreground">Carregando bairros...</span>
+              <span className="text-base text-muted-foreground">Carregando bairros…</span>
             </div>
           ) : (
             <Select
@@ -416,12 +425,12 @@ export function TerritorialSelector({
             </Select>
           )}
           {selectedCityId && !loadingNeighborhoods && neighborhoods.length === 0 && (
-            <p className="mt-1 text-xs text-destructive">
+            <p className="mt-1 text-sm text-destructive">
               Nenhum bairro ou distrito ativo encontrado para esta cidade.
             </p>
           )}
           {allowCityOnly && (
-            <p className="mt-1 text-xs text-muted-foreground">
+            <p className="mt-1 text-sm text-muted-foreground">
               Opcional: deixe em branco para abranger toda a cidade.
             </p>
           )}

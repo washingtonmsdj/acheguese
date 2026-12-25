@@ -4,10 +4,10 @@ import { extractErrorMessage, getErrorDetails } from "@/shared/utils/friendlyErr
  */
 
 import { useEffect, useRef, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { useForm } from "react-hook-form";
 import { zodV3FormResolver } from "@/shared/validation/zodV3FormResolver";
-import { Building2, Eye, MapPin } from "lucide-react";
+import { MapPin } from "lucide-react";
 import { toast } from "sonner";
 import { useSessionContext } from "@/core/session";
 import { businessManagementRoutes } from "@/core/business/utils/businessManagementRoutes";
@@ -18,15 +18,15 @@ import type {
   UpdateBusinessInput,
   BusinessCategory,
 } from "@/core/business/types";
-import { StepProgress } from "@/modules/business/components/edit/StepProgress";
+import { StepProgress } from "@/modules/business/components/StepProgress";
 import { BasicInfoStep } from "@/modules/business/components/edit/BasicInfoStep";
 import { ContactStep } from "@/modules/business/components/edit/ContactStep";
 import { ExtrasStep } from "@/modules/business/components/edit/ExtrasStep";
 import { BusinessSlugSection } from "@/modules/business/components/identity/BusinessSlugSection";
 import { useBusinessSlugSaveGuard } from "@/modules/business/components/identity/useBusinessSlugSaveGuard";
 import { IdentityChangeConfirmDialog } from "@/core/public-identity/components/IdentityChangeConfirmDialog";
-import { useMultiProfileContext } from "@/core/profiles/contexts/multi-profile-runtime-context";
-import { ActiveProfileBadge } from "@/core/profiles/components/ActiveProfileBadge";
+import { BusinessTile } from "@/core/business/components/BusinessTile";
+import { EDIT_STEP_PARAM } from "@/modules/business/dashboard/utils/pageCompleteness";
 import { useIdentitySaveLogger } from "@/core/public-identity/hooks/useIdentitySaveLogger";
 import { BusinessCoverageSettings } from "@/modules/business/components/coverage";
 import { CATEGORY_CONFIGS } from "@/modules/business/config/categoryFilters";
@@ -71,12 +71,18 @@ function normalizeCategoryValue(rawCategory: unknown): BusinessCategory {
   }
 }
 
+const EDIT_STEP_LABELS = ["Identidade", "Contato e local", "Apresentação"] as const;
+
 export default function EditarEmpresaPage() {
   const navigate = useNavigate();
   const { businessId, business } = useActiveBusinessDashboardContext();
   const { user } = useSessionContext();
-  const { effectiveProfile } = useMultiProfileContext();
-  const [currentStep, setCurrentStep] = useState(1);
+  // O resumo leva direto à etapa do que falta (?etapa=2).
+  const [searchParams] = useSearchParams();
+  const [currentStep, setCurrentStep] = useState(() => {
+    const requested = Number(searchParams.get(EDIT_STEP_PARAM));
+    return requested >= 1 && requested <= EDIT_STEP_LABELS.length ? requested : 1;
+  });
   const [slug, setSlug] = useState("");
   const [originalSlug, setOriginalSlug] = useState("");
 
@@ -327,16 +333,11 @@ export default function EditarEmpresaPage() {
   };
 
   return (
-    <div className="business-edit-page space-y-4">
+    <div className="business-edit-page">
       <h1 className="business-management-title">Editar empresa</h1>
 
-      <div className="business-edit-content space-y-4">
-        <StepProgress currentStep={currentStep} totalSteps={3} />
-
-        {/* Autoria explícita */}
-        {effectiveProfile && (
-          <ActiveProfileBadge profile={effectiveProfile} action="editando como" />
-        )}
+      <div className="business-edit-content">
+        <StepProgress currentStep={currentStep} labels={EDIT_STEP_LABELS} />
 
         <div className="business-edit-layout">
           <form onSubmit={handleSave}>
@@ -360,15 +361,18 @@ export default function EditarEmpresaPage() {
                 errors={getErrors()}
                 onCancel={() => navigate(businessManagementRoutes.overview(businessId))}
                 onNext={handleNextStep1}
-              />
-              <BusinessSlugSection
-                slug={slug}
-                onSlugChange={setSlug}
-                businessId={businessId}
-                originalSlug={originalSlug}
-                businessName={form.watch("name") || business?.name || ""}
-                isVerifiedOfficial={Boolean(business?.is_verified)}
-              />
+              >
+                <div className="biz-group">
+                  <BusinessSlugSection
+                    slug={slug}
+                    onSlugChange={setSlug}
+                    businessId={businessId}
+                    originalSlug={originalSlug}
+                    businessName={form.watch("name") || business?.name || ""}
+                    isVerifiedOfficial={Boolean(business?.is_verified)}
+                  />
+                </div>
+              </BasicInfoStep>
               <IdentityChangeConfirmDialog {...slugConfirmProps} />
             </>
             )}
@@ -383,10 +387,7 @@ export default function EditarEmpresaPage() {
               onEmailChange={(value) => form.setValue("email", value)}
               address={form.watch("address") || ""}
               onAddressChange={(value) => form.setValue("address", value)}
-              latitude={form.watch("latitude")}
-              onLatitudeChange={(value) => form.setValue("latitude", value)}
-              longitude={form.watch("longitude")}
-              onLongitudeChange={(value) => form.setValue("longitude", value)}
+              locationHref={businessManagementRoutes.location(businessId)}
               selectedModos={form.watch("modos_atendimento") || []}
               onModosChange={(value) =>
                 form.setValue("modos_atendimento", value)
@@ -438,61 +439,52 @@ export default function EditarEmpresaPage() {
                 saving={saving || pendingMediaUploads > 0}
                 onBack={() => setCurrentStep(2)}
                 onSave={handleSave}
-              />
-
-              {/* Area de cobertura */}
-              <div className="mt-6">
-                {business.business_data_id ? (
-                  <BusinessCoverageSettings
-                    businessDataId={business.business_data_id}
-                    locationId={business.location_id}
-                  />
-                ) : (
-                  <div
-                    role="alert"
-                    className="rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive"
-                  >
-                    A cobertura não pode ser alterada porque os dados canônicos da empresa não foram carregados.
-                  </div>
-                )}
-              </div>
+              >
+                {/* Area de cobertura */}
+                <div className="biz-group">
+                  {business.business_data_id ? (
+                    <BusinessCoverageSettings
+                      businessDataId={business.business_data_id}
+                      locationId={business.location_id}
+                    />
+                  ) : (
+                    <div
+                      role="alert"
+                      className="biz-error"
+                    >
+                      A cobertura não pode ser alterada porque os dados canônicos da empresa não foram carregados.
+                    </div>
+                  )}
+                </div>
+              </ExtrasStep>
             </>
             )}
           </form>
 
           <aside className="business-edit-preview" aria-label="Pré-visualização da empresa">
-            <div className="business-edit-preview__title">
-              <Eye className="h-4 w-4" aria-hidden="true" />
-              <div>
-                <h2>Pré-visualização</h2>
-                <p>Como as informações principais aparecem para o público.</p>
-              </div>
-            </div>
+            <h2 className="biz-heading">Como vai aparecer</h2>
             <div className="business-edit-preview__card">
-              <div className="business-edit-preview__cover">
+              <div className={`business-edit-preview__cover ${capaPreview ? "" : "community-cover"}`.trim()}>
                 {capaPreview ? <img src={capaPreview} alt="" /> : null}
               </div>
               <div className="business-edit-preview__body">
-                <span className="business-edit-preview__avatar">
-                  {logoPreview ? <img src={logoPreview} alt="" /> : <Building2 aria-hidden="true" />}
-                </span>
-                <div className="min-w-0">
-                  <p className="business-edit-preview__category">
-                    {getBusinessCategoryLabel(form.watch("category") || business.category)}
-                  </p>
-                  <h3>{form.watch("name") || business.name}</h3>
-                </div>
-                <p className="business-edit-preview__description">
-                  {form.watch("description") || "Adicione uma descrição para apresentar a empresa."}
+                <BusinessTile category={form.watch("category") || business.category} logoUrl={logoPreview} />
+                <h3>{form.watch("name") || business.name}</h3>
+                <p className="business-edit-preview__category">
+                  {getBusinessCategoryLabel(form.watch("category") || business.category)}
                 </p>
-                <div className="business-edit-preview__location">
-                  <MapPin className="h-4 w-4" aria-hidden="true" />
-                  <span>{form.watch("address") || business.business_address || "Endereço não informado"}</span>
-                </div>
+                <p className="business-edit-preview__description">
+                  {form.watch("description") || "Sua descrição aparece aqui."}
+                </p>
+                {form.watch("address") ? (
+                  <p className="business-edit-preview__location">
+                    <MapPin aria-hidden="true" /> {form.watch("address")}
+                  </p>
+                ) : null}
               </div>
             </div>
-            <p className="business-edit-preview__note">
-              A página pública é atualizada somente depois de salvar as alterações.
+            <p className="biz-hint">
+              A página pública só muda depois de salvar.
             </p>
           </aside>
         </div>

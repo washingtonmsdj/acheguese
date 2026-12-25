@@ -1,10 +1,12 @@
 import { Link } from "react-router-dom";
-import { ArrowUpRight, MapPin, Store } from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
+
+import { BusinessTile } from "@/core/business/components/BusinessTile";
 import type { Business } from "@/core/business/types/Business";
 import { resolveMediaAssetSource } from "@/shared/media/mediaAssetReference";
 import { getBusinessCategoryLabel } from "@/shared/taxonomy/businessCategories";
-import "./BusinessManagementIdentity.css";
 import { getBusinessStatusPresentation } from "../presentation/businessStatusPresentation";
+import "./BusinessManagementIdentity.css";
 
 export type BusinessManagementIdentityData = Pick<Business, "name"> &
   Partial<
@@ -26,47 +28,26 @@ export function BusinessManagementIdentity({
   business: BusinessManagementIdentityData;
   publicUrl?: string | null;
 }) {
-  const image = resolveMediaAssetSource(business.logo_url);
-  const statusPresentation = business.status
-    ? getBusinessStatusPresentation(business.status)
-    : null;
-  const location = [
-    business.location?.name,
-    business.business_city,
-    business.business_state,
-  ]
-    .filter(Boolean)
-    .join(" · ");
+  const status = business.status ? getBusinessStatusPresentation(business.status) : null;
+
   return (
-    <section
-      className="business-management-identity"
-      aria-label="Empresa em gestão"
-    >
-      <div className="business-management-identity__image">
-        {image ? <img src={image} alt="" /> : <Store aria-hidden="true" />}
-      </div>
+    <section className="business-management-identity" aria-label="Empresa em gestão">
+      <BusinessTile
+        category={business.category}
+        logoUrl={resolveMediaAssetSource(business.logo_url)}
+      />
       <div className="business-management-identity__copy">
         <strong>{business.name}</strong>
-        <div className="business-management-identity__badges">
-          {business.category ? (
-            <span className="business-management-identity__category">{getBusinessCategoryLabel(business.category)}</span>
+        <p>
+          {business.category ? <span>{getBusinessCategoryLabel(business.category)}</span> : null}
+          {status ? (
+            <span className="biz-status" data-tone={status.tone}>{status.label}</span>
           ) : null}
-          {statusPresentation ? (
-            <span className={`business-management-identity__status ${statusPresentation.badgeClassName}`}>
-              {statusPresentation.label}
-            </span>
-          ) : null}
-        </div>
-        {location ? (
-          <p>
-            <MapPin size={14} aria-hidden="true" />
-            {location}
-          </p>
-        ) : null}
+        </p>
       </div>
       {publicUrl && business.status === "active" ? (
-        <Link to={publicUrl}>
-          Ver página pública <ArrowUpRight size={16} aria-hidden="true" />
+        <Link to={publicUrl} aria-label="Ver página pública">
+          <span>Ver página</span> <ArrowUpRight aria-hidden="true" />
         </Link>
       ) : null}
     </section>

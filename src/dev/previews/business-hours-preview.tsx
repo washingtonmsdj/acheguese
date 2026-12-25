@@ -16,7 +16,7 @@ import { PublicBrandHeader } from "@/app/components/navigation/PublicBrandHeader
 import { ActiveProfileIdentity } from "@/shared/components/ActiveProfileIdentity";
 import { BusinessDashboardNavigation } from "@/modules/business/dashboard/components/BusinessDashboardNavigation";
 import "@/index.css";
-import "@/modules/business/dashboard/pages/BusinessDashboardNav.css";
+import "@/modules/business/styles/businessWorkspace.css";
 
 type Hours = Parameters<typeof BusinessOpeningHoursView>[0]["hours"];
 const exampleHours: Hours = Object.fromEntries(
@@ -68,7 +68,7 @@ export function Preview() {
           Prévia com dados de exemplo · alterações não são publicadas.
         </p>
         <div className="grid min-w-0 gap-4 lg:grid-cols-[220px_minmax(0,1fr)]">
-          <BusinessDashboardNavigation count={sections.length}>
+          <BusinessDashboardNavigation>
               {sections.map(({ name, icon: Icon, href }) => href ? (
                 <a key={name} href={href} className="business-dashboard-nav__item text-foreground">
                   <Icon size={18} aria-hidden="true" />

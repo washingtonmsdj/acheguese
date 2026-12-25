@@ -25,6 +25,8 @@ const CLASSIFIED_ROLE_IMG: Record<string, number> = {
   // Selo "Empresa verificada": informação só no ícone, ao lado do nome.
   "src/app/features/business-landing/pages/TerritoryBusinessDirectory.tsx": 1,
   "src/modules/business/company/pages/TerritoryBusinessDetail.tsx": 1,
+  // Selo "Empresa verificada" na lista de empresas da Central.
+  "src/core/profiles/components/hub/BusinessModulesSection.tsx": 1,
   // Selo "Morador verificado": informação só no ícone.
   "src/core/community-feed/components/UnifiedPostCard/PostHeader.tsx": 1,
   // Contorno territorial; decorative remove role e nome juntos.

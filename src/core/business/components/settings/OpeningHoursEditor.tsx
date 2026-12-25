@@ -35,8 +35,7 @@ export function OpeningHoursEditor({
   return (
     <div className={cn("opening-hours-editor", className)}>
       <p className="opening-hours-editor__hint">
-        Informe um intervalo por dia. Dias sem informação não serão apresentados
-        como abertos.
+        Para repetir um horário em todos os dias, toque em copiar.
       </p>
       {WEEK_DAYS.map((day) => {
         const schedule = hours[day];
@@ -188,7 +187,7 @@ export function OpeningHoursEditor({
                       <Copy size={18} aria-hidden="true" />
                     </Button>
                   </AlertDialogTrigger>
-                  <AlertDialogContent className="w-[calc(100%-2rem)] rounded-xl">
+                  <AlertDialogContent className="w-[calc(100%-2rem)] rounded-3xl">
                     <AlertDialogHeader>
                       <AlertDialogTitle>
                         Aplicar a todos os dias?
@@ -225,10 +224,6 @@ export function OpeningHoursEditor({
           </section>
         );
       })}
-      <p className="opening-hours-editor__hint">
-        Revise os dias antes de salvar. As alterações só serão publicadas após a
-        confirmação.
-      </p>
     </div>
   );
 }

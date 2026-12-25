@@ -212,7 +212,7 @@ test.describe("Business lifecycle — fixture autenticada remota", () => {
       await expect(page.getByLabel("Etapa 1 de 5")).toBeVisible();
 
       await page.locator("#name").fill(originalName);
-      await page.locator("#category").selectOption({ label: "Serviços" });
+      await page.locator("#category").getByText("Serviços", { exact: true }).click();
       await page
         .locator("#description")
         .fill("Fixture tecnica G6 para certificacao do lifecycle Business.");

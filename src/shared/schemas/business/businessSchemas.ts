@@ -66,7 +66,7 @@ const emptyStringToUndefined = (value: unknown) => {
 const optionalTrimmedString = (max: number, message?: string) =>
   z.preprocess(
     emptyStringToUndefined,
-    z.string().max(max, message ?? `Maximo de ${max} caracteres`).trim().optional(),
+    z.string().max(max, message ?? `Máximo de ${max} letras`).trim().optional(),
   );
 
 const optionalMediaAssetReference = (
@@ -78,29 +78,29 @@ const optionalMediaAssetReference = (
       .string()
       .refine(
         (value) => normalizeMediaAssetReference(value, preset) !== undefined,
-        "Referencia de midia invalida",
+        "Referência de mídia inválida",
       )
       .optional(),
   );
 
 const optionalPhone = z.preprocess(
   emptyStringToUndefined,
-  z.string().regex(phoneRegex, "Telefone invalido").optional(),
+  z.string().regex(phoneRegex, "Telefone inválido").optional(),
 );
 
 const optionalEmail = z.preprocess(
   emptyStringToUndefined,
-  z.string().email("Email invalido").optional(),
+  z.string().email("E-mail inválido").optional(),
 );
 
 const optionalUrl = z.preprocess(
   emptyStringToUndefined,
-  z.string().url("URL invalida").optional(),
+  z.string().url("Endereço de site inválido").optional(),
 );
 
 const optionalCep = z.preprocess(
   emptyStringToUndefined,
-  z.string().regex(cepRegex, "CEP invalido").optional(),
+  z.string().regex(cepRegex, "CEP inválido").optional(),
 );
 
 const optionalSlug = z.preprocess(
@@ -114,15 +114,15 @@ const optionalSlug = z.preprocess(
   },
   z
     .string()
-    .min(3, "Slug deve ter no minimo 3 caracteres")
-    .max(60, "Slug deve ter no maximo 60 caracteres")
-    .refine(isSafeSlug, "Use apenas letras minusculas, numeros e hifens")
+    .min(3, "Slug deve ter pelo menos 3 letras")
+    .max(60, "Slug deve ter no máximo 60 letras")
+    .refine(isSafeSlug, "Use apenas letras minúsculas, números e hífens")
     .optional(),
 );
 
 const optionalCnpj = z.preprocess(
   emptyStringToUndefined,
-  z.string().regex(cnpjRegex, "CNPJ invalido").optional(),
+  z.string().regex(cnpjRegex, "CNPJ inválido").optional(),
 );
 
 const stringArraySchema = z
@@ -130,8 +130,8 @@ const stringArraySchema = z
   .transform((items) => Array.from(new Set(items.map((item) => item.trim()).filter(Boolean))));
 
 const businessHoursDaySchema = z.object({
-  open: z.string().regex(/^\d{2}:\d{2}$/, "Hora de abertura invalida"),
-  close: z.string().regex(/^\d{2}:\d{2}$/, "Hora de fechamento invalida"),
+  open: z.string().regex(/^\d{2}:\d{2}$/, "Hora de abertura inválida"),
+  close: z.string().regex(/^\d{2}:\d{2}$/, "Hora de fechamento inválida"),
   closed: z.boolean().optional(),
 });
 
@@ -150,55 +150,55 @@ const businessHoursSchema = z
 const baseBusinessObjectSchema = z.object({
     name: z
       .string()
-      .min(3, "Nome deve ter no minimo 3 caracteres")
-      .max(100, "Nome deve ter no maximo 100 caracteres")
+      .min(3, "Nome deve ter pelo menos 3 letras")
+      .max(100, "Nome deve ter no máximo 100 letras")
       .trim(),
 
-    legal_name: optionalTrimmedString(150, "Razao social deve ter no maximo 150 caracteres"),
+    legal_name: optionalTrimmedString(150, "Razão social deve ter no máximo 150 letras"),
     cnpj: optionalCnpj,
     company_type: z.enum(BUSINESS_COMPANY_TYPES).optional(),
-    industry: optionalTrimmedString(100, "Segmento deve ter no maximo 100 caracteres"),
+    industry: optionalTrimmedString(100, "Segmento deve ter no máximo 100 letras"),
     employee_count: z.enum(BUSINESS_EMPLOYEE_COUNTS).optional(),
     founded_year: z
       .number()
-      .int("Ano de fundacao invalido")
-      .min(1800, "Ano de fundacao invalido")
-      .max(currentYear, "Ano de fundacao nao pode ser no futuro")
+      .int("Ano de fundação inválido")
+      .min(1800, "Ano de fundação inválido")
+      .max(currentYear, "Ano de fundação não pode ser no futuro")
       .optional(),
 
     description: z
       .string()
-      .min(10, "Descricao deve ter no minimo 10 caracteres")
-      .max(1000, "Descricao deve ter no maximo 1000 caracteres")
+      .min(10, "Descrição deve ter pelo menos 10 letras")
+      .max(1000, "Descrição deve ter no máximo 1000 letras")
       .trim(),
 
     category: z.enum(BUSINESS_CATEGORIES, {
-      required_error: "Categoria e obrigatoria",
+      errorMap: () => ({ message: "Escolha uma categoria" }),
     }),
 
-    subcategoria: optionalTrimmedString(80, "Subcategoria deve ter no maximo 80 caracteres"),
+    subcategoria: optionalTrimmedString(80, "Subcategoria deve ter no máximo 80 letras"),
     slug: optionalSlug,
 
     phone: optionalPhone,
     whatsapp: optionalPhone,
     email: optionalEmail,
     website: optionalUrl,
-    instagram: optionalTrimmedString(120, "Instagram deve ter no maximo 120 caracteres"),
-    facebook: optionalTrimmedString(200, "Facebook deve ter no maximo 200 caracteres"),
+    instagram: optionalTrimmedString(120, "Instagram deve ter no máximo 120 letras"),
+    facebook: optionalTrimmedString(200, "Facebook deve ter no máximo 200 letras"),
 
     // Modelo canonico
     address_id: uuidSchema().optional(),
     location_id: z.preprocess(emptyStringToUndefined, uuidSchema().optional()),
-    city: optionalTrimmedString(100, "Cidade deve ter no maximo 100 caracteres"),
-    state: optionalTrimmedString(100, "Estado deve ter no maximo 100 caracteres"),
+    city: optionalTrimmedString(100, "Cidade deve ter no máximo 100 letras"),
+    state: optionalTrimmedString(100, "Estado deve ter no máximo 100 letras"),
     postal_code: optionalCep,
-    address_street: optionalTrimmedString(160, "Rua deve ter no maximo 160 caracteres"),
-    address_number: optionalTrimmedString(20, "Numero deve ter no maximo 20 caracteres"),
-    address_complement: optionalTrimmedString(120, "Complemento deve ter no maximo 120 caracteres"),
+    address_street: optionalTrimmedString(160, "Rua deve ter no máximo 160 letras"),
+    address_number: optionalTrimmedString(20, "Número deve ter no máximo 20 letras"),
+    address_complement: optionalTrimmedString(120, "Complemento deve ter no máximo 120 letras"),
 
     // Campos legados de compatibilidade
-    address: optionalTrimmedString(240, "Endereco deve ter no maximo 240 caracteres"),
-    neighborhood: optionalTrimmedString(100, "Bairro deve ter no maximo 100 caracteres"),
+    address: optionalTrimmedString(240, "Endereço deve ter no máximo 240 letras"),
+    neighborhood: optionalTrimmedString(100, "Bairro deve ter no máximo 100 letras"),
     cep: optionalCep,
     latitude: z.number().min(-90).max(90).optional(),
     longitude: z.number().min(-180).max(180).optional(),
@@ -206,7 +206,7 @@ const baseBusinessObjectSchema = z.object({
     business_role: z.enum(BUSINESS_ROLES).optional(),
     parent_business_id: z.preprocess(emptyStringToUndefined, uuidSchema().nullable().optional()),
     is_headquarters: z.boolean().optional(),
-    unit_name: optionalTrimmedString(80, "Nome da unidade deve ter no maximo 80 caracteres"),
+    unit_name: optionalTrimmedString(80, "Nome da unidade deve ter no máximo 80 letras"),
 
     horario_funcionamento: businessHoursSchema.optional(),
 
@@ -263,7 +263,7 @@ function applyBusinessRules<T extends z.AnyZodObject>(
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["cep"],
-        message: "CEP e codigo postal informados sao diferentes",
+        message: "CEP e código postal informados são diferentes",
       });
     }
 
@@ -279,7 +279,7 @@ function applyBusinessRules<T extends z.AnyZodObject>(
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["location_id"],
-        message: "Selecione o territorio principal da empresa",
+        message: "Selecione o território principal da empresa",
       });
     }
 
@@ -303,7 +303,7 @@ function applyBusinessRules<T extends z.AnyZodObject>(
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["address_id"],
-        message: "Escolha um endereco existente ou informe novos dados fisicos, nao ambos",
+        message: "Escolha um endereço existente ou informe novos dados físicos, não ambos",
       });
     }
 
@@ -311,7 +311,7 @@ function applyBusinessRules<T extends z.AnyZodObject>(
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["address_street"],
-        message: "Informe a rua para cadastrar o endereco fisico",
+        message: "Informe a rua para cadastrar o endereço físico",
       });
     }
   });

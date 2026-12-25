@@ -27,15 +27,13 @@ function walk(dir: string): string[] {
 
 // Inline style={{ backgroundImage: `url(...)` }} photo sites, all decorative.
 const DECORATIVE_INLINE_PHOTO_BACKGROUNDS = [
-  "src/modules/business/pages/CriarEmpresaPage.tsx",
   "src/modules/classifieds/sections/ClassifiedsHeroSection.tsx",
 ];
 
 // Stylesheet photo backgrounds: header/hero carries the real text, so the
 // photo cannot be aria-hidden away; forced-colors must restyle instead.
-const STYLESHEET_PHOTO_BACKGROUNDS = [
-  "src/modules/business/pages/CriarEmpresaPage.css",
-];
+// O cadastro de empresa perdeu a foto de topo: nenhum herói mora em CSS hoje.
+const STYLESHEET_PHOTO_BACKGROUNDS: string[] = [];
 
 describe("background-image accessibility", () => {
   it("freezes the inline photo-background inventory", () => {
@@ -57,6 +55,7 @@ describe("background-image accessibility", () => {
   });
 
   it("gives stylesheet photo heroes a forced-colors fallback", () => {
+    expect(read("src/modules/business/pages/CriarEmpresaPage.css")).not.toContain("url(");
     for (const path of STYLESHEET_PHOTO_BACKGROUNDS) {
       const css = read(path);
       expect(css, path).toMatch(/url\(['"]?\//);

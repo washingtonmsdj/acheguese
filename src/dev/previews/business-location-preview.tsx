@@ -77,7 +77,7 @@ export function Preview() {
           </span>
         </nav>
         <div className="grid min-w-0 gap-4 lg:grid-cols-[220px_minmax(0,1fr)]">
-          <BusinessDashboardNavigation count={previewSections.length}>
+          <BusinessDashboardNavigation>
             {previewSections.map(({ label, mobileLabel, icon: Icon }) =>
               label === "Horário de funcionamento" ? (
                 <a

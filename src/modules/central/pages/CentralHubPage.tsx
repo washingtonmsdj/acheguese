@@ -1,19 +1,12 @@
 import { useNavigate } from "react-router-dom";
-import { ArrowUpRight, Building2, Shield, Sparkles } from "lucide-react";
+import { Building2, ChevronRight, Shield } from "lucide-react";
 
 import { businessManagementRoutes } from "@/core/business/utils/businessManagementRoutes";
 import { useProfileHub } from "@/core/profiles/hooks/useProfileHub";
 import { useSessionContext } from "@/core/session";
+import { BusinessHouse } from "@/modules/business/components/BusinessHouse";
 import { centralRoutes } from "@/modules/central/routes/centralRoutes";
-import { Badge } from "@/shared/components/ui/badge";
-import { Button } from "@/shared/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/shared/components/ui/card";
+import "@/modules/business/styles/businessWorkspace.css";
 
 interface CentralHubPageProps {
   readonly businessEnabled: boolean;
@@ -37,110 +30,50 @@ export default function CentralHubPage({
       | undefined)?.is_moderator,
   );
 
+  const businessCount = profileHub.businessModules.length;
+
   return (
-    <div className="container mx-auto max-w-6xl space-y-6 px-4 py-8 text-territory-ink">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div className="space-y-2">
-          <h1 className="text-3xl font-bold tracking-tight text-territory-ink">Central</h1>
-          <p className="text-territory-muted">
-            Hub de gestão das suas empresas no Achegue-se.
-          </p>
-        </div>
-        <Button
-          variant="outline"
-          className="w-full gap-2 border-territory-border bg-territory-surface text-territory-ink hover:bg-territory-raised sm:w-auto"
-          onClick={() => navigate("/")}
-        >
-          Ir para o site
-          <ArrowUpRight className="h-4 w-4" />
-        </Button>
-      </div>
+    <div className="biz-scope mx-auto w-full max-w-3xl text-territory-ink">
+      <h1 className="biz-title">Central</h1>
+      <p className="biz-lead">Tudo o que você administra no Achegue-se.</p>
 
       {hasBusinesses || isAdmin ? (
-        <section className="space-y-4">
-          <h2 className="text-lg font-semibold text-territory-ink">Suas áreas de gestão</h2>
-          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-            {hasBusinesses ? (
-              <Card className="rounded-lg border-territory-brand/20 bg-territory-brand/[0.05] text-territory-ink">
-                <CardHeader>
-                  <CardTitle className="flex items-center gap-2 text-territory-ink">
-                    <Building2 className="h-5 w-5 text-territory-brand" />
-                    Minhas Empresas
-                  </CardTitle>
-                  <CardDescription className="text-territory-muted">
-                    Gerencie dados, operação e presença local das suas empresas.
-                  </CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                    <Badge
-                      variant="secondary"
-                      className="bg-territory-raised text-territory-ink"
-                    >
-                      {profileHub.businessModules.length} ativa(s)
-                    </Badge>
-                    <Button
-                      className="w-full bg-territory-sun text-territory-ink hover:bg-territory-sun/90 sm:w-auto"
-                      onClick={() => navigate(businessManagementRoutes.list())}
-                    >
-                      Acessar
-                    </Button>
-                  </div>
-                </CardContent>
-              </Card>
-            ) : null}
-
-            {isAdmin ? (
-              <Card className="rounded-lg border-territory-brand/20 bg-territory-brand/[0.05] text-territory-ink">
-                <CardHeader>
-                  <CardTitle className="flex items-center gap-2 text-territory-ink">
-                    <Shield className="h-5 w-5 text-territory-brand" />
-                    Administração
-                  </CardTitle>
-                  <CardDescription className="text-territory-muted">
-                    Acesso ao painel administrativo do sistema.
-                  </CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <Button
-                    className="w-full bg-territory-sun text-territory-ink hover:bg-territory-sun/90 sm:w-auto"
-                    onClick={() => navigate(centralRoutes.admin.home)}
-                  >
-                    Acessar admin
-                  </Button>
-                </CardContent>
-              </Card>
-            ) : null}
-          </div>
-        </section>
+        <div className="biz-rows mt-6">
+          {hasBusinesses ? (
+            <button type="button" onClick={() => navigate(businessManagementRoutes.list())}>
+              <span className="biz-rows__icon" aria-hidden="true"><Building2 /></span>
+              <span className="biz-rows__copy">
+                <strong>Minhas empresas</strong>
+                <small>{businessCount} {businessCount === 1 ? "empresa" : "empresas"}</small>
+              </span>
+              <ChevronRight className="biz-rows__go" aria-hidden="true" />
+            </button>
+          ) : null}
+          {isAdmin ? (
+            <button type="button" onClick={() => navigate(centralRoutes.admin.home)}>
+              <span className="biz-rows__icon" aria-hidden="true"><Shield /></span>
+              <span className="biz-rows__copy">
+                <strong>Administração</strong>
+                <small>Painel administrativo do sistema</small>
+              </span>
+              <ChevronRight className="biz-rows__go" aria-hidden="true" />
+            </button>
+          ) : null}
+        </div>
       ) : null}
 
       {businessEnabled && !hasBusinesses ? (
-        <section className="space-y-4">
-          <h2 className="text-lg font-semibold text-territory-ink">Comece a gerenciar</h2>
-          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-            <Card className="border-territory-border bg-territory-surface text-territory-ink">
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2 text-territory-ink">
-                  <Building2 className="h-5 w-5 text-territory-brand" />
-                  Cadastre sua empresa
-                </CardTitle>
-                <CardDescription className="text-territory-muted">
-                  Crie e gerencie seu negócio no Achegue-se.
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <Button
-                  className="w-full border-territory-border bg-territory-surface text-territory-ink hover:bg-territory-raised"
-                  variant="outline"
-                  onClick={() => navigate(businessManagementRoutes.create())}
-                >
-                  <Sparkles className="mr-2 h-4 w-4 text-territory-brand" />
-                  Criar empresa
-                </Button>
-              </CardContent>
-            </Card>
+        <section className="mt-6 grid justify-items-start gap-4 rounded-3xl bg-territory-brand/10 p-6">
+          <BusinessHouse lit={0} total={4} />
+          <div>
+            <h2 className="biz-heading">Cadastre sua empresa</h2>
+            <p className="mt-1 text-territory-muted-strong">
+              É de graça. Quem mora perto passa a encontrar você na busca e no mapa.
+            </p>
           </div>
+          <button type="button" className="biz-button" onClick={() => navigate(businessManagementRoutes.create())}>
+            Começar cadastro
+          </button>
         </section>
       ) : null}
     </div>

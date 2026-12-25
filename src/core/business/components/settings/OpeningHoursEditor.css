@@ -23,21 +23,21 @@
 .opening-hours-editor__heading h3 {
   min-width: 0;
   margin: 0;
-  font-size: 14px;
-  font-weight: 700;
+  font-size: 1rem;
+  font-weight: 500;
   line-height: 1.35;
 }
 .opening-hours-editor__heading select {
   min-width: 0;
   flex: 0 1 160px;
   min-height: 44px;
-  max-width: 160px;
+  max-width: 10.75rem;
   padding: 6px 8px;
   border: 1px solid hsl(var(--territory-border));
   color: hsl(var(--territory-ink));
   border-radius: var(--radius-md);
   background: hsl(var(--territory-surface));
-  font-size: 13px;
+  font-size: 1rem;
 }
 .opening-hours-editor__times {
   grid-column: 1;
@@ -49,7 +49,7 @@
   display: grid;
   gap: 4px;
   min-width: 0;
-  font-size: 12px;
+  font-size: 0.9375rem;
   color: hsl(var(--territory-muted));
 }
 .opening-hours-editor__times input {
@@ -63,7 +63,7 @@
 }
 .opening-hours-editor__hint {
   margin: 4px 0;
-  font-size: 12px;
+  font-size: 0.9375rem;
   line-height: 1.5;
   color: hsl(var(--territory-muted));
 }
@@ -79,8 +79,8 @@
   white-space: normal;
   text-align: left;
   justify-content: center;
-  border: 1px solid hsl(var(--territory-border));
-  border-radius: var(--radius-md);
+  border: 0;
+  border-radius: 50%;
   color: hsl(var(--territory-brand));
 }
 .opening-hours-editor__error {
@@ -101,21 +101,18 @@
 .opening-hours-editor__switch[aria-checked="true"]::before { background:hsl(var(--territory-brand)); }
 .opening-hours-editor__switch[aria-checked="true"]::after { transform:translateX(14px); }
 .opening-hours-editor__switch:focus-visible, .opening-hours-editor__unset:focus-visible { outline:2px solid hsl(var(--territory-brand)); outline-offset:2px; }
-@container (max-width: 579px) {
+@container (max-width: 699px) {
   .opening-hours-editor__day:not([data-mode="unknown"]) .opening-hours-editor__heading select { display:none; }
   .opening-hours-editor__mobile-state { display:flex; align-items:center; gap:2px; }
-  .opening-hours-editor__mobile-state > span { font-size:11px; color:hsl(var(--destructive)); }
+  .opening-hours-editor__mobile-state > span { font-size:0.9375rem; color:hsl(var(--territory-muted)); }
   .opening-hours-editor__day {
     row-gap: 0;
     padding-block: 6px;
   }
-  .opening-hours-editor__heading h3 {
-    font-size: 13px;
-  }
   .opening-hours-editor__heading select {
     flex-basis: 145px;
-    max-width: 52%;
-    font-size: 12px;
+    max-width: 11.5rem;
+    min-width: 10.75rem;
   }
   .opening-hours-editor__times {
     grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
@@ -126,7 +123,7 @@
     content: "às";
     grid-column: 2;
     grid-row: 1;
-    font-size: 12px;
+    font-size: 0.9375rem;
     color: hsl(var(--territory-muted));
   }
   .opening-hours-editor__times label:first-child { grid-column: 1; grid-row: 1; }
@@ -140,14 +137,13 @@
     white-space: nowrap;
   }
   .opening-hours-editor__times input {
-    padding-inline: 6px;
-    font-size: 13px;
+    padding-inline: 0.625rem;
   }
 }
-@container (min-width: 580px) {
+@container (min-width: 700px) {
   .opening-hours-editor__day {
     display: grid;
-    grid-template-columns: minmax(240px, 1fr) minmax(200px, 1fr) 44px;
+    grid-template-columns: minmax(19rem, 1.3fr) minmax(200px, 1fr) 44px;
     column-gap: 12px;
     align-items: center;
   }

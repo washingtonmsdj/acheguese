@@ -1,0 +1,617 @@
+/*
+ * O que o lojista usa: cadastro, lista de empresas e painel.
+ *
+ * As cores vêm de communityIdentity.css. No painel, a raiz leva a cor da
+ * categoria da empresa (data-subject), a mesma da página pública dela.
+ */
+.biz-scope {
+  /* papel branco; o alto contraste tem o par dele logo abaixo */
+  --territory-canvas: var(--background);
+  --biz-field: hsl(var(--territory-muted) / 0.5);
+  --biz-ok: 142 70% 27%;
+  --biz-wait: 32 95% 30%;
+  --biz-star: 36 95% 44%;
+  min-width: 0;
+  color: hsl(var(--territory-ink));
+  font-family: var(--font-sans);
+  font-size: 1rem;
+  line-height: 1.5;
+}
+html:not(.light) .biz-scope {
+  --biz-ok: 142 55% 68%;
+  --biz-wait: 40 90% 66%;
+  --biz-star: 42 95% 62%;
+}
+/*
+ * Alto contraste: a paleta do território é clara e a genérica é escura. Nestas
+ * telas as duas convivem, então a genérica acompanha o papel branco.
+ */
+.accessibility-high-contrast
+  :is(.community-scope:has(.biz-scope), .biz-scope)[class][class][class] {
+  --territory-canvas: 0 0% 100%;
+  --background: 0 0% 100%;
+  --foreground: 0 0% 0%;
+  --card: 0 0% 100%;
+  --card-foreground: 0 0% 0%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 0 0% 0%;
+  --primary: 0 0% 0%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 0 0% 94%;
+  --secondary-foreground: 0 0% 0%;
+  --muted: 0 0% 94%;
+  --muted-foreground: 0 0% 20%;
+  --input: 0 0% 40%;
+  --biz-ok: 142 80% 20%;
+  --biz-wait: 32 95% 24%;
+  background-color: hsl(var(--territory-canvas));
+  color: hsl(var(--territory-ink));
+}
+
+.biz-scope :is(h1, h2, h3, p, ul, ol, dl, dd, fieldset) {
+  margin: 0;
+}
+.biz-scope :is(ul, ol) {
+  padding: 0;
+  list-style: none;
+}
+.biz-scope label {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 500;
+}
+.biz-scope :focus-visible {
+  outline: 3px solid hsl(var(--territory-focus));
+  outline-offset: 2px;
+}
+
+/* ── Títulos ── */
+.biz-title,
+.biz-scope .business-management-title {
+  font-size: clamp(1.625rem, 6.4vw, 2rem);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  text-wrap: balance;
+}
+.biz-lead {
+  max-width: 40rem;
+  color: hsl(var(--territory-muted-strong));
+}
+.biz-title + .biz-lead,
+.business-management-title + .biz-lead {
+  margin-top: 0.375rem;
+}
+.biz-section h2,
+.biz-heading {
+  font-size: 1.25rem;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  line-height: 1.25;
+}
+.biz-group h3 {
+  font-size: 1.0625rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.biz-hint {
+  color: hsl(var(--territory-muted));
+  font-size: 0.9375rem;
+  line-height: 1.45;
+}
+.biz-error {
+  color: hsl(var(--destructive));
+  font-size: 0.9375rem;
+  font-weight: 500;
+}
+
+.biz-page-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1.25rem;
+}
+.biz-page-head > div {
+  min-width: 0;
+  flex: 1 1 16rem;
+}
+
+/* ── Blocos: separados por linha, sem caixa dentro de caixa ── */
+.biz-section > header {
+  display: grid;
+  gap: 0.25rem;
+}
+.biz-section > header p {
+  color: hsl(var(--territory-muted-strong));
+}
+.biz-group {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  margin-top: 1.25rem;
+}
+.biz-group + .biz-group {
+  margin-top: 1.75rem;
+  border-top: 1px solid hsl(var(--territory-border));
+  padding-top: 1.75rem;
+}
+.biz-fields {
+  display: grid;
+  gap: 1.125rem 1rem;
+}
+.biz-field {
+  display: grid;
+  min-width: 0;
+  align-content: start;
+  gap: 0.375rem;
+}
+.biz-field > :is(label, span):first-child {
+  font-size: 1rem;
+  font-weight: 500;
+}
+.biz-field__top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+/* ── Campos ── */
+.biz-scope
+  :is(
+    input:not([type="checkbox"], [type="radio"], [type="file"]),
+    textarea,
+    select,
+    [role="combobox"]
+  ) {
+  width: 100%;
+  min-width: 0;
+  min-height: 3rem;
+  border: 1px solid var(--biz-field);
+  border-radius: 0.875rem;
+  background: hsl(var(--territory-canvas));
+  padding: 0.625rem 0.875rem;
+  color: hsl(var(--territory-ink));
+  font-size: 1rem;
+}
+.biz-scope :is(input, textarea)::placeholder {
+  color: hsl(var(--territory-muted));
+  opacity: 1;
+}
+.biz-scope textarea {
+  min-height: 8rem;
+  line-height: 1.5;
+}
+.biz-scope :is(input, textarea, select)[aria-invalid="true"] {
+  border-color: hsl(var(--destructive));
+}
+
+/* ── Botões ── */
+.biz-scope .biz-button {
+  display: inline-flex;
+  min-height: 3rem;
+  height: auto;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border: 0;
+  border-radius: 999px;
+  background: hsl(var(--territory-brand));
+  padding: 0.625rem 1.5rem;
+  color: hsl(var(--on-brand));
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.3;
+  white-space: normal;
+  cursor: pointer;
+}
+.biz-scope.community-subject .biz-button,
+.biz-scope .community-subject .biz-button {
+  color: hsl(var(--type-on));
+}
+.biz-scope .biz-button:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+.biz-scope .biz-button[data-quiet] {
+  background: hsl(var(--territory-raised));
+  color: hsl(var(--territory-ink));
+}
+.biz-scope .biz-button:disabled {
+  background: hsl(var(--territory-raised));
+  color: hsl(var(--territory-muted));
+  opacity: 1;
+  cursor: default;
+}
+.biz-scope .biz-button svg {
+  width: 1.25rem;
+  height: 1.25rem;
+  flex: none;
+}
+.biz-link {
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+  gap: 0.375rem;
+  color: hsl(var(--territory-brand));
+  font-weight: 600;
+}
+.biz-link svg {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+/* Salvar e continuar ficam sempre à mão, presos embaixo. */
+.biz-scope .biz-actions {
+  position: sticky;
+  z-index: 10;
+  bottom: 0;
+  display: flex;
+  gap: 0.625rem;
+  margin-top: 1.75rem;
+  border-top: 1px solid hsl(var(--territory-border));
+  background: hsl(var(--territory-canvas));
+  padding-block: 0.75rem calc(0.75rem + env(safe-area-inset-bottom, 0px));
+}
+.biz-actions > .biz-button:last-child {
+  flex: 1;
+}
+
+/* ── Opções de marcar ── */
+.biz-choices {
+  display: grid;
+  gap: 0.5rem;
+}
+.biz-choice {
+  display: flex;
+  min-height: 3.25rem;
+  align-items: center;
+  gap: 0.75rem;
+  border-radius: 1rem;
+  background: hsl(var(--territory-raised));
+  padding: 0.625rem 0.875rem;
+  cursor: pointer;
+}
+.biz-choice[data-checked="true"] {
+  background: hsl(var(--territory-brand) / 0.1);
+  box-shadow: inset 0 0 0 1.5px hsl(var(--territory-brand));
+}
+/* dá para marcar várias: quadrado, para não parecer escolha única */
+/* a linha inteira já é o alvo de toque */
+.biz-choice [role="checkbox"][class] {
+  flex: none;
+  width: 1.375rem;
+  min-width: 0;
+  height: 1.375rem;
+  min-height: 0;
+  border-radius: 0.375rem;
+}
+.biz-choice strong {
+  display: block;
+  font-weight: 500;
+}
+.biz-choice small {
+  display: block;
+  font-weight: 400;
+  color: hsl(var(--territory-muted-strong));
+  font-size: 0.875rem;
+}
+
+/* ── Imagem para enviar ── */
+.biz-picture {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+.biz-picture__frame {
+  display: grid;
+  width: 5.5rem;
+  height: 5.5rem;
+  flex: none;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 1.375rem;
+  background: hsl(var(--territory-brand) / 0.1);
+  color: hsl(var(--territory-brand));
+}
+.biz-picture__frame[data-shape="wide"] {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 5 / 2;
+}
+.biz-picture__frame img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.biz-picture__frame > svg {
+  width: 1.75rem;
+  height: 1.75rem;
+}
+.biz-picture[data-shape="wide"] {
+  display: grid;
+  justify-items: start;
+}
+
+/* ── Linhas de informação ── */
+.biz-rows > li {
+  border-bottom: 1px solid hsl(var(--territory-border));
+}
+.biz-rows > li:last-child {
+  border-bottom: 0;
+}
+.biz-rows > :not(li),
+.biz-rows > li > * {
+  display: flex;
+  width: 100%;
+  min-height: 3.75rem;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.875rem;
+  padding-block: 0.625rem;
+  text-align: left;
+}
+.biz-rows > :not(li) {
+  border-bottom: 1px solid hsl(var(--territory-border));
+}
+.biz-rows > :not(li):last-child {
+  border-bottom: 0;
+}
+.biz-rows__icon {
+  display: grid;
+  width: 2.75rem;
+  height: 2.75rem;
+  flex: none;
+  place-items: center;
+  border-radius: 1rem;
+  background: hsl(var(--territory-brand) / 0.1);
+  color: hsl(var(--territory-brand));
+}
+.biz-rows__icon svg {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+.biz-rows__copy {
+  min-width: 0;
+  flex: 1;
+  line-height: 1.4;
+}
+.biz-rows__copy small {
+  display: block;
+  color: hsl(var(--territory-muted));
+  font-size: 0.9375rem;
+}
+.biz-rows__copy strong {
+  display: block;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.biz-rows__go {
+  width: 1.25rem;
+  height: 1.25rem;
+  flex: none;
+  color: hsl(var(--territory-muted));
+}
+
+/* ── Situação ── */
+.biz-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  color: hsl(var(--territory-muted-strong));
+  font-weight: 500;
+}
+.biz-status::before {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: currentColor;
+  content: "";
+}
+.biz-status[data-tone="success"] {
+  color: hsl(var(--biz-ok));
+}
+.biz-status[data-tone="warning"] {
+  color: hsl(var(--biz-wait));
+}
+
+/* ── Painel ── */
+.biz-shell {
+  width: min(100% - 2rem, 76rem);
+  margin-inline: auto;
+  padding-bottom: 2rem;
+}
+.biz-shell__top {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding-block: 0.75rem 0.25rem;
+}
+.biz-shell__top > section {
+  min-width: 0;
+  flex: 1;
+}
+.biz-back {
+  display: inline-grid;
+  width: 2.75rem;
+  height: 2.75rem;
+  flex: none;
+  place-items: center;
+  margin-left: -0.75rem;
+  border-radius: 50%;
+}
+.biz-back:hover {
+  background: hsl(var(--territory-raised));
+}
+.biz-back svg {
+  width: 1.375rem;
+  height: 1.375rem;
+}
+.biz-shell__content {
+  min-width: 0;
+  padding-top: 1.25rem;
+}
+.business-dashboard-nav {
+  position: sticky;
+  z-index: 20;
+  top: 3.5rem;
+  display: flex;
+  gap: 1.375rem;
+  margin-inline: -1rem;
+  border-bottom: 1px solid hsl(var(--territory-border));
+  background: hsl(var(--territory-canvas));
+  padding-inline: 1rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.business-dashboard-nav__item {
+  position: relative;
+  display: flex;
+  min-height: 3rem;
+  flex: none;
+  align-items: center;
+  gap: 0.75rem;
+  color: hsl(var(--territory-muted));
+  font-weight: 500;
+  white-space: nowrap;
+}
+.business-dashboard-nav__item > svg,
+.business-dashboard-nav__long {
+  display: none;
+}
+.business-dashboard-nav__item:hover {
+  color: hsl(var(--territory-ink));
+}
+.business-dashboard-nav__item[aria-current="page"] {
+  color: hsl(var(--territory-brand));
+}
+.business-dashboard-nav__item[aria-current="page"]::after {
+  position: absolute;
+  inset: auto 0 0;
+  height: 3px;
+  border-radius: 3px 3px 0 0;
+  background: hsl(var(--territory-brand));
+  content: "";
+}
+.business-dashboard-nav__item:focus-visible {
+  outline-offset: -3px;
+}
+
+/* Painéis das telas: a primeira começa solta, as outras com uma linha. */
+.biz-scope .business-management-panel {
+  min-width: 0;
+  border-top: 1px solid hsl(var(--territory-border));
+  padding-block: 1.5rem;
+}
+.biz-scope .business-management-panel:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+.business-management-fields > div {
+  display: grid;
+  gap: 0.125rem;
+  border-bottom: 1px solid hsl(var(--territory-border));
+  padding-block: 0.75rem;
+}
+.business-management-fields > div:last-child {
+  border-bottom: 0;
+}
+.business-management-fields dt {
+  color: hsl(var(--territory-muted));
+  font-size: 0.9375rem;
+}
+.business-management-fields dd {
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+@media (min-width: 640px) {
+  .biz-fields[data-columns="2"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .biz-fields > [data-wide] {
+    grid-column: 1 / -1;
+  }
+  .biz-choices {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .biz-actions {
+    justify-content: space-between;
+  }
+  .biz-actions > .biz-button:last-child {
+    flex: 0 1 auto;
+    min-width: 13rem;
+  }
+}
+@media (min-width: 1024px) {
+  .biz-shell {
+    display: grid;
+    width: min(100% - 3rem, 76rem);
+    grid-template-columns: 14.5rem minmax(0, 1fr);
+    column-gap: 3rem;
+    align-items: start;
+  }
+  .biz-shell__top {
+    grid-column: 1 / -1;
+    gap: 0.5rem;
+    border-bottom: 1px solid hsl(var(--territory-border));
+    padding-block: 1.25rem;
+  }
+  .business-dashboard-nav {
+    top: 4.5rem;
+    display: grid;
+    gap: 0.125rem;
+    margin: 1.25rem 0 0 -0.75rem;
+    border-bottom: 0;
+    padding: 0;
+    overflow: visible;
+  }
+  .business-dashboard-nav__item {
+    min-height: 2.75rem;
+    border-radius: 0.875rem;
+    padding: 0.5rem 0.75rem;
+    white-space: normal;
+  }
+  .business-dashboard-nav__item > svg {
+    display: block;
+    width: 1.25rem;
+    height: 1.25rem;
+    flex: none;
+  }
+  .business-dashboard-nav__long {
+    display: inline;
+  }
+  .business-dashboard-nav__short {
+    display: none;
+  }
+  .business-dashboard-nav__item:hover {
+    background: hsl(var(--territory-raised));
+  }
+  .business-dashboard-nav__item[aria-current="page"] {
+    background: hsl(var(--territory-brand) / 0.1);
+  }
+  .business-dashboard-nav__item[aria-current="page"]::after {
+    display: none;
+  }
+  .biz-shell__content {
+    padding-top: 1.75rem;
+  }
+}
+@media (forced-colors: active) {
+  .biz-scope .biz-button,
+  .biz-choice {
+    border: 1px solid ButtonText;
+  }
+  .biz-choice[data-checked="true"] {
+    border: 3px solid Highlight;
+  }
+  .business-dashboard-nav__item[aria-current="page"]::after {
+    background: Highlight;
+  }
+}
+
+/* o motivo vem antes dos dias: precisa de respiro */
+.biz-rows + .biz-group,
+dl + .biz-group {
+  margin-top: 1.5rem;
+}

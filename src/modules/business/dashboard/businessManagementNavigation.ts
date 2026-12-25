@@ -39,7 +39,7 @@ export const businessManagementNavigation: readonly BusinessManagementNavigation
     {
       id: "overview",
       label: "Visão geral",
-      mobileLabel: "Visão",
+      mobileLabel: "Resumo",
       icon: Store,
       owner: "business",
       group: "management",
@@ -72,7 +72,7 @@ export const businessManagementNavigation: readonly BusinessManagementNavigation
     {
       id: "hours",
       label: "Horário de funcionamento",
-      mobileLabel: "Horário",
+      mobileLabel: "Horários",
       icon: Clock,
       owner: "business",
       group: "management",

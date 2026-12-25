@@ -1,0 +1,76 @@
+.category-picker {
+  min-width: 0;
+  border: 0;
+  padding: 0;
+}
+.category-picker:focus-visible {
+  outline: none;
+}
+.category-picker legend {
+  padding: 0;
+  font-size: 1rem;
+  font-weight: 500;
+}
+.category-picker__options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+  margin-top: 0.625rem;
+}
+.category-picker__options label {
+  display: flex;
+  min-width: 0;
+  min-height: 3.25rem;
+  align-items: center;
+  gap: 0.625rem;
+  border-radius: 1rem;
+  background: hsl(var(--type-soft));
+  padding: 0.5rem 0.875rem;
+  color: hsl(var(--type));
+  font-weight: 500;
+  line-height: 1.25;
+  cursor: pointer;
+}
+.category-picker__options label > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.category-picker__options svg {
+  width: 1.375rem;
+  height: 1.375rem;
+  flex: none;
+}
+.category-picker__options input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  min-height: 0;
+  margin: 0;
+  opacity: 0;
+}
+.category-picker__options label:has(:checked) {
+  background: hsl(var(--type));
+  color: hsl(var(--type-on));
+}
+.category-picker__options label:has(:focus-visible) {
+  outline: 3px solid hsl(var(--territory-focus));
+  outline-offset: 2px;
+}
+.category-picker:disabled label:not(:has(:checked)) {
+  display: none;
+}
+@media (min-width: 640px) {
+  .category-picker__options {
+    grid-template-columns: repeat(auto-fill, minmax(9.75rem, 1fr));
+  }
+}
+@media (forced-colors: active) {
+  .category-picker__options label {
+    border: 1px solid ButtonText;
+  }
+  .category-picker__options label:has(:checked) {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+}

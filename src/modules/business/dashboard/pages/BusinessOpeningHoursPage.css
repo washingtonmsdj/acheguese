@@ -1,209 +1,41 @@
-.business-hours-page {
-  min-width: 0;
-  display: grid;
-  gap: var(--business-section-gap, 16px);
-  font-family: var(--font-sans);
-  color: hsl(var(--territory-ink));
-}
-.business-hours-page__heading {
-  display: flex;
-  align-items: flex-start;
-  flex-wrap: wrap;
-  gap: 12px;
-  padding: var(--business-panel-padding, 16px);
-  border: 1px solid hsl(var(--territory-border));
-  border-radius: var(--business-panel-radius, 16px);
-  background: hsl(var(--territory-surface));
-}
-.business-hours-page__heading > svg {
-  flex: none;
-  box-sizing: content-box;
-  width: 24px;
-  height: 24px;
-  padding: 12px;
-  border-radius: var(--radius-xl);
-  background: hsl(var(--territory-brand) / 0.08);
-  margin-top: 0;
-  color: hsl(var(--territory-brand));
-}
-.business-hours-page__heading > div {
-  flex: 1;
-  min-width: 0;
-}
-.business-hours-page__heading .business-management-title {
-  margin: 4px 0;
-}
-.business-hours-page__heading p {
-  margin: 0;
-  font-size: 13px;
-  line-height: 1.5;
-  color: hsl(var(--territory-muted));
-  overflow-wrap: anywhere;
-}
-.business-hours-page__heading a {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 44px;
-  color: hsl(var(--territory-brand));
-  font-size: 13px;
-  font-weight: 600;
-  align-self: center;
-  border: 1px solid hsl(var(--territory-brand) / 0.3);
-  border-radius: var(--radius-md);
-  padding: 8px 12px;
-}
-.business-hours-page__layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  align-items: start;
-  gap: 16px;
-}
-.business-hours-page__form,
-.business-hours-page__preview {
-  min-width: 0;
-  padding: var(--business-panel-padding, 16px);
-  background: hsl(var(--territory-surface));
-  border: 1px solid hsl(var(--territory-border));
-  border-radius: var(--business-panel-radius, 16px);
-}
 .business-hours-page__form fieldset {
   min-width: 0;
-  margin: 0;
-  padding: 0;
   border: 0;
+  padding: 0;
 }
-.business-hours-page__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  justify-content: space-between;
-  margin-top: 16px;
-  padding-top: 16px;
-  border-top: 1px solid hsl(var(--territory-border));
-}
-.business-hours-page__actions button {
-  min-height: 44px;
-  flex: 0 1 auto;
-  padding-inline: 20px;
-  height: auto;
-  white-space: normal;
-}
-.business-hours-page__preview-heading {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: hsl(var(--territory-brand));
-}
-.business-hours-page__preview-heading > svg { flex: none; }
-.business-hours-page__preview-heading h2 { flex: 1; min-width: 0; }
-.business-hours-page__preview-heading button { display: none; }
-.business-hours-page__preview h2 {
-  margin: 0;
-  font-size: 16px;
-  font-weight: 700;
-}
-.business-hours-page__preview p {
-  font-size: 12px;
-  line-height: 1.5;
-  color: hsl(var(--territory-muted));
-}
-.business-hours-page__preview dl {
-  margin: 16px 0;
-}
-.business-hours-page__preview dl > div {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 8px 0;
-  border-bottom: 1px solid hsl(var(--territory-border));
-  font-size: 13px;
-}
-.business-hours-page__preview dd {
-  margin: 0;
-  text-align: right;
-  flex-shrink: 0;
-  font-variant-numeric: tabular-nums;
-}
-.business-hours-page__preview dd[data-state="closed"] {
-  color: hsl(var(--destructive));
-}
-.business-hours-page__preview dd[data-state="unknown"] {
-  color: hsl(var(--territory-muted));
-}
-.business-hours-page__error {
-  color: hsl(var(--destructive));
-  font-size: 13px;
+/* no celular o próprio formulário já mostra tudo; a prévia seria repetição */
+.business-hours-page__preview {
+  display: none;
 }
 @media (min-width: 1180px) {
   .business-hours-page__layout {
-    grid-template-columns: minmax(0, 1.7fr) minmax(260px, 1fr);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 18rem;
+    align-items: start;
+    gap: 3rem;
   }
   .business-hours-page__preview {
     position: sticky;
-    top: 72px;
-  }
-}
-@media (max-width: 639px) {
-  .business-hours-page__heading {
-    border: 0;
-    border-radius: 0;
-    background: transparent;
-    padding: 8px 0;
-  }
-  .business-hours-page__heading > svg {
-    background: transparent;
-    padding: 0;
-    margin-top: 2px;
-  }
-  .business-hours-page__preview-heading button {
+    top: 5rem;
     display: grid;
-    place-items: center;
-    flex: none;
-    width: 44px;
-    height: 44px;
-    border: 0;
-    border-radius: var(--radius-md);
-    background: hsl(var(--territory-brand) / 0.06);
-    color: hsl(var(--territory-brand));
-    cursor: pointer;
+    gap: 0.75rem;
+    border-radius: 1.5rem;
+    background: hsl(var(--territory-raised));
+    padding: 1.25rem;
   }
-  .business-hours-page__preview-heading button[aria-expanded="true"] svg {
-    transform: rotate(180deg);
+  .business-hours-page__preview dl > div {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding-block: 0.375rem;
   }
-  .business-hours-page__preview-content:not(.is-expanded) { display: none; }
-  .business-hours-page__actions {
-    position: sticky;
-    bottom: 0;
-    z-index: 10;
-    padding-block: 12px max(12px, env(safe-area-inset-bottom));
-    background: hsl(var(--territory-surface));
+  .business-hours-page__preview dd {
+    font-variant-numeric: tabular-nums;
+    font-weight: 500;
   }
-  .business-hours-page__heading > svg {
-    width: 20px;
-    height: 20px;
-    padding: 0;
-  }
-  .business-hours-page__heading p {
-    font-size: var(--type-caption);
-  }
-  .business-hours-page__heading .business-management-title {
-    margin-block: 4px;
-  }
-  .business-hours-page__heading {
-    gap: 10px;
-    padding: 8px 0;
-  }
-  .business-hours-page__preview dl {
-    margin-block: 12px;
-  }
-  .business-hours-page__layout {
-    gap: 12px;
-  }
-  .business-hours-page__actions button {
-    flex: 1;
-    padding-inline: 12px;
-    font-size: 13px;
-    white-space: nowrap;
+  .business-hours-page__preview [data-state="unknown"] dd,
+  .business-hours-page__preview [data-state="closed"] dd {
+    color: hsl(var(--territory-muted));
+    font-weight: 400;
   }
 }

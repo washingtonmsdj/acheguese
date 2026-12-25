@@ -47,21 +47,3 @@ export const businessManagementRoutes = {
   educationAnalytics: (businessId: string) => `/central/empresas/${businessId}/educacao/analytics`,
   educationPlanos: (businessId: string) => `/central/empresas/${businessId}/educacao/planos`,
 };
-
-export function getBusinessManagementSectionLabel(pathname: string) {
-  if (/\/editar$/.test(pathname)) return "Editar empresa";
-  if (/\/fotos$/.test(pathname)) return "Fotos da empresa";
-  if (/\/horarios$/.test(pathname)) return "Horário de funcionamento";
-  if (/\/localizacao$/.test(pathname)) return "Localização";
-  if (/\/produtos-servicos$/.test(pathname)) return "Produtos e serviços";
-  if (/\/dados$/.test(pathname)) return "Dados da empresa";
-  if (/\/gastronomia(\/|$)/.test(pathname)) return "Gastronomia";
-  if (/\/educacao(\/|$)/.test(pathname)) return "Educação";
-  if (/\/planos$/.test(pathname)) return "Planos";
-  if (/\/anuncios$/.test(pathname)) return "Anuncios";
-  if (/\/link-premium$/.test(pathname)) return "Link premium";
-  if (/\/analytics$/.test(pathname)) return "Desempenho";
-  if (/\/pedidos$/.test(pathname)) return "Pedidos da empresa";
-  if (/\/configuracoes$/.test(pathname)) return "Configurações";
-  return "Visão geral";
-}
