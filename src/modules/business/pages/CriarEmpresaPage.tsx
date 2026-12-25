@@ -26,7 +26,7 @@ import {
   type ProvenanceMethod,
 } from "@/core/business/dataProvenance";
 import type { CreateBusinessInput, BusinessCategory } from "@/core/business/types";
-import { BusinessHouse } from "@/modules/business/components/BusinessHouse";
+import { BusinessHouse } from "@/core/business/components/BusinessHouse";
 import { StepProgress } from "@/modules/business/components/StepProgress";
 import { BasicInfoStep } from "@/modules/business/components/create/BasicInfoStep";
 import { ContactLocationStep } from "@/modules/business/components/create/ContactLocationStep";
@@ -48,7 +48,7 @@ import { locationContextStore } from "@/core/location/stores/LocationContextStor
 import { getRecordValue } from "@/shared/utils/recordLookup";
 import { getBusinessCategoryLabel } from "@/shared/taxonomy/businessCategories";
 import { scrollBehavior } from "@/shared/components/motion/reducedMotion";
-import "@/modules/business/styles/businessWorkspace.css";
+import "@/core/business/styles/businessWorkspace.css";
 import "./CriarEmpresaPage.css";
 
 interface SelectedLocationData {

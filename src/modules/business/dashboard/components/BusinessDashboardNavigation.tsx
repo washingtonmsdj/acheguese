@@ -1,7 +1,7 @@
 import { useEffect, useRef, type ReactNode } from "react";
 
 import { scrollBehavior } from "@/shared/components/motion/reducedMotion";
-import "@/modules/business/styles/businessWorkspace.css";
+import "@/core/business/styles/businessWorkspace.css";
 
 /**
  * Seções do painel: abas que correm de lado no celular, lista fixa no

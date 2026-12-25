@@ -1,9 +1,9 @@
 {
  "ceilings": {
-  "src/app": 19,
+  "src/app": 20,
   "src/core": 219,
   "src/modules/business": 71,
-  "src/modules/mobility": 123,
+  "src/modules/mobility": 122,
   "src/resto": 19,
   "src/shared": 34
  },
@@ -55,6 +55,11 @@
   {
    "path": "src/app/pages/__tests__/premiumBusinessSite.spec.ts",
    "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/app/routes/__tests__/MobilitySurfaceGate.spec.tsx",
+   "reason": "aguarda-tema",
+   "theme": "mobilidade"
   },
   {
    "path": "src/app/routes/__tests__/appLayoutRouteRegistry.spec.ts",
@@ -1846,11 +1851,6 @@
   },
   {
    "path": "src/modules/mobility/__tests__/MobilitySafetyLifecycleAuthorityG71.test.ts",
-   "reason": "aguarda-tema",
-   "theme": "mobilidade"
-  },
-  {
-   "path": "src/modules/mobility/__tests__/MobilitySurfaceGate.spec.tsx",
    "reason": "aguarda-tema",
    "theme": "mobilidade"
   },

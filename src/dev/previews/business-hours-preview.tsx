@@ -16,7 +16,7 @@ import { PublicBrandHeader } from "@/app/components/navigation/PublicBrandHeader
 import { ActiveProfileIdentity } from "@/shared/components/ActiveProfileIdentity";
 import { BusinessDashboardNavigation } from "@/modules/business/dashboard/components/BusinessDashboardNavigation";
 import "@/index.css";
-import "@/modules/business/styles/businessWorkspace.css";
+import "@/core/business/styles/businessWorkspace.css";
 
 type Hours = Parameters<typeof BusinessOpeningHoursView>[0]["hours"];
 const exampleHours: Hours = Object.fromEntries(

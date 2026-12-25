@@ -80,7 +80,7 @@ describe("Business edit flow (G6)", () => {
   it("projects the active editor from the canonical territory visual SSOT", () => {
     const editorCss = [
       "src/modules/business/pages/EditarEmpresaPage.css",
-      "src/modules/business/styles/businessWorkspace.css",
+      "src/core/business/styles/businessWorkspace.css",
       "src/modules/business/components/StepProgress.css",
     ].map(read).join("\n");
 

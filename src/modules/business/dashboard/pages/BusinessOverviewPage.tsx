@@ -20,7 +20,7 @@ import { useSessionContext } from "@/core/session/hooks/useSessionContext";
 import { useActiveBusinessDashboardContext } from "@/modules/business/dashboard/businessDashboardContext";
 import { WEEK_DAYS } from "@/core/business/constants/weekDays";
 import { getSchedulePreview } from "@/core/business/utils/openingHoursPresentation";
-import { BusinessHouse } from "@/modules/business/components/BusinessHouse";
+import { BusinessHouse } from "@/core/business/components/BusinessHouse";
 import { getPageParts } from "@/modules/business/dashboard/utils/pageCompleteness";
 import { getBusinessStatusPresentation } from "@/modules/business/dashboard/presentation/businessStatusPresentation";
 import "./BusinessOverviewPage.css";

@@ -4,9 +4,9 @@ import { Building2, ChevronRight, Shield } from "lucide-react";
 import { businessManagementRoutes } from "@/core/business/utils/businessManagementRoutes";
 import { useProfileHub } from "@/core/profiles/hooks/useProfileHub";
 import { useSessionContext } from "@/core/session";
-import { BusinessHouse } from "@/modules/business/components/BusinessHouse";
+import { BusinessHouse } from "@/core/business/components/BusinessHouse";
 import { centralRoutes } from "@/core/routing/config/centralRoutes";
-import "@/modules/business/styles/businessWorkspace.css";
+import "@/core/business/styles/businessWorkspace.css";
 
 interface CentralHubPageProps {
   readonly businessEnabled: boolean;

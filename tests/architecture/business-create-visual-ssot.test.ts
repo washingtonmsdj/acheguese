@@ -42,7 +42,7 @@ describe("Business create visual SSOT", () => {
 
   it("projects the create flow from the shared business workspace sheet", () => {
     const page = read("src/modules/business/pages/CriarEmpresaPage.tsx");
-    const sheet = read("src/modules/business/styles/businessWorkspace.css");
+    const sheet = read("src/core/business/styles/businessWorkspace.css");
     const progress = read("src/modules/business/components/StepProgress.css");
 
     expect(page).toContain("biz-scope");

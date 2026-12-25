@@ -3,9 +3,9 @@ import { useNavigate } from "react-router-dom";
 import { BusinessModulesSection } from "@/core/profiles/components/hub/BusinessModulesSection";
 import { useProfileHub } from "@/core/profiles/hooks/useProfileHub";
 import { useAppUrls } from "@/core/routing/hooks/useAppUrls";
-import { BusinessHouse } from "@/modules/business/components/BusinessHouse";
+import { BusinessHouse } from "@/core/business/components/BusinessHouse";
 import { navigateToSafeRedirect } from "@/shared/utils/safeRedirect";
-import "@/modules/business/styles/businessWorkspace.css";
+import "@/core/business/styles/businessWorkspace.css";
 import "./CentralEmpresasPage.css";
 
 /**
