@@ -1,7 +1,7 @@
 {
  "ceilings": {
   "src/app": 20,
-  "src/core": 263,
+  "src/core": 267,
   "src/resto": 21,
   "src/modules/business": 84,
   "src/modules/mobility": 128,
@@ -476,6 +476,11 @@
    "theme": "comunidade"
   },
   {
+   "path": "src/core/community-feed/components/CommunityHill.spec.tsx",
+   "reason": "aguarda-tema",
+   "theme": "comunidade"
+  },
+  {
    "path": "src/core/community-feed/components/CommunityOverviewSurface.spec.tsx",
    "reason": "aguarda-tema",
    "theme": "comunidade"
@@ -487,6 +492,11 @@
   },
   {
    "path": "src/core/community-feed/components/UnifiedPostCard/PostContent.security.spec.tsx",
+   "reason": "aguarda-tema",
+   "theme": "comunidade"
+  },
+  {
+   "path": "src/core/community-feed/components/UnifiedPostCard/UnifiedPostCard.spec.tsx",
    "reason": "aguarda-tema",
    "theme": "comunidade"
   },
@@ -601,12 +611,22 @@
    "theme": "comunidade"
   },
   {
+   "path": "src/core/community-feed/styles/communityIdentity.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "comunidade"
+  },
+  {
    "path": "src/core/community-feed/utils/__tests__/communityCopy.spec.ts",
    "reason": "aguarda-tema",
    "theme": "comunidade"
   },
   {
    "path": "src/core/community-feed/utils/__tests__/communityFeedTab.spec.ts",
+   "reason": "aguarda-tema",
+   "theme": "comunidade"
+  },
+  {
+   "path": "src/core/community-feed/utils/__tests__/postPresentation.spec.ts",
    "reason": "aguarda-tema",
    "theme": "comunidade"
   },

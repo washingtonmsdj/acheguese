@@ -25,6 +25,8 @@ interface TerritoryTopbarProps {
   flushDesktop?: boolean;
   /** Match compact mobile concepts that place the territory row directly below the brand row. */
   compactMobile?: boolean;
+  /** Fundo claro e uma linha só; o nome do lugar fica por conta da página. */
+  clean?: boolean;
   messagesHref?: string;
   profileLabel?: string | null;
   profileAvatarUrl?: string | null;
@@ -40,13 +42,15 @@ export function TerritoryTopbar({
   showMobileSearch = true,
   flushDesktop = false,
   compactMobile = false,
+  clean = false,
   messagesHref = "/mensagens",
   profileLabel,
   profileAvatarUrl,
 }: TerritoryTopbarProps) {
   const navigate = useNavigate();
   const location = useLocation();
-  const queryFromUrl = new URLSearchParams(location.search).get("q")?.trim() ?? "";
+  const queryFromUrl =
+    new URLSearchParams(location.search).get("q")?.trim() ?? "";
   const [query, setQuery] = useState(queryFromUrl);
 
   useEffect(() => {
@@ -58,7 +62,9 @@ export function TerritoryTopbar({
     if (!searchHref) return;
     const nextQuery = query.trim();
     navigate(
-      nextQuery ? `${searchHref}?q=${encodeURIComponent(nextQuery)}` : searchHref,
+      nextQuery
+        ? `${searchHref}?q=${encodeURIComponent(nextQuery)}`
+        : searchHref,
     );
   };
 
@@ -75,7 +81,7 @@ export function TerritoryTopbar({
         className="relative w-full max-w-[26rem]"
       >
         <label htmlFor={inputId} className="sr-only">
-        {accessibleLabel}
+          {accessibleLabel}
         </label>
         <Search
           className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-territory-muted"
@@ -106,14 +112,22 @@ export function TerritoryTopbar({
 
   return (
     <header
-      className="sticky top-0 z-40 border-b border-white/10 bg-territory-brand text-white shadow-territory-highlight xl:-ml-44 xl:w-[calc(100%+11rem)]"
+      className={cn(
+        "sticky top-0 z-40 border-b xl:-ml-44 xl:w-[calc(100%+11rem)]",
+        clean
+          ? "border-territory-border bg-territory-surface text-territory-ink"
+          : "border-white/10 bg-territory-brand text-white shadow-territory-highlight",
+      )}
       style={{ paddingTop: "env(safe-area-inset-top)" }}
     >
       <div
         className={cn(
           "grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1 px-5 py-2 sm:px-6 lg:flex lg:h-16 lg:gap-6 lg:py-0",
           compactMobile ? "min-h-0 gap-y-0 px-4 py-0" : "min-h-16",
-          flushDesktop ? "mx-0 max-w-none lg:px-6" : "mx-auto max-w-[76rem] lg:px-8",
+          clean && "min-h-14 px-4 py-1",
+          flushDesktop
+            ? "mx-0 max-w-none lg:px-6"
+            : "mx-auto max-w-[76rem] lg:px-8",
         )}
       >
         <Link
@@ -121,29 +135,47 @@ export function TerritoryTopbar({
           className="group flex min-h-11 min-w-0 shrink-0 items-center rounded-territory pr-1 lg:order-1"
           aria-label="Achegue-se — início"
         >
-          <span className="font-heading text-[1.35rem] font-bold tracking-[-0.055em] text-white sm:text-[1.5rem]">
-            achegue-se<span className="text-territory-sun">.</span>
+          <span
+            className={cn(
+              "font-heading text-[1.35rem] font-bold tracking-[-0.055em] sm:text-[1.5rem]",
+              !clean && "text-white",
+            )}
+          >
+            achegue-se
+            <span
+              className={clean ? "text-territory-brand" : "text-territory-sun"}
+            >
+              .
+            </span>
           </span>
         </Link>
 
-        <Link
-          to="/?trocar=territorio"
-          className="group col-span-2 row-start-2 flex min-h-10 min-w-0 items-center gap-2 rounded-xl px-1 hover:bg-white/10 lg:order-2 lg:col-auto lg:row-auto lg:px-3"
-          aria-label={`Trocar território. Você está em ${territoryName}.`}
-        >
-          <MapPin className="h-5 w-5 shrink-0 text-territory-info" aria-hidden="true" />
-          <span className="min-w-0">
-            <span className="flex items-center gap-1">
-              <span className="block max-w-[11rem] truncate text-sm font-semibold text-white">
-                {territoryName}
+        {clean ? null : (
+          <Link
+            to="/?trocar=territorio"
+            className="group col-span-2 row-start-2 flex min-h-10 min-w-0 items-center gap-2 rounded-xl px-1 hover:bg-white/10 lg:order-2 lg:col-auto lg:row-auto lg:px-3"
+            aria-label={`Trocar território. Você está em ${territoryName}.`}
+          >
+            <MapPin
+              className="h-5 w-5 shrink-0 text-territory-info"
+              aria-hidden="true"
+            />
+            <span className="min-w-0">
+              <span className="flex items-center gap-1">
+                <span className="block max-w-[11rem] truncate text-sm font-semibold text-white">
+                  {territoryName}
+                </span>
+                <ChevronDown
+                  className="h-4 w-4 shrink-0 text-white/70"
+                  aria-hidden="true"
+                />
               </span>
-              <ChevronDown className="h-4 w-4 shrink-0 text-white/70" aria-hidden="true" />
+              <span className="block truncate text-[0.6875rem] text-white/70">
+                {contextLabel}
+              </span>
             </span>
-            <span className="block truncate text-[0.6875rem] text-white/70">
-              {contextLabel}
-            </span>
-          </span>
-        </Link>
+          </Link>
+        )}
 
         <div className="hidden min-w-0 flex-1 justify-center lg:order-3 lg:flex">
           {renderSearchForm("territory-home-search-desktop")}
@@ -152,7 +184,12 @@ export function TerritoryTopbar({
         <div className="ml-auto flex items-center gap-1.5 lg:order-4 sm:gap-2">
           <Link
             to={isAuthenticated ? "/notificacoes" : "/login"}
-            className="relative flex h-10 w-10 items-center justify-center rounded-full text-white transition-colors hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-territory-sun"
+            className={cn(
+              "relative flex h-10 w-10 items-center justify-center rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-territory-sun",
+              clean
+                ? "h-11 w-11 hover:bg-territory-raised"
+                : "text-white hover:bg-white/10",
+            )}
             aria-label={
               isAuthenticated && unreadCount > 0
                 ? `${unreadCount} notificações não lidas`
@@ -161,25 +198,50 @@ export function TerritoryTopbar({
           >
             <Bell className="h-[1.125rem] w-[1.125rem]" aria-hidden="true" />
             {isAuthenticated && unreadCount > 0 ? (
-              <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[0.5625rem] font-bold text-destructive-foreground">
+              <span
+                className={cn(
+                  "absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[0.5625rem] font-bold text-destructive-foreground",
+                  clean && "right-0.5 top-0.5 h-5 min-w-5 text-xs",
+                )}
+              >
                 {unreadCount > 9 ? "9+" : unreadCount}
               </span>
             ) : null}
           </Link>
           <Link
             to={isAuthenticated ? messagesHref : "/login"}
-            className="relative hidden h-10 w-10 items-center justify-center rounded-full text-white transition-colors hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-territory-sun lg:flex"
+            className={cn(
+              "relative hidden h-10 w-10 items-center justify-center rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-territory-sun lg:flex",
+              clean
+                ? "h-11 w-11 hover:bg-territory-raised"
+                : "text-white hover:bg-white/10",
+            )}
             aria-label="Conversas"
           >
-            <MessageCircle className="h-[1.125rem] w-[1.125rem]" aria-hidden="true" />
+            <MessageCircle
+              className="h-[1.125rem] w-[1.125rem]"
+              aria-hidden="true"
+            />
           </Link>
           {!isAuthenticated ? (
             <Link
               to="/login"
-              className="group inline-flex min-h-10 items-center gap-2 rounded-full px-1.5 text-sm font-semibold text-white hover:bg-white/10 sm:px-2"
+              className={cn(
+                "group inline-flex min-h-10 items-center gap-2 rounded-full px-1.5 text-sm font-semibold sm:px-2",
+                clean
+                  ? "min-h-11 hover:bg-territory-raised"
+                  : "text-white hover:bg-white/10",
+              )}
               aria-label="Entrar"
             >
-              <span className="flex h-8 w-8 items-center justify-center rounded-full bg-white/10 text-white group-hover:bg-white/15">
+              <span
+                className={cn(
+                  "flex h-8 w-8 items-center justify-center rounded-full",
+                  clean
+                    ? "bg-territory-raised"
+                    : "bg-white/10 text-white group-hover:bg-white/15",
+                )}
+              >
                 <UserRound className="h-4 w-4" aria-hidden="true" />
               </span>
               <span className="hidden sm:inline">Entrar</span>
@@ -187,13 +249,29 @@ export function TerritoryTopbar({
           ) : (
             <Link
               to="/conta"
-              className="flex h-10 max-w-[9rem] items-center gap-2 rounded-full bg-white/10 px-1.5 text-sm font-semibold text-white hover:bg-white/15 sm:px-2 sm:pr-3"
+              className={cn(
+                "flex h-10 max-w-[9rem] items-center gap-2 rounded-full px-1.5 text-sm font-semibold sm:px-2 sm:pr-3",
+                clean
+                  ? "h-11 hover:bg-territory-raised"
+                  : "bg-white/10 text-white hover:bg-white/15",
+              )}
               aria-label="Abrir minha conta"
             >
               {profileAvatarUrl ? (
-                <img src={profileAvatarUrl} alt="" className="h-8 w-8 rounded-full object-cover" />
+                <img
+                  src={profileAvatarUrl}
+                  alt=""
+                  className="h-8 w-8 rounded-full object-cover"
+                />
               ) : (
-                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-territory-sun text-territory-ink">
+                <span
+                  className={cn(
+                    "flex h-8 w-8 items-center justify-center rounded-full",
+                    clean
+                      ? "bg-territory-raised"
+                      : "bg-territory-sun text-territory-ink",
+                  )}
+                >
                   <UserRound className="h-4 w-4" aria-hidden="true" />
                 </span>
               )}
@@ -204,10 +282,13 @@ export function TerritoryTopbar({
           )}
         </div>
       </div>
-      {showMobileSearch ? (
+      {showMobileSearch && searchHref ? (
         <div className="mx-auto flex max-w-[76rem] items-center gap-3 px-5 pb-3 sm:px-6 lg:hidden">
           <div className="min-w-0 flex-1">
-            {renderSearchForm("territory-home-search", `${searchLabel} no celular`)}
+            {renderSearchForm(
+              "territory-home-search",
+              `${searchLabel} no celular`,
+            )}
           </div>
         </div>
       ) : null}

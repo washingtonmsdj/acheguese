@@ -1,19 +1,14 @@
 import React from "react";
 import { memo } from "react";
 import { Button } from "@/shared/components/ui/button";
-import {
-  Heart,
-  ThumbsUp,
-  MessageCircle,
-  Send,
-  Bookmark,
-  Share2,
-} from "lucide-react";
+import { Heart, ThumbsUp, MessageCircle, Send, Bookmark } from "lucide-react";
+import { cn } from "@/shared/utils/cn";
 import { type PostType } from "@/shared/constants/postTypeConfig";
+const ACTION =
+  "h-11 min-w-11 shrink-0 gap-1.5 [&_svg]:size-5 rounded-full px-2.5 text-sm font-normal tabular-nums text-foreground/80 hover:bg-muted hover:text-foreground";
+
 interface PostActionsProps {
   postType: PostType;
-  postId: string;
-  authorName: string;
 
   // Estados
   isLiked: boolean;
@@ -25,40 +20,32 @@ interface PostActionsProps {
   upvotesCount?: number;
   commentsCount: number;
 
-  // Flags
-  showMessageButton: boolean;
-
   // Handlers
   onLike: () => void;
   onUpvote?: () => void;
   onComment: () => void;
-  onSendMessage?: () => void;
   onSave: () => void;
   onShare: () => void;
 }
 
 /**
  * Barra de ações do post
- * Inclui botões de like, comentar, mensagem, save e compartilhar
+ * Inclui botões de curtir, comentar, compartilhar e salvar
  *
  * @component
  */
 export const PostActions = memo<PostActionsProps>(
   ({
     postType,
-    postId,
-    authorName,
     isLiked,
     isSaved,
     isProcessing,
     likesCount,
     upvotesCount = 0,
     commentsCount,
-    showMessageButton,
     onLike,
     onUpvote,
     onComment,
-    onSendMessage,
     onSave,
     onShare,
   }) => {
@@ -71,16 +58,14 @@ export const PostActions = memo<PostActionsProps>(
 
     return (
       <div
-        className="flex w-full min-w-0 flex-wrap items-center justify-between gap-2 pt-2"
-        style={{ borderTop: "1px solid rgba(255, 255, 255, 0.1)" }}
+        className="-ml-2.5 mt-1 flex min-w-0 items-center justify-between"
         role="group"
         aria-label="Ações do post"
       >
-        <div className="flex min-w-0 flex-wrap items-center gap-2">
+        <div className="flex min-w-0 items-center">
           {/* Like/Upvote */}
           <Button
             variant="ghost"
-            size="sm"
             onClick={(e) => {
               e.stopPropagation();
               if (isCivicReport) {
@@ -90,11 +75,10 @@ export const PostActions = memo<PostActionsProps>(
               }
             }}
             disabled={isProcessing}
-            className={`h-9 rounded-full px-3 text-xs transition-colors ${
-              isLikeActive
-                ? "bg-orange-500/10 text-orange-400"
-                : "text-gray-400 hover:text-orange-400 hover:bg-orange-500/5"
-            }`}
+            className={cn(
+              ACTION,
+              isLikeActive && "text-destructive hover:text-destructive",
+            )}
             aria-label={
               isCivicReport
                 ? `Apoiar problema cívico. ${likeCount} apoios`
@@ -107,7 +91,7 @@ export const PostActions = memo<PostActionsProps>(
             {isCivicReport ? (
               <>
                 <ThumbsUp
-                  className={`w-4 h-4 mr-1 ${isLikeActive ? "fill-current" : ""}`}
+                  className={`h-5 w-5 ${isLikeActive ? "fill-current" : ""}`}
                   aria-hidden="true"
                 />
                 <span aria-hidden="true">{likeCount}</span>
@@ -115,7 +99,7 @@ export const PostActions = memo<PostActionsProps>(
             ) : (
               <>
                 <Heart
-                  className={`w-4 h-4 mr-1 ${isLiked ? "fill-current" : ""}`}
+                  className={`h-5 w-5 ${isLiked ? "fill-current" : ""}`}
                   aria-hidden="true"
                 />
                 <span aria-hidden="true">{likeCount}</span>
@@ -126,72 +110,52 @@ export const PostActions = memo<PostActionsProps>(
           {/* Comentar */}
           <Button
             variant="ghost"
-            size="sm"
             onClick={(e) => {
               e.stopPropagation();
               onComment();
             }}
-            className="h-9 rounded-full px-3 text-xs text-gray-400 transition-colors hover:bg-blue-500/5 hover:text-blue-400"
+            className={ACTION}
             aria-label={`Comentar no post. ${commentsCount} comentários`}
           >
-            <MessageCircle className="w-4 h-4 mr-1" aria-hidden="true" />
+            <MessageCircle className="h-5 w-5" aria-hidden="true" />
             <span aria-hidden="true">{commentsCount}</span>
-          </Button>
-
-          {/* Enviar Mensagem */}
-          {showMessageButton && (
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={(e) => {
-                e.stopPropagation();
-                onSendMessage?.();
-              }}
-              className="h-9 rounded-full px-3 text-xs text-gray-400 transition-colors hover:bg-orange-500/5 hover:text-orange-400"
-              aria-label={`Enviar mensagem privada para ${authorName}`}
-            >
-              <Send className="w-4 h-4 mr-1" aria-hidden="true" />
-              <span aria-hidden="true">Mensagem</span>
-            </Button>
-          )}
-        </div>
-
-        <div className="flex shrink-0 items-center gap-1">
-          {/* Salvar */}
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={(e) => {
-              e.stopPropagation();
-              onSave();
-            }}
-            disabled={isProcessing}
-            className={`h-9 w-9 rounded-full p-0 transition-colors ${
-              isSaved
-                ? "text-yellow-400"
-                : "text-gray-400 hover:text-yellow-400"
-            }`}
-            aria-label={isSaved ? "Remover dos salvos" : "Salvar post"}
-            aria-pressed={isSaved}
-          >
-            <Bookmark
-              className={`w-4 h-4 ${isSaved ? "fill-current" : ""}`}
-              aria-hidden="true"
-            />
           </Button>
 
           {/* Compartilhar */}
           <Button
             variant="ghost"
-            size="sm"
             onClick={(e) => {
               e.stopPropagation();
               onShare();
             }}
-            className="h-9 w-9 rounded-full p-0 text-gray-400 transition-colors hover:bg-green-500/5 hover:text-green-400"
+            className={cn(ACTION, "px-2.5")}
             aria-label="Compartilhar post"
           >
-            <Share2 className="w-4 h-4" aria-hidden="true" />
+            <Send aria-hidden="true" />
+          </Button>
+        </div>
+
+        <div className="-mr-2.5 flex shrink-0 items-center">
+          {/* Salvar */}
+          <Button
+            variant="ghost"
+            onClick={(e) => {
+              e.stopPropagation();
+              onSave();
+            }}
+            disabled={isProcessing}
+            className={cn(
+              ACTION,
+              "w-11 px-0",
+              isSaved && "text-primary hover:text-primary",
+            )}
+            aria-label={isSaved ? "Remover dos salvos" : "Salvar post"}
+            aria-pressed={isSaved}
+          >
+            <Bookmark
+              className={`h-5 w-5 ${isSaved ? "fill-current" : ""}`}
+              aria-hidden="true"
+            />
           </Button>
         </div>
       </div>

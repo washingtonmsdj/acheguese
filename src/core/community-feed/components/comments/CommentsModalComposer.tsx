@@ -9,6 +9,7 @@ import { Button } from "@/shared/components/ui/button";
 import { Textarea } from "@/shared/components/ui/textarea";
 import { COMMENT_LIMITS } from "@/shared/constants/socialContent";
 import { getInitials } from "@/shared/utils/formatters";
+import { getAvatarTint } from "@/core/community-feed/utils/postPresentation";
 import { INLINE_STYLES } from "@/core/community/components/styles/communityDesignSystem";
 
 interface CommentsModalComposerProps {
@@ -40,6 +41,7 @@ export function CommentsModalComposer({
 }: CommentsModalComposerProps) {
   const isValid =
     Boolean(value.trim()) && value.length <= COMMENT_LIMITS.MAX_CONTENT_LENGTH;
+  const remaining = COMMENT_LIMITS.MAX_CONTENT_LENGTH - value.length;
   const canSubmit = isLoggedIn && canComment;
 
   const handleKeyDown = (event: React.KeyboardEvent<HTMLTextAreaElement>) => {
@@ -51,81 +53,70 @@ export function CommentsModalComposer({
   };
 
   const placeholder = !isLoggedIn
-    ? "Entre pra responder aqui do bairro"
+    ? "Entre para comentar"
     : !canComment
       ? blockedMessage
       : replyTo
-        ? `Responder pra ${replyTo.name}...`
-        : "Escreva pro seu bairro...";
+        ? `Responder a ${replyTo.name}`
+        : "Comentar";
 
   return (
-    <div
-      className="border-t p-4 flex-shrink-0"
-      style={{
-        borderColor: "rgba(255, 255, 255, 0.1)",
-        backgroundColor: "#12181B",
-      }}
-    >
+    <div className="shrink-0 border-t border-border bg-card px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3">
       {replyTo && (
-        <div className="flex items-center justify-between mb-2 px-1">
-          <span className="text-xs" style={INLINE_STYLES.textSecondary}>
-            Você está respondendo a{" "}
-            <span className="font-bold text-teal-400">@{replyTo.name}</span>
+        <div className="flex items-center justify-between -mt-2">
+          <span className="text-sm" style={INLINE_STYLES.textSecondary}>
+            Respondendo a{" "}
+            <span className="font-medium text-foreground">{replyTo.name}</span>
           </span>
           <button
             type="button"
             onClick={onCancelReply}
-            className="text-xs text-red-400 hover:text-red-300 transition-colors"
+            className="min-h-11 px-2 text-sm font-medium text-primary"
           >
             Cancelar
           </button>
         </div>
       )}
 
-      <div className="flex items-start gap-3">
-        <Avatar className="w-9 h-9 ring-2 ring-teal-400/20 flex-shrink-0">
+      <div className="flex items-end gap-2.5">
+        <Avatar className="mb-[0.1875rem] h-[2.375rem] w-[2.375rem] shrink-0">
           <AvatarImage src={userAvatar} alt="" />
-          <AvatarFallback className="bg-gradient-to-br from-teal-400 to-pink-400 text-white font-semibold text-xs">
+          <AvatarFallback
+            className="community-avatar text-[0.9375rem] font-semibold"
+            data-tint={getAvatarTint(userName ?? "")}
+          >
             {getInitials(userName)}
           </AvatarFallback>
         </Avatar>
-
-        <div className="flex-1 flex flex-col gap-2">
-          <Textarea
-            value={value}
-            onChange={(event) => onChange(event.target.value)}
-            onKeyDown={handleKeyDown}
-            placeholder={placeholder}
-            disabled={!canSubmit || submitting}
-            rows={2}
-            maxLength={COMMENT_LIMITS.MAX_CONTENT_LENGTH}
-            className="resize-none rounded-lg border-0 text-sm"
-            style={{ backgroundColor: "#1E2529", color: "#FFFFFF" }}
-          />
-
-          <div className="flex justify-between items-center">
-            <span className="text-[10px]" style={INLINE_STYLES.textSecondary}>
-              {value.length}/{COMMENT_LIMITS.MAX_CONTENT_LENGTH}
-            </span>
-            <Button
-              type="button"
-              onClick={onSubmit}
-              disabled={!isValid || !canSubmit || submitting}
-              size="sm"
-              className="rounded-lg h-8 px-4 font-bold text-xs"
-              style={{
-                background: isValid && canSubmit
-                  ? "linear-gradient(135deg, #4FD1C5 0%, #06B6D4 100%)"
-                  : "#2D3748",
-                color: "#FFFFFF",
-              }}
-            >
-              {submitting ? "Enviando..." : "Responder"}
-              <Send className="w-3 h-3 ml-1.5" />
-            </Button>
-          </div>
-        </div>
+        <Textarea
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+          onKeyDown={handleKeyDown}
+          placeholder={placeholder}
+          aria-label={placeholder}
+          disabled={!canSubmit || submitting}
+          rows={1}
+          maxLength={COMMENT_LIMITS.MAX_CONTENT_LENGTH}
+          className="max-h-32 min-h-11 flex-1 resize-none rounded-[1.375rem] border-0 bg-muted px-4 py-2.5 text-base leading-6 text-foreground [field-sizing:content] placeholder:text-muted-foreground"
+        />
+        <Button
+          type="button"
+          onClick={onSubmit}
+          disabled={!isValid || !canSubmit || submitting}
+          aria-label={submitting ? "Enviando comentário" : "Enviar comentário"}
+          className="h-11 w-11 shrink-0 rounded-full p-0"
+        >
+          <Send className="h-5 w-5" aria-hidden="true" />
+        </Button>
       </div>
+      {remaining <= 50 ? (
+        <p
+          role="status"
+          className="mt-1 text-right text-sm text-muted-foreground"
+        >
+          {remaining === 1 ? "Falta 1 letra" : `Restam ${remaining} letras`}
+        </p>
+      ) : null}
     </div>
   );
 }

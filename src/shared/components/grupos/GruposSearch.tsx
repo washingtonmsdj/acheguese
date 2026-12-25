@@ -12,13 +12,17 @@ export function GruposSearch({
 }: GruposSearchProps) {
   return (
     <div className="relative min-w-0">
-      <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+      <Search
+        className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+        aria-hidden="true"
+      />
       <input
-        type="text"
-        placeholder="Buscar grupos..."
+        type="search"
+        aria-label="Buscar grupos"
+        placeholder="Buscar grupos"
         value={searchQuery}
         onChange={(e) => onSearchChange(e.target.value)}
-        className="min-h-11 w-full min-w-0 rounded-xl border border-white/10 bg-white/5 py-2.5 pl-10 pr-4 text-sm text-white placeholder-gray-500 focus:border-teal-400/50 focus:outline-none"
+        className="min-h-11 w-full min-w-0 rounded-full border-0 bg-muted py-2 pl-10 pr-4 text-base text-foreground outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
       />
     </div>
   );

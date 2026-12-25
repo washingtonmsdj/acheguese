@@ -7,11 +7,11 @@
   composerActionsAriaLabel: 'Ações de postagem',
   headerFiltersAriaLabel: 'Filtros principais do feed',
   adjustFiltersAriaLabel: 'Ajustar filtros',
-  sortAriaLabel: 'Ordenação do feed',
+  sortAriaLabel: 'Ordenar publicações',
   emptyStateTitle: 'Nenhuma postagem encontrada',
   emptyStateDescription: 'Mude o filtro ou seja a primeira pessoa a publicar neste fluxo.',
-  searchAriaLabel: 'Buscar no feed da comunidade',
-  searchPlaceholder: 'Buscar no feed (sem precisar de acento)',
+  searchAriaLabel: 'Buscar no mural da comunidade',
+  searchPlaceholder: 'Buscar no mural',
   clearSearchAriaLabel: 'Limpar busca',
   clearSearchLabel: 'Limpar busca',
   searchEmptyDescription:
@@ -54,7 +54,7 @@ export const COMMUNITY_LOCATION_SCOPE_COPY = {
 } as const;
 
 export const COMMUNITY_POST_CARD_COPY = {
-  territoryOpportunityLabel: 'Entidade territorial de oportunidade',
+  territoryOpportunityLabel: 'Oportunidade no bairro',
   localTerritoryFallback: 'Território local',
   availabilityPrefix: 'Disponibilidade:',
   urgencyPrefix: 'Urgência:',

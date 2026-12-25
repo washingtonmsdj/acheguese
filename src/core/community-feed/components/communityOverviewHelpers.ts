@@ -40,11 +40,15 @@ function getMetadataHeroImage(
 
 export function getHeroImage(resolved?: ResolvedTerritory): string {
   if (resolved?.kind === "location") {
-    return getMetadataHeroImage(resolved.location.metadata) ?? neighborhoodFeatured;
+    return (
+      getMetadataHeroImage(resolved.location.metadata) ?? neighborhoodFeatured
+    );
   }
 
   if (resolved?.kind === "group") {
-    return getMetadataHeroImage(resolved.group.metadata) ?? neighborhoodFeatured;
+    return (
+      getMetadataHeroImage(resolved.group.metadata) ?? neighborhoodFeatured
+    );
   }
 
   return neighborhoodFeatured;
@@ -59,7 +63,9 @@ export function buildCommunityViewHref(
   return `${baseHref}${separator}view=${encodeURIComponent(view)}`;
 }
 
-export function getTerritoryLocationLabel(resolved?: ResolvedTerritory): string {
+export function getTerritoryLocationLabel(
+  resolved?: ResolvedTerritory,
+): string {
   if (resolved?.kind === "group") return "Comunidade territorial";
   if (resolved?.kind === "location") {
     const stateCode =
@@ -174,7 +180,7 @@ export function getEventDateParts(value: string): {
 } {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) {
-    return { day: "--", month: "---", time: "Horario a confirmar" };
+    return { day: "--", month: "---", time: "Horário a confirmar" };
   }
 
   return {
@@ -205,12 +211,14 @@ export function getPublicPostAuthor(post: unknown): string {
   );
 }
 
-export function getPublicPostTypeLabel(type: string | null | undefined): string {
+export function getPublicPostTypeLabel(
+  type: string | null | undefined,
+): string {
   switch (type) {
     case "alerta":
       return "Alerta";
     case "recomendacao":
-      return "Recomendacao";
+      return "Recomendação";
     case "enquete":
       return "Enquete";
     case "pergunta":
@@ -222,7 +230,7 @@ export function getPublicPostTypeLabel(type: string | null | undefined): string 
     case "desapego":
       return "Classificado";
     default:
-      return "Discussao";
+      return "Discussão";
   }
 }
 

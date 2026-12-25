@@ -27,7 +27,6 @@ function walk(dir: string): string[] {
 
 // Inline style={{ backgroundImage: `url(...)` }} photo sites, all decorative.
 const DECORATIVE_INLINE_PHOTO_BACKGROUNDS = [
-  "src/core/community-feed/components/CommunityOverviewSurface.tsx",
   "src/modules/business/pages/CriarEmpresaPage.tsx",
   "src/modules/classifieds/sections/ClassifiedsHeroSection.tsx",
 ];

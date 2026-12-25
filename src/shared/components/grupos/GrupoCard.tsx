@@ -1,18 +1,14 @@
 import { memo, forwardRef, useMemo, useCallback } from "react";
-import {
-  ChevronRight,
-  Lock,
-  ShieldCheck,
-  Sparkles,
-  TrendingUp,
-  Users,
-} from "lucide-react";
+import { ChevronRight, Lock, Sparkles, TrendingUp, Users } from "lucide-react";
 import { motion } from "framer-motion";
 import { MOTION_DURATION_S } from '@/shared/constants/motion';
 import { Badge } from "@/shared/components/ui/badge";
 import { Button } from "@/shared/components/ui/button";
 import { cn } from "@/shared/utils/cn";
-import { getGroupCategory } from "@/shared/constants/groupTaxonomy";
+import {
+  getGroupCategory,
+  getGroupSubject,
+} from "@/shared/constants/groupTaxonomy";
 import { sanitizePostCount } from "@/shared/utils/postCounts";
 
 interface Group {
@@ -34,7 +30,7 @@ interface Group {
 
 interface GrupoCardProps {
   group: Group;
-  variant?: "grid" | "list" | "compact";
+  variant?: "row" | "list" | "compact";
   index?: number;
   onClick: () => void;
   onJoin?: (e: React.MouseEvent, groupId: string) => void;
@@ -64,7 +60,8 @@ function isNewGroup(date: string): boolean {
   try {
     const now = new Date();
     const groupDate = new Date(date);
-    const diffInDays = (now.getTime() - groupDate.getTime()) / (1000 * 60 * 60 * 24);
+    const diffInDays =
+      (now.getTime() - groupDate.getTime()) / (1000 * 60 * 60 * 24);
     return diffInDays < 7;
   } catch {
     return false;
@@ -80,13 +77,26 @@ export const GrupoCard = memo(
     { group, variant = "list", index = 0, onClick, onJoin, className },
     ref,
   ) {
-    const categoryInfo = useMemo(() => getCategoryInfo(group.category), [group.category]);
-    const isNew = useMemo(() => isNewGroup(group.created_at), [group.created_at]);
+    const categoryInfo = useMemo(
+      () => getCategoryInfo(group.category),
+      [group.category],
+    );
+    const isNew = useMemo(
+      () => isNewGroup(group.created_at),
+      [group.created_at],
+    );
     const membersCount = sanitizePostCount(group.members_count);
-    const isPopular = useMemo(() => isPopularGroup(membersCount), [membersCount]);
+    const isPopular = useMemo(
+      () => isPopularGroup(membersCount),
+      [membersCount],
+    );
 
-    const isPrivate = group.is_private || (group as { visibility?: string }).visibility === "private";
+    const isPrivate =
+      group.is_private ||
+      (group as { visibility?: string }).visibility === "private";
     const isMember = group.is_member;
+    const joinLabel =
+      group.join_policy === "approval" ? "Pedir entrada" : "Entrar";
 
     const handleClick = useCallback(() => {
       onClick();
@@ -106,7 +116,10 @@ export const GrupoCard = memo(
         <motion.article
           ref={ref}
           {...CARD_ANIMATION}
-          transition={{ ...CARD_ANIMATION.transition, delay: Math.min(index, 5) * 0.05 }}
+          transition={{
+            ...CARD_ANIMATION.transition,
+            delay: Math.min(index, 5) * 0.05,
+          }}
           whileHover={{ scale: HOVER_SCALE }}
           whileTap={{ scale: TAP_SCALE }}
           onClick={handleClick}
@@ -119,7 +132,12 @@ export const GrupoCard = memo(
         >
           <div className="relative flex aspect-square items-center justify-center overflow-hidden bg-gradient-to-br from-primary/10 to-purple-500/10 p-4">
             {group.avatar_url ? (
-              <img src={group.avatar_url} alt={group.name} className="h-full w-full rounded-xl object-cover" loading="lazy" />
+              <img
+                src={group.avatar_url}
+                alt={group.name}
+                className="h-full w-full rounded-xl object-cover"
+                loading="lazy"
+              />
             ) : (
               <span className="text-xl font-bold">{categoryInfo.token}</span>
             )}
@@ -145,93 +163,83 @@ export const GrupoCard = memo(
       );
     }
 
-    if (variant === "grid") {
+    if (variant === "row") {
+      const details = [
+        categoryInfo.label,
+        membersCount === 1 ? "1 membro" : `${membersCount} membros`,
+        group.posting_policy === "admins" ? "só admins publicam" : null,
+        isNew ? "novo" : null,
+      ].filter(Boolean);
+
       return (
-        <motion.article
+        <article
           ref={ref}
-          {...CARD_ANIMATION}
-          transition={{ ...CARD_ANIMATION.transition, delay: Math.min(index, 8) * 0.04 }}
-          whileHover={{ scale: HOVER_SCALE }}
-          whileTap={{ scale: TAP_SCALE }}
-          onClick={handleClick}
+          data-subject={getGroupSubject(group.category)}
           className={cn(
-            "group relative flex h-full min-w-0 cursor-pointer flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#10191d] p-3 sm:p-4 text-white shadow-xl shadow-black/10 transition-all duration-300 hover:border-teal-300/40",
+            "community-subject relative flex min-w-0 items-center gap-3 py-3.5",
             className,
           )}
-          role="article"
           aria-label={`Grupo: ${group.name}`}
         >
-          <div className="mb-2 flex min-h-[20px] items-start justify-end gap-1 sm:mb-2.5">
-            {isNew && (
-              <Badge className="border-emerald-500/20 bg-emerald-500/10 text-[10px] font-bold text-emerald-300">
-                <TrendingUp className="mr-0.5 h-2.5 w-2.5" />
-                Novo
-              </Badge>
+          <span className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-primary text-sm font-medium text-primary-foreground">
+            {group.avatar_url ? (
+              <img
+                src={group.avatar_url}
+                alt=""
+                className="h-full w-full object-cover"
+                loading="lazy"
+              />
+            ) : (
+              <span aria-hidden="true">{categoryInfo.token}</span>
             )}
-            {isPopular && (
-              <Badge className="border-amber-500/20 bg-amber-500/10 text-[10px] font-bold text-amber-300">
-                <Sparkles className="mr-0.5 h-2.5 w-2.5" />
-                Popular
-              </Badge>
-            )}
-          </div>
-
-          <div className="mb-2.5 flex items-start gap-2.5 sm:mb-3 sm:gap-3">
-            <div className="relative flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-gradient-to-br from-teal-400/15 to-cyan-400/10 sm:h-14 sm:w-14">
-              {group.avatar_url ? (
-                <img src={group.avatar_url} alt={group.name} className="h-full w-full object-cover" loading="lazy" />
-              ) : (
-                <span className="text-sm font-bold text-teal-100 sm:text-base">{categoryInfo.token}</span>
-              )}
-            </div>
-
-            <div className="min-w-0 flex-1">
-              <div className="flex items-start gap-2">
-                <h3 className="line-clamp-2 [word-break:break-word] text-[13px] font-bold leading-tight text-white transition-colors group-hover:text-teal-200 sm:text-sm">
+          </span>
+          <div className="min-w-0 flex-1">
+            <h3 className="min-w-0">
+              {/* O botão cobre a linha toda; "Entrar" fica por cima. */}
+              <button
+                type="button"
+                onClick={handleClick}
+                className="flex max-w-full items-center gap-1.5 text-left text-base font-medium leading-5 text-foreground after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:rounded-xl focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-ring"
+              >
+                <span className="line-clamp-2 min-w-0 break-words">
                   {group.name}
-                </h3>
-                {isPrivate && <Lock className="h-4 w-4 shrink-0 text-amber-400" />}
-              </div>
-              <p className={cn("mt-0.5 truncate text-[11px] font-medium sm:text-xs", categoryInfo.color)}>
-                {categoryInfo.label}
-              </p>
-            </div>
-          </div>
-
-          {group.description && (
-            <p className="mb-2.5 line-clamp-2 break-words text-[11px] leading-relaxed text-white/55 sm:mb-3 sm:text-xs">
-              {group.description}
+                </span>
+                {isPrivate ? (
+                  <>
+                    <Lock
+                      className="h-4 w-4 shrink-0 text-muted-foreground"
+                      aria-hidden="true"
+                    />
+                    <span className="sr-only">(restrito)</span>
+                  </>
+                ) : null}
+              </button>
+            </h3>
+            <p className="mt-0.5 text-sm leading-5 text-muted-foreground">
+              {details.join(", ")}
             </p>
-          )}
-
-          <div className="mb-2.5 flex min-w-0 flex-wrap items-center gap-2.5 text-[11px] text-white/50 sm:mb-3 sm:gap-3 sm:text-xs">
-            <span className="flex items-center gap-1">
-              <Users className="h-3.5 w-3.5" />
-              {membersCount} membros
-            </span>
-          </div>
-
-          {group.posting_policy === "admins" && (
-            <div className="mb-2.5 sm:mb-3">
-              <span className="inline-flex items-center gap-1 rounded-full bg-amber-400/10 px-2 py-0.5 text-[10px] text-amber-200 sm:py-1 sm:text-[11px]">
-                <ShieldCheck className="h-3 w-3" />
-                admins postam
-              </span>
-            </div>
-          )}
-
-          <div className="mt-auto">
-            {isMember ? (
-              <Badge variant="secondary" className="h-8 w-full justify-center py-1.5 text-[11px] font-semibold sm:h-9 sm:py-2 sm:text-xs">
-                Membro
-              </Badge>
-            ) : onJoin ? (
-              <Button size="sm" onClick={handleJoinClick} className="h-8 w-full text-[11px] bg-teal-500 font-semibold text-white hover:bg-teal-400 sm:h-9 sm:text-xs">
-                {group.join_policy === "approval" ? "Solicitar entrada" : "Entrar no grupo"}
-              </Button>
+            {group.description ? (
+              <p className="mt-0.5 hidden truncate text-sm leading-5 text-muted-foreground sm:block">
+                {group.description}
+              </p>
             ) : null}
           </div>
-        </motion.article>
+          {!isMember && onJoin ? (
+            <Button
+              variant="outline"
+              onClick={handleJoinClick}
+              aria-label={`${joinLabel} no grupo ${group.name}`}
+              className="relative h-11 shrink-0 rounded-full border-transparent bg-accent px-4 text-[0.9375rem] font-medium text-primary hover:border-primary/40 hover:bg-accent hover:text-primary"
+            >
+              {joinLabel}
+            </Button>
+          ) : (
+            <ChevronRight
+              className="h-5 w-5 shrink-0 text-muted-foreground"
+              aria-hidden="true"
+            />
+          )}
+        </article>
       );
     }
 
@@ -239,7 +247,10 @@ export const GrupoCard = memo(
       <motion.article
         ref={ref}
         {...CARD_ANIMATION}
-        transition={{ ...CARD_ANIMATION.transition, delay: Math.min(index, 8) * 0.04 }}
+        transition={{
+          ...CARD_ANIMATION.transition,
+          delay: Math.min(index, 8) * 0.04,
+        }}
         whileHover={{ scale: HOVER_SCALE }}
         whileTap={{ scale: TAP_SCALE }}
         onClick={handleClick}
@@ -252,7 +263,12 @@ export const GrupoCard = memo(
       >
         <div className="relative flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-gradient-to-br from-primary/10 to-purple-500/10">
           {group.avatar_url ? (
-            <img src={group.avatar_url} alt={group.name} className="h-full w-full object-cover" loading="lazy" />
+            <img
+              src={group.avatar_url}
+              alt={group.name}
+              className="h-full w-full object-cover"
+              loading="lazy"
+            />
           ) : (
             <span className="text-sm font-bold">{categoryInfo.token}</span>
           )}
@@ -266,9 +282,13 @@ export const GrupoCard = memo(
                   <h3 className="line-clamp-1 text-sm font-bold text-foreground transition-colors group-hover:text-primary">
                     {group.name}
                   </h3>
-                  {isPrivate && <Lock className="h-3.5 w-3.5 shrink-0 text-amber-400" />}
+                  {isPrivate && (
+                    <Lock className="h-3.5 w-3.5 shrink-0 text-amber-400" />
+                  )}
                 </div>
-                <p className={cn("text-xs font-medium", categoryInfo.color)}>{categoryInfo.label}</p>
+                <p className={cn("text-xs font-medium", categoryInfo.color)}>
+                  {categoryInfo.label}
+                </p>
               </div>
 
               <div className="flex shrink-0 gap-1">
@@ -286,7 +306,9 @@ export const GrupoCard = memo(
             </div>
 
             {group.description && (
-              <p className="mt-1 line-clamp-1 text-xs text-muted-foreground">{group.description}</p>
+              <p className="mt-1 line-clamp-1 text-xs text-muted-foreground">
+                {group.description}
+              </p>
             )}
           </div>
 
@@ -299,11 +321,19 @@ export const GrupoCard = memo(
             </div>
 
             {isMember ? (
-              <Badge variant="secondary" className="h-6 px-2 text-[10px] font-semibold">
+              <Badge
+                variant="secondary"
+                className="h-6 px-2 text-[10px] font-semibold"
+              >
                 Membro
               </Badge>
             ) : onJoin ? (
-              <Button size="sm" onClick={handleJoinClick} variant="outline" className="h-7 px-3 text-xs font-semibold">
+              <Button
+                size="sm"
+                onClick={handleJoinClick}
+                variant="outline"
+                className="h-7 px-3 text-xs font-semibold"
+              >
                 Entrar
               </Button>
             ) : (

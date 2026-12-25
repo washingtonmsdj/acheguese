@@ -1,27 +1,38 @@
+import { ChevronLeft } from "lucide-react";
 import {
   Dialog,
+  DialogClose,
   DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,
 } from "@/shared/components/ui/dialog";
-import { ScrollArea } from "@/shared/components/ui/scroll-area";
+import "@/core/community-feed/styles/communityIdentity.css";
 import type { Poll } from "@/shared/types/poll";
 
 import { usePostInteractions } from "@/core/posts/hooks/usePostInteractions";
 import { PollCard } from "@/core/community-feed/components/PollCard";
-import { PostBadge, type PostType } from "@/core/community-feed/components/PostBadge";
+import {
+  PostBadge,
+  type PostType,
+} from "@/core/community-feed/components/PostBadge";
 import { PostContent } from "@/core/community-feed/components/PostContent";
-import { PostHeader } from "@/core/community-feed/components/PostHeader";
-import { PostMetrics } from "@/core/community-feed/components/PostMetrics";
+import { PostActions } from "@/core/community-feed/components/UnifiedPostCard/PostActions";
+import {
+  PostBadges,
+  PostSeal,
+} from "@/core/community-feed/components/UnifiedPostCard/PostBadges";
+import { PostHeader } from "@/core/community-feed/components/UnifiedPostCard/PostHeader";
 import { PostTags } from "@/core/community-feed/components/PostTags";
 import { PostCommentsPanel } from "@/core/community-feed/components/comments/PostCommentsPanel";
-import {
-  getCardBackground,
-  INLINE_STYLES,
-  SPACING,
-} from "@/core/community/components/styles/communityDesignSystem";
 import { scrollBehavior } from "@/shared/components/motion/reducedMotion";
+
+import {
+  formatPostAge,
+  getPostTypeTag,
+} from "@/core/community-feed/utils/postPresentation";
+import type { PostType as PostActionType } from "@/shared/constants/postTypeConfig";
+import { getInitials } from "@/shared/utils/formatters";
 
 interface PostDetailModalProps {
   isOpen: boolean;
@@ -55,19 +66,6 @@ interface PostDetailModalProps {
   commentBlockedMessage?: string;
 }
 
-function formatRelativeTime(dateString: string): string {
-  const elapsed = Date.now() - new Date(dateString).getTime();
-  const minutes = Math.max(0, Math.floor(elapsed / 60_000));
-  const hours = Math.floor(elapsed / 3_600_000);
-  const days = Math.floor(elapsed / 86_400_000);
-
-  if (minutes < 1) return "agora";
-  if (minutes < 60) return `ha ${minutes} min`;
-  if (hours < 24) return `ha ${hours} h`;
-  if (days < 7) return `ha ${days} d`;
-  return new Date(dateString).toLocaleDateString("pt-BR");
-}
-
 export function PostDetailModal({
   isOpen,
   onClose,
@@ -86,6 +84,8 @@ export function PostDetailModal({
     likesCount: post.likes_count,
   });
 
+  const typeTag = getPostTypeTag(post.type);
+
   const focusComments = () => {
     document
       .querySelector("[data-post-comments-panel='true']")
@@ -95,66 +95,71 @@ export function PostDetailModal({
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
       <DialogContent
-        className="max-h-[90dvh] max-w-2xl gap-0 overflow-hidden border-0 p-0"
-        style={getCardBackground("card")}
+        data-subject={typeTag ? post.type : undefined}
+        className="community-scope community-subject inset-0 flex h-[100dvh] max-w-none translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden border-0 bg-card p-0 text-card-foreground sm:inset-auto sm:left-1/2 sm:top-1/2 sm:h-auto sm:max-h-[86dvh] sm:max-w-[41.25rem] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-[1.25rem] max-sm:[&>button:last-of-type]:hidden"
       >
-        <DialogHeader className="border-b border-white/10 p-4">
-          <DialogTitle style={INLINE_STYLES.textPrimary}>
-            Post do bairro
+        <DialogHeader className="flex shrink-0 flex-row items-center gap-1 space-y-0 bg-accent px-1.5 py-1.5 text-left sm:px-5 sm:py-3.5">
+          <DialogClose className="flex h-11 w-11 items-center justify-center rounded-full text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:hidden">
+            <ChevronLeft className="h-6 w-6" aria-hidden="true" />
+            <span className="sr-only">Voltar</span>
+          </DialogClose>
+          <DialogTitle className="text-lg font-medium text-foreground">
+            {typeTag ?? "Publicação"}
           </DialogTitle>
           <DialogDescription className="sr-only">
             Publicação completa e conversa dos vizinhos.
           </DialogDescription>
         </DialogHeader>
 
-        <ScrollArea className="flex-1 px-4">
-          <div className={SPACING.sectionGap}>
-            <div className="pt-3">
-              <PostHeader
-                authorName={post.author_name}
-                authorAvatar={post.author_avatar}
-                city={post.city}
-                neighborhood={post.neighborhood}
-                timestamp={formatRelativeTime(post.created_at)}
-              />
-              {(post.type as string) === "alerta" ? (
-                <div className="mt-2">
-                  <PostBadge type={post.type} isVerified={post.is_verified} />
-                </div>
+        <PostCommentsPanel
+          postId={post.id}
+          postAuthorId={post.author_profile_id}
+          canComment={canComment}
+          commentBlockedMessage={commentBlockedMessage}
+        >
+          <div className="pt-3.5">
+            <PostHeader
+              authorProfileId={post.author_profile_id}
+              authorName={post.author_name}
+              authorAvatar={post.author_avatar}
+              authorInitials={getInitials(post.author_name)}
+              location={post.neighborhood || post.city}
+              relativeTime={formatPostAge(post.created_at)}
+              createdAt={post.created_at}
+              isOwnPost={false}
+              typeTag={typeTag ? <PostBadges postType={post.type} /> : null}
+              seal={<PostSeal postType={post.type} />}
+              onReport={() => onReport(post.id)}
+            />
+
+            <div className="mt-1.5 space-y-3">
+              <PostContent content={post.content} images={post.images} />
+
+              {post.poll && post.type === "enquete" ? (
+                <PollCard pollId={post.poll.id} poll={post.poll} />
+              ) : null}
+
+              {post.tags.length > 0 ? (
+                <PostTags tags={post.tags} onTagClick={onTagClick} />
               ) : null}
             </div>
 
-            <PostContent content={post.content} images={post.images} />
-
-            {post.poll && post.type === "enquete" ? (
-              <PollCard pollId={post.poll.id} poll={post.poll} />
-            ) : null}
-
-            {post.tags.length > 0 ? (
-              <PostTags tags={post.tags} onTagClick={onTagClick} />
-            ) : null}
-
-            <PostMetrics
-              likesCount={state.likesCount}
-              commentsCount={post.comments_count}
+            <PostActions
+              postType={post.type as PostActionType}
               isLiked={state.isLiked}
               isSaved={state.isSaved}
+              isProcessing={isProcessing}
+              likesCount={state.likesCount}
+              upvotesCount={state.likesCount}
+              commentsCount={post.comments_count}
               onLike={() => onLike(post.id)}
+              onUpvote={() => onLike(post.id)}
               onComment={focusComments}
               onSave={() => onSave(post.id)}
               onShare={() => onShare(post.id)}
-              onReport={() => onReport(post.id)}
-              disabled={isProcessing}
-            />
-
-            <PostCommentsPanel
-              postId={post.id}
-              postAuthorId={post.author_profile_id}
-              canComment={canComment}
-              commentBlockedMessage={commentBlockedMessage}
             />
           </div>
-        </ScrollArea>
+        </PostCommentsPanel>
       </DialogContent>
     </Dialog>
   );

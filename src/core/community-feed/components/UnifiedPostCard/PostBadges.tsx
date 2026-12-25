@@ -1,41 +1,44 @@
-import React from "react";
 import { memo } from "react";
-import { Badge } from "@/shared/components/ui/badge";
-import {
-  POST_TYPE_CONFIG,
-  type PostType,
-} from "@/shared/constants/postTypeConfig";
 import { MessageCircle } from "lucide-react";
+
+import { getPostTypeIcon } from "@/core/community-feed/components/postTypeIcon";
+import { getPostTypeTag } from "@/core/community-feed/utils/postPresentation";
+import "@/core/community-feed/styles/communityIdentity.css";
+
 interface PostBadgesProps {
-  postType: PostType;
+  /** Conversa comum e tipo desconhecido não levam etiqueta. */
+  postType: string;
 }
 
-/**
- * Badge indicando o tipo do post
- * Exibe ícone e label coloridos de acordo com o tipo
- *
- * @component
- */
+/** Nome do assunto, na cor dele. O ícone fica no selo, sobre a foto de quem publicou. */
 export const PostBadges = memo<PostBadgesProps>(({ postType }) => {
-  const typeConfig =
-    Object.entries(POST_TYPE_CONFIG).find(([key]) => key === postType)?.[1] ??
-    POST_TYPE_CONFIG["discussao"];
-  const TypeIcon = typeConfig?.icon || MessageCircle;
+  const label = getPostTypeTag(postType);
+  if (!label) return null;
 
   return (
-    <div className="mt-3">
-      <Badge
-        className="border-0 text-xs font-medium px-3 py-1"
-        style={{
-          backgroundColor: typeConfig.bgColor,
-          color: typeConfig.color,
-        }}
-      >
-        <TypeIcon className="w-3 h-3 mr-1.5" />
-        {typeConfig.badge}
-      </Badge>
-    </div>
+    <span
+      className="community-type shrink-0 font-semibold"
+      data-subject={postType}
+    >
+      {label}
+    </span>
   );
 });
 
 PostBadges.displayName = "PostBadges";
+
+/** Selo redondo no canto da foto: dá para reconhecer o assunto sem ler. */
+export function PostSeal({ postType }: PostBadgesProps) {
+  if (!getPostTypeTag(postType)) return null;
+  const Icon = getPostTypeIcon(postType) ?? MessageCircle;
+
+  return (
+    <span
+      className="community-subject absolute -bottom-1.5 -right-1.5 flex h-[1.375rem] w-[1.375rem] items-center justify-center rounded-full border-2 border-background bg-primary text-primary-foreground"
+      data-subject={postType}
+      aria-hidden="true"
+    >
+      <Icon className="h-3 w-3" strokeWidth={2.4} />
+    </span>
+  );
+}

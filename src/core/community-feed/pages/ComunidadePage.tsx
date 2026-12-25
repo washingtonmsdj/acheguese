@@ -7,6 +7,7 @@
  * Acessibilidade - ARIA labels e roles
  */
 
+import "@/core/community-feed/styles/communityIdentity.css";
 import React, { lazy, Suspense, useCallback, useMemo } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { Users } from "lucide-react";
@@ -486,6 +487,7 @@ export default function ComunidadePage({
 
   const communityTopbar = (
     <TerritoryTopbar
+      clean
       territoryName={territoryName}
       contextLabel={territoryContextLabel}
       isAuthenticated={communityAccess.isAuthenticated}
@@ -499,7 +501,7 @@ export default function ComunidadePage({
   if (communitySurfaceState !== "active") {
     return (
       <TooltipProvider>
-        <div className="min-h-[100dvh] text-territory-ink">
+        <div className="community-scope min-h-[100dvh] bg-background text-territory-ink">
           {communityTopbar}
           <CommunityAvailabilityState
             state={communitySurfaceState}
@@ -524,7 +526,7 @@ export default function ComunidadePage({
   if (!profile && resolved) {
     return (
       <TooltipProvider>
-        <div className="min-h-[100dvh] w-full max-w-full overflow-x-hidden">
+        <div className="community-scope min-h-[100dvh] w-full max-w-full overflow-x-clip bg-background">
           {communityTopbar}
           <CommunityOverviewSurface
             resolved={resolved}
@@ -601,7 +603,7 @@ export default function ComunidadePage({
 
   return (
     <TooltipProvider>
-      <div className="min-h-[100dvh] w-full max-w-full overflow-x-hidden">
+      <div className="community-scope min-h-[100dvh] w-full max-w-full overflow-x-clip bg-background">
         {communityTopbar}
         <div className="min-w-0">
           <CommunityOverviewSurface
@@ -612,6 +614,23 @@ export default function ComunidadePage({
             loginHref={loginHref}
             communityId={linkedCommunityId}
             communityProfile={communityProfileQuery.data ?? null}
+            titleControl={
+              activeView === "feed" ? (
+<LocationScopeCards
+                      city={homeCity?.name}
+                      neighborhood={
+                        resolved?.kind === "group"
+                          ? resolved.group.name
+                          : homeDistrict?.name
+                      }
+                      isTerritorialGroup={resolved?.kind === "group"}
+                      street={primaryStreet}
+                      streetAvailable={hasPrimaryStreet}
+                      currentScope={immediateFilters.locationScope}
+                      onScopeChange={handleScopeChange}
+                    />
+              ) : undefined
+            }
             mode="member"
             canCreatePost={communityAccess.can.create_post}
             onOpenCreatePost={handleOpenCreatePostWithAccess}
@@ -632,7 +651,7 @@ export default function ComunidadePage({
                   <GruposPage embedded />
                 </Suspense>
               ) : (
-                <div className="space-y-4">
+                <div className="space-y-3 sm:space-y-4">
                   {showVerificationBanner && showBanner && (
                     <VerificationBanner
                       onDismiss={() => setShowBanner(false)}
@@ -640,21 +659,6 @@ export default function ComunidadePage({
                     />
                   )}
 
-                  {activeView === "feed" ? (
-                    <LocationScopeCards
-                      city={homeCity?.name}
-                      neighborhood={
-                        resolved?.kind === "group"
-                          ? resolved.group.name
-                          : homeDistrict?.name
-                      }
-                      isTerritorialGroup={resolved?.kind === "group"}
-                      street={primaryStreet}
-                      streetAvailable={hasPrimaryStreet}
-                      currentScope={immediateFilters.locationScope}
-                      onScopeChange={handleScopeChange}
-                    />
-                  ) : null}
                   <CommunityFeed
                     communityName={territoryName}
                     currentUserId={profile?.id}

@@ -28,14 +28,11 @@ export function CommunityComposerEntry({
     <section
       id={id}
       data-community-composer="entry"
-      className={cn(
-        "rounded-2xl border border-border/60 bg-card p-3",
-        className,
-      )}
+      className={cn("min-w-0", className)}
       aria-label="Criar publicação"
     >
       <div className="flex min-w-0 items-center gap-2.5">
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full border border-border/60 bg-muted/40 text-muted-foreground">
+        <span className="flex h-[2.375rem] w-[2.375rem] shrink-0 items-center justify-center overflow-hidden rounded-full bg-muted text-muted-foreground">
           {resolvedAvatarUrl ? (
             <img
               src={resolvedAvatarUrl}
@@ -55,9 +52,9 @@ export function CommunityComposerEntry({
           onKeyDown={(event) => {
             if (event.key === "Enter" || event.key === " ") openComposer();
           }}
-          placeholder={`Publicar no ${communityName}...`}
+          placeholder={"O que está acontecendo aí?"}
           aria-label={`Criar publicação em ${communityName}`}
-          className="min-h-11 min-w-0 flex-1 cursor-text rounded-xl border border-border bg-muted/40 px-3 text-sm text-foreground outline-none placeholder:text-muted-foreground hover:border-primary/40 hover:bg-background focus:border-primary focus:bg-background focus-visible:ring-2 focus-visible:ring-primary/30"
+          className="min-h-11 min-w-0 flex-1 cursor-text rounded-full border-0 bg-muted px-4 text-base text-foreground outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-primary/30"
         />
       </div>
     </section>

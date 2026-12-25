@@ -22,8 +22,8 @@ import {
  * - Requirement 5: Estrutura do Card de Post
  *
  * Design System:
- * - Nome do autor em branco (#FFFFFF)
- * - Localização e timestamp em cinza claro (#A0AEC0)
+ * - Nome do autor na cor de leitura do tema
+ * - Localização e timestamp na cor de apoio do tema
  * - Avatar com fallback de iniciais
  *
  * Performance:
@@ -68,11 +68,14 @@ export const PostHeader = memo(function PostHeader({
   onEdit,
   onReport,
 }: PostHeaderProps) {
+  // Sem ação, sem botão: o menu não abre vazio.
+  const hasMenu = isOwnPost ? Boolean(onEdit || onDelete) : Boolean(onReport);
+
   return (
     <div className="flex items-start gap-3">
-      <Avatar className="h-10 w-10 ring-2 ring-white/10">
+      <Avatar className="h-10 w-10 ">
         <AvatarImage src={authorAvatar} alt="" />
-        <AvatarFallback className="bg-gradient-to-br from-teal-400 to-pink-400 text-white font-semibold">
+        <AvatarFallback className="bg-accent text-accent-foreground font-semibold">
           {getInitials(authorName)}
         </AvatarFallback>
       </Avatar>
@@ -80,87 +83,87 @@ export const PostHeader = memo(function PostHeader({
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-1.5">
           <span
-            className="font-semibold text-sm truncate"
+            className="truncate text-base font-semibold"
             style={INLINE_STYLES.textPrimary}
           >
             {authorName}
           </span>
           {isVerifiedResident && <VerifiedResidentBadge size="small" />}
-          <span className="text-xs" style={INLINE_STYLES.textSecondary}>
-            · {timestamp}
+          <span className="text-sm" style={INLINE_STYLES.textSecondary}>
+            {timestamp}
           </span>
         </div>
 
         <div
-          className="flex items-center gap-1 text-xs mt-0.5"
+          className="flex items-center gap-1 text-sm mt-0.5"
           style={INLINE_STYLES.textSecondary}
         >
           <MapPin className="h-3 w-3 flex-shrink-0" />
           <span className="truncate">
-            {neighborhood} · {city}
+            {[neighborhood, city].filter(Boolean).join(", ")}
           </span>
         </div>
       </div>
 
       {/* Menu de Opções */}
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <button className="p-1.5 rounded-full hover:bg-white/5 transition-colors">
-            <MoreVertical className="w-4 h-4" style={{ color: "#9CA3AF" }} />
-          </button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent
-          align="end"
-          className="rounded-lg border min-w-[180px]"
-          style={{
-            backgroundColor: "#1E2529",
-            borderColor: "rgba(255, 255, 255, 0.2)",
-          }}
-        >
-          {isOwnPost ? (
-            <>
-              {onEdit && (
-                <DropdownMenuItem
-                  onClick={onEdit}
-                  className="text-xs gap-2 focus:bg-white/10 cursor-pointer"
-                  style={{ color: "#4FD1C5" }}
-                >
-                  <Edit className="w-3.5 h-3.5" />
-                  Editar post
-                </DropdownMenuItem>
-              )}
-              {onDelete && (
-                <>
-                  <DropdownMenuSeparator
-                    style={{ backgroundColor: "rgba(255, 255, 255, 0.1)" }}
-                  />
+      {hasMenu ? (
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <button
+              type="button"
+              aria-label="Mais opções do post"
+              className="-mr-2 -mt-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition-colors hover:bg-muted"
+            >
+              <MoreVertical
+                className="w-4 h-4"
+                style={INLINE_STYLES.textSecondary}
+              />
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent
+            align="end"
+            className="rounded-lg border min-w-[180px]"
+          >
+            {isOwnPost ? (
+              <>
+                {onEdit && (
                   <DropdownMenuItem
-                    onClick={onDelete}
-                    className="text-xs gap-2 focus:bg-white/10 cursor-pointer"
-                    style={{ color: "#EF4444" }}
+                    onClick={onEdit}
+                    className="min-h-11 cursor-pointer gap-2"
                   >
-                    <Trash2 className="w-3.5 h-3.5" />
-                    Excluir post
+                    <Edit className="w-3.5 h-3.5" />
+                    Editar post
                   </DropdownMenuItem>
-                </>
-              )}
-            </>
-          ) : (
-            <>
-              {onReport && (
-                <DropdownMenuItem
-                  onClick={onReport}
-                  className="text-xs gap-2 focus:bg-white/10 cursor-pointer"
-                  style={{ color: "#F59E0B" }}
-                >
-                  <Flag className="w-3.5 h-3.5" />
-                  Denunciar post
-                </DropdownMenuItem>
-              )}
-            </>
-          )}
-        </DropdownMenuContent>
-      </DropdownMenu>
+                )}
+                {onDelete && (
+                  <>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem
+                      onClick={onDelete}
+                      className="min-h-11 cursor-pointer gap-2 text-destructive"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      Excluir post
+                    </DropdownMenuItem>
+                  </>
+                )}
+              </>
+            ) : (
+              <>
+                {onReport && (
+                  <DropdownMenuItem
+                    onClick={onReport}
+                    className="min-h-11 cursor-pointer gap-2 text-destructive"
+                  >
+                    <Flag className="w-3.5 h-3.5" />
+                    Denunciar post
+                  </DropdownMenuItem>
+                )}
+              </>
+            )}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      ) : null}
     </div>
   );
 });

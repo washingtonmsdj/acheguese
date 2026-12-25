@@ -1,12 +1,6 @@
 import React from "react";
 import { motion } from "framer-motion";
-import {
-  Heart,
-  CornerDownRight,
-  MoreVertical,
-  Flag,
-  Trash2,
-} from "lucide-react";
+import { MoreHorizontal, Flag, Trash2 } from "lucide-react";
 import {
   Avatar,
   AvatarFallback,
@@ -19,8 +13,12 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/shared/components/ui/dropdown-menu";
+import {
+  formatPostAge,
+  getAvatarTint,
+} from "@/core/community-feed/utils/postPresentation";
 import { INLINE_STYLES } from "@/core/community/components/styles/communityDesignSystem";
-import { getInitials, getRelativeTime } from "@/shared/utils/formatters";
+import { getInitials } from "@/shared/utils/formatters";
 
 interface CommentItemProps {
   comment: {
@@ -62,13 +60,16 @@ export function CommentItem({
     <motion.div
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
-      className={`${isReply ? "ml-12" : ""}`}
+      className={`${isReply ? "ml-8 sm:ml-12" : ""}`}
     >
-      <div className="flex gap-3">
+      <div className="flex gap-2.5">
         {/* Avatar */}
-        <Avatar className="w-9 h-9 ring-2 ring-teal-400/20 flex-shrink-0">
+        <Avatar className="w-9 h-9 flex-shrink-0">
           <AvatarImage src={comment.author_avatar} alt="" />
-          <AvatarFallback className="bg-gradient-to-br from-teal-400 to-pink-400 text-white font-semibold text-xs">
+          <AvatarFallback
+            className="community-avatar text-sm font-semibold"
+            data-tint={getAvatarTint(comment.author_name)}
+          >
             {getInitials(comment.author_name)}
           </AvatarFallback>
         </Avatar>
@@ -76,61 +77,53 @@ export function CommentItem({
         {/* Content */}
         <div className="flex-1 min-w-0">
           {/* Header */}
-          <div className="flex items-center gap-2 mb-1">
+          <div className="flex items-center gap-2">
             <span
-              className="font-bold text-xs"
+              className="truncate text-[0.9375rem] font-medium"
               style={INLINE_STYLES.textPrimary}
             >
               {comment.author_name}
             </span>
-            <span className="text-[10px]" style={INLINE_STYLES.textSecondary}>
-              {getRelativeTime(comment.created_at)}
+            <span
+              className="shrink-0 text-sm"
+              style={INLINE_STYLES.textSecondary}
+            >
+              {formatPostAge(comment.created_at)}
             </span>
 
             {/* Menu */}
             {currentUserId && (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <button className="ml-auto p-1 rounded hover:bg-white/5 transition-colors">
-                    <MoreVertical
-                      className="w-3.5 h-3.5"
-                      style={{ color: "#9CA3AF" }}
+                  <button
+                    type="button"
+                    aria-label="Mais opções do comentário"
+                    className="-my-3 -mr-2 ml-auto flex h-11 w-11 items-center justify-center rounded-full hover:bg-muted"
+                  >
+                    <MoreHorizontal
+                      className="h-4 w-4"
+                      style={INLINE_STYLES.textSecondary}
                     />
                   </button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent
-                  align="end"
-                  className="rounded-lg border"
-                  style={{
-                    backgroundColor: "#1E2529",
-                    borderColor: "rgba(255, 255, 255, 0.2)",
-                  }}
-                >
+                <DropdownMenuContent align="end" className="rounded-lg border">
                   {canDelete && (
                     <DropdownMenuItem
                       onClick={() => onDelete(comment.id)}
-                      className="text-xs gap-2 focus:bg-white/10 cursor-pointer"
-                      style={{ color: "#EF4444" }}
+                      className="min-h-11 cursor-pointer gap-2 text-destructive"
                     >
-                      <Trash2 className="w-3 h-3" />
+                      <Trash2 className="h-4 w-4" />
                       Excluir comentário
                     </DropdownMenuItem>
                   )}
                   {!isOwnComment && (
                     <>
-                      {canDelete && (
-                        <DropdownMenuSeparator
-                          style={{
-                            backgroundColor: "rgba(255, 255, 255, 0.1)",
-                          }}
-                        />
-                      )}
+                      {canDelete && <DropdownMenuSeparator />}
                       <DropdownMenuItem
                         onClick={() => onReport(comment.id)}
-                        className="text-xs gap-2 focus:bg-white/10 cursor-pointer"
-                        style={{ color: "#F59E0B" }}
+                        className="min-h-11 cursor-pointer gap-2 text-destructive"
                       >
-                        <Flag className="w-3 h-3" />
+                        <Flag className="h-4 w-4" />
                         Denunciar
                       </DropdownMenuItem>
                     </>
@@ -142,33 +135,34 @@ export function CommentItem({
 
           {/* Comment text */}
           <p
-            className="text-sm leading-relaxed mb-2"
+            className="break-words text-base leading-6"
             style={INLINE_STYLES.textPrimary}
           >
             {comment.content}
           </p>
 
           {/* Actions */}
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-2">
             <button
               onClick={() => onLike(comment.id)}
               disabled={isProcessing}
-              className="flex items-center gap-1 text-xs transition-colors disabled:opacity-50"
-              style={{ color: isLiked ? "#EC4899" : "#9CA3AF" }}
+              className="-ml-2 flex min-h-11 min-w-11 items-center gap-1.5 px-2 text-sm font-medium text-primary disabled:opacity-50"
+              style={isLiked ? undefined : INLINE_STYLES.textSecondary}
+              aria-label={
+                isLiked ? "Remover curtida do comentário" : "Curtir comentário"
+              }
+              aria-pressed={isLiked}
             >
-              <Heart
-                className={`w-3.5 h-3.5 ${isLiked ? "fill-current" : ""}`}
-              />
-              {likesCount > 0 && <span>{likesCount}</span>}
+              {isLiked ? "Curtido" : "Curtir"}
+              {likesCount > 0 ? <span>{likesCount}</span> : null}
             </button>
 
             {!isReply && onReply && currentUserId && (
               <button
                 onClick={() => onReply(comment.id, comment.author_name)}
-                className="flex items-center gap-1 text-xs hover:text-teal-400 transition-colors"
-                style={{ color: "#9CA3AF" }}
+                className="flex min-h-11 items-center gap-1.5 px-2 text-sm font-medium hover:text-primary"
+                style={INLINE_STYLES.textSecondary}
               >
-                <CornerDownRight className="w-3 h-3" />
                 Responder
               </button>
             )}

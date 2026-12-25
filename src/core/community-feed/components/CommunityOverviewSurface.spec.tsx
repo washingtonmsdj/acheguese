@@ -11,9 +11,9 @@ vi.mock("@/app/config/launchScope", async (importOriginal) => {
     await importOriginal<typeof import("@/app/config/launchScope")>();
   return {
     ...actual,
-    isLaunchSurfaceEnabled: (surface: Parameters<
-      typeof actual.isLaunchSurfaceEnabled
-    >[0]) =>
+    isLaunchSurfaceEnabled: (
+      surface: Parameters<typeof actual.isLaunchSurfaceEnabled>[0],
+    ) =>
       launchScopeControl.allEnabled
         ? true
         : actual.isLaunchSurfaceEnabled(surface),
@@ -69,7 +69,7 @@ vi.mock("@/core/session", () => ({
 }));
 
 describe("CommunityOverviewSurface navigation", () => {
-  it("keeps the primary mobile controls aligned with one typography contract", () => {
+  it("keeps the other parts of the neighborhood behind one readable menu", () => {
     const { container } = render(
       <MemoryRouter>
         <CommunityOverviewSurface
@@ -84,31 +84,23 @@ describe("CommunityOverviewSurface navigation", () => {
       </MemoryRouter>,
     );
 
-    const mobileNavigation = container.querySelector(
-      '[data-community-mobile-primary-nav="true"]',
+    expect(
+      container.querySelector('[data-community-sections-menu="true"]'),
+    ).toBeNull();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Outras partes do bairro" }),
     );
-    expect(mobileNavigation).not.toBeNull();
+    const menu = container.querySelector(
+      '[data-community-sections-menu="true"]',
+    );
 
     // Launch scope atual: feed (sem surface), empresas (active) e mapa
-    // (capacidade horizontal active) sao os itens primarios habilitados;
-    // servicos/classificados/gastronomia seguem paused e fora da nav.
+    // (capacidade horizontal active); os demais seguem paused e fora do menu.
     for (const key of ["feed", "business", "map"]) {
-      const item = mobileNavigation?.querySelector(
-        `[data-community-nav-item="${key}"]`,
-      );
+      const item = menu?.querySelector(`[data-community-nav-item="${key}"]`);
       expect(item).not.toBeNull();
-      expect(item?.className).toContain("flex-col");
-      expect(item?.className).toContain("overflow-hidden");
-      expect(item?.className).toContain("text-[0.625rem]");
-      expect(item?.className).toContain("min-[360px]:text-[0.6875rem]");
-      expect(item?.className).toContain("font-semibold");
-      expect(item?.querySelector("svg")?.classList.contains("shrink-0")).toBe(
-        true,
-      );
-      expect(item?.querySelector("span")?.className).toContain(
-        "whitespace-nowrap",
-      );
-      expect(item?.querySelector("span")?.className).not.toContain("truncate");
+      expect(item?.className).toContain("min-h-12");
+      expect(item?.className).toContain("text-base");
     }
   });
 
@@ -140,18 +132,13 @@ describe("CommunityOverviewSurface navigation", () => {
       primary.getByRole("textbox", { name: /criar publicação em pituba/i }),
     ).toBeVisible();
 
-    expect(primary.getByRole("button", { name: "Posts" })).toHaveAttribute(
+    expect(primary.getByRole("button", { name: "Mural" })).toHaveAttribute(
       "aria-pressed",
       "true",
     );
     expect(
-      primary.getByRole("group", { name: "Ordenação dos posts" }),
-    ).toBeVisible();
-    expect(
-      within(
-        primary.getByRole("group", { name: "Ordenação dos posts" }),
-      ).getByRole("button", { name: "Melhores" }),
-    ).toHaveAttribute("aria-pressed", "true");
+      primary.getByRole("combobox", { name: "Ordenar publicações" }),
+    ).toHaveValue("popular");
     expect(
       container.querySelector('[data-community-feed-discovery="true"]'),
     ).toBeNull();
@@ -185,7 +172,7 @@ describe("CommunityOverviewSurface navigation", () => {
     ).toHaveAttribute("href", "/comunidade/ba/salvador/pituba/grupos");
     expect(onViewChange).not.toHaveBeenCalled();
 
-    fireEvent.click(primary.getByRole("button", { name: "Discussões" }));
+    fireEvent.click(primary.getByRole("button", { name: "Conversas" }));
     expect(
       container.querySelector(
         '[data-community-feed-context-panel="discussions"]',
@@ -200,11 +187,7 @@ describe("CommunityOverviewSurface navigation", () => {
   it("uses posts, groups and discussions as contextual feed tabs instead of route destinations", () => {
     const onViewChange = vi.fn();
     const { container } = render(
-      <MemoryRouter
-        initialEntries={[
-          "/comunidade/ba/salvador/pituba",
-        ]}
-      >
+      <MemoryRouter initialEntries={["/comunidade/ba/salvador/pituba"]}>
         <CommunityOverviewSurface
           territoryName="Pituba"
           territoryFilter={{
@@ -224,7 +207,7 @@ describe("CommunityOverviewSurface navigation", () => {
     expect(primaryContent).not.toBeNull();
     const primary = within(primaryContent as HTMLElement);
 
-    expect(primary.getByRole("button", { name: "Posts" })).toHaveAttribute(
+    expect(primary.getByRole("button", { name: "Mural" })).toHaveAttribute(
       "aria-controls",
       "community-feed-context-panel",
     );
@@ -234,7 +217,7 @@ describe("CommunityOverviewSurface navigation", () => {
       "aria-controls",
       "community-feed-context-panel",
     );
-    expect(primary.getByRole("button", { name: "Discussões" })).toHaveAttribute(
+    expect(primary.getByRole("button", { name: "Conversas" })).toHaveAttribute(
       "aria-controls",
       "community-feed-context-panel",
     );
@@ -249,8 +232,8 @@ describe("CommunityOverviewSurface navigation", () => {
     ).toBeVisible();
     expect(onViewChange).not.toHaveBeenCalled();
 
-    fireEvent.click(primary.getByRole("button", { name: "Discussões" }));
-    expect(primary.getByRole("button", { name: "Discussões" })).toHaveAttribute(
+    fireEvent.click(primary.getByRole("button", { name: "Conversas" }));
+    expect(primary.getByRole("button", { name: "Conversas" })).toHaveAttribute(
       "aria-pressed",
       "true",
     );
@@ -278,23 +261,15 @@ describe("CommunityOverviewSurface navigation", () => {
     );
 
     // Secoes habilitadas no launch scope atual vivem na nav primaria.
-    const mobileNavigation = container.querySelector(
-      '[data-community-mobile-primary-nav="true"]',
+    fireEvent.click(
+      screen.getByRole("button", { name: "Outras partes do bairro" }),
     );
-    expect(mobileNavigation).not.toBeNull();
     expect(
-      within(mobileNavigation as HTMLElement).getByRole("link", {
-        name: "Mapa",
-      }),
+      container.querySelector('[data-community-nav-item="business"]'),
+    ).not.toBeNull();
+    expect(
+      container.querySelector('[data-community-nav-item="map"]'),
     ).toHaveAttribute("href", "/mapa");
-
-    // Sem secao secundaria habilitada, nao existe gatilho nem menu vazio.
-    expect(
-      document.querySelector('[data-community-sections-trigger="true"]'),
-    ).toBeNull();
-    expect(
-      document.querySelector('[data-community-sections-menu="true"]'),
-    ).toBeNull();
 
     // Modulos paused nao aparecem como item de navegacao em nenhuma faixa.
     for (const key of [
@@ -362,9 +337,7 @@ describe("CommunityOverviewSurface navigation", () => {
   it("shows the real-data business preview without fixture fallback", () => {
     render(
       <MemoryRouter
-        initialEntries={[
-          "/comunidade/ba/salvador/pituba?view=business",
-        ]}
+        initialEntries={["/comunidade/ba/salvador/pituba?view=business"]}
       >
         <CommunityOverviewSurface
           territoryName="Pituba"
@@ -389,6 +362,41 @@ describe("CommunityOverviewSurface navigation", () => {
       screen.getByRole("link", { name: /ver todas as empresas/i }),
     ).toHaveAttribute("href", "/empresas");
     expect(screen.queryByRole("button", { name: /^grupos$/i })).toBeNull();
-    expect(screen.queryByRole("button", { name: /^discussões$/i })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^conversas$/i })).toBeNull();
+  });
+
+  it("gives members the same tabs, switching the page view", () => {
+    const onViewChange = vi.fn();
+    render(
+      <MemoryRouter>
+        <CommunityOverviewSurface
+          territoryName="Pituba"
+          territoryFilter={{
+            scope: "location",
+            location_id: "location-pituba",
+          }}
+          onRequireLogin={vi.fn()}
+          loginHref="/login"
+          mode="member"
+          activeView="feed"
+          onViewChange={onViewChange}
+        >
+          <div>mural do morador</div>
+        </CommunityOverviewSurface>
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByText("mural do morador")).toBeVisible();
+    const tabs = within(
+      screen.getByRole("group", { name: "Partes da comunidade" }),
+    );
+    expect(tabs.getByRole("button", { name: "Mural" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    fireEvent.click(tabs.getByRole("button", { name: "Grupos" }));
+    expect(onViewChange).toHaveBeenLastCalledWith("groups");
+    fireEvent.click(tabs.getByRole("button", { name: "Conversas" }));
+    expect(onViewChange).toHaveBeenLastCalledWith("discussions");
   });
 });

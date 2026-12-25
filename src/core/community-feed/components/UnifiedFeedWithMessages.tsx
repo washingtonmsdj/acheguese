@@ -146,13 +146,13 @@ const UnifiedFeedWithMessages = React.forwardRef<
 
     return (
       <>
-        <div className="space-y-5">
+        <div>
           {sortedPosts.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-border/60 bg-card px-4 py-10 text-center">
-              <p className="text-sm font-semibold text-foreground">
+              <p className="text-base font-semibold text-foreground">
                 {COMMUNITY_FEED_COPY.emptyStateTitle}
               </p>
-              <p className="mt-1 text-xs text-muted-foreground">
+              <p className="mt-1 text-sm text-muted-foreground">
                 {COMMUNITY_FEED_COPY.emptyStateDescription}
               </p>
             </div>
@@ -160,7 +160,9 @@ const UnifiedFeedWithMessages = React.forwardRef<
             sortedPosts.map((post) => (
               <div
                 key={`${post.type}-${post.id}`}
-                className="[content-visibility:auto] [contain-intrinsic-size:0_520px]"
+                // content-visibility recorta o que sai da caixa: a margem negativa deixa
+                // a foto do post ir de borda a borda no celular.
+                className="-mx-4 px-4 [contain-intrinsic-size:0_320px] [content-visibility:auto] sm:mx-0 sm:px-0"
                 data-feed-post-id={post.id}
               >
                 <UnifiedPostCard

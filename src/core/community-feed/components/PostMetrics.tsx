@@ -14,7 +14,7 @@ import { INLINE_STYLES } from "@/core/community-feed/styles/communityDesignSyste
  * Agora são clicáveis e funcionam como botões de ação
  *
  * Design System:
- * - Texto em cinza claro (#A0AEC0)
+ * - Texto em cor de apoio do tema
  * - Hover com destaque
  *
  * Performance:
@@ -55,18 +55,23 @@ export const PostMetrics = memo(function PostMetrics({
   return (
     <div className="flex items-center justify-between w-full">
       {/* Métricas clicáveis à esquerda */}
-      <div className="flex items-center gap-4 text-sm">
+      <div className="flex items-center gap-1 text-sm">
         {/* Curtidas */}
         <button
           onClick={onLike}
           disabled={disabled}
-          className={`flex items-center gap-1.5 hover:text-red-500 transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${
-            isLiked ? "text-red-500" : ""
+          className={`-ml-2 flex min-h-11 min-w-11 items-center gap-1.5 px-2 hover:text-destructive transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${
+            isLiked ? "text-destructive" : ""
           }`}
           style={!isLiked ? INLINE_STYLES.textSecondary : undefined}
-          title="Curtir este post"
+          aria-label={
+            isLiked
+              ? `Remover curtida. ${likesCount} curtidas`
+              : `Curtir. ${likesCount} curtidas`
+          }
+          aria-pressed={isLiked}
         >
-          <Heart className={`h-4 w-4 ${isLiked ? "fill-current" : ""}`} />
+          <Heart className={`h-5 w-5 ${isLiked ? "fill-current" : ""}`} />
           {likesCount > 0 ? (
             <span className="font-medium">{likesCount}</span>
           ) : (
@@ -78,29 +83,15 @@ export const PostMetrics = memo(function PostMetrics({
         <button
           onClick={onComment}
           disabled={disabled}
-          className="flex items-center gap-1.5 hover:text-blue-400 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+          className="flex min-h-11 min-w-11 items-center gap-1.5 px-2 hover:text-foreground transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
           style={INLINE_STYLES.textSecondary}
-          title="Comentar neste post"
+          aria-label={`Comentar. ${commentsCount} comentários`}
         >
-          <MessageSquare className="h-4 w-4" />
+          <MessageSquare className="h-5 w-5" />
           {commentsCount > 0 ? (
             <span className="font-medium">{commentsCount}</span>
           ) : (
             <span className="text-sm">Comentar</span>
-          )}
-        </button>
-
-        {/* Repostar */}
-        <button
-          onClick={onShare}
-          disabled={disabled}
-          className="flex items-center gap-1.5 hover:text-green-400 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-          style={INLINE_STYLES.textSecondary}
-          title="Repostar no seu feed"
-        >
-          <Share2 className="h-4 w-4" />
-          {sharesCount > 0 && (
-            <span className="font-medium">{sharesCount}</span>
           )}
         </button>
 
@@ -111,7 +102,7 @@ export const PostMetrics = memo(function PostMetrics({
             style={INLINE_STYLES.textSecondary}
             title="Confirmações da comunidade"
           >
-            <CheckCircle className="h-4 w-4" />
+            <CheckCircle className="h-5 w-5" />
             <span className="font-medium">{confirmationsCount}</span>
           </div>
         )}
@@ -126,32 +117,33 @@ export const PostMetrics = memo(function PostMetrics({
         <button
           onClick={onShare}
           disabled={disabled}
-          className="p-2 rounded-lg hover:bg-white/5 transition-colors hover:text-blue-400 disabled:opacity-50 disabled:cursor-not-allowed"
-          title="Compartilhar por mensagem"
+          className="flex h-11 w-11 items-center justify-center rounded-full hover:bg-muted transition-colors hover:text-foreground disabled:opacity-50 disabled:cursor-not-allowed"
+          aria-label="Compartilhar"
         >
-          <Send className="h-4 w-4" />
+          <Share2 className="h-5 w-5" />
         </button>
 
         {/* Salvar */}
         <button
           onClick={onSave}
           disabled={disabled}
-          className={`p-2 rounded-lg hover:bg-white/5 transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${
+          className={`flex h-11 w-11 items-center justify-center rounded-full hover:bg-muted transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${
             isSaved ? "text-primary" : ""
           }`}
-          title={isSaved ? "Remover dos salvos" : "Salvar para depois"}
+          aria-label={isSaved ? "Remover dos salvos" : "Salvar para depois"}
+          aria-pressed={isSaved}
         >
-          <Bookmark className={`h-4 w-4 ${isSaved ? "fill-current" : ""}`} />
+          <Bookmark className={`h-5 w-5 ${isSaved ? "fill-current" : ""}`} />
         </button>
 
         {/* Denunciar */}
         <button
           onClick={onReport}
           disabled={disabled}
-          className="p-2 rounded-lg hover:bg-white/5 hover:text-destructive transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-          title="Denunciar conteúdo inadequado"
+          className="flex h-11 w-11 items-center justify-center rounded-full hover:bg-muted hover:text-destructive transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+          aria-label="Denunciar"
         >
-          <Flag className="h-4 w-4" />
+          <Flag className="h-5 w-5" />
         </button>
       </div>
     </div>

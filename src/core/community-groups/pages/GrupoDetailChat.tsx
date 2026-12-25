@@ -223,7 +223,7 @@ export function GrupoDetailChat({
     if (message.message_type === "audio" && message.media_url) {
       return (
         <div className={cn("max-w-full rounded-2xl px-2.5 py-1.5", bubbleClass)}>
-          <p className="mb-1.5 text-[11px] text-muted-foreground">
+          <p className="mb-1.5 text-sm text-muted-foreground">
             {message.content || "Mensagem de áudio"}
           </p>
           <audio controls preload="none" className="w-full max-w-[250px]">
@@ -233,7 +233,7 @@ export function GrupoDetailChat({
             />
           </audio>
           {message.audio_duration_seconds ? (
-            <p className="mt-1 text-[10px] text-muted-foreground">
+            <p className="mt-1 text-sm text-muted-foreground">
               {message.audio_duration_seconds}s
             </p>
           ) : null}
@@ -250,10 +250,10 @@ export function GrupoDetailChat({
       >
         {message.metadata?.reply_to_message_id ? (
           <div className="mb-1 rounded-lg border border-border bg-background/70 px-2 py-1">
-            <p className="text-[10px] text-primary">
+            <p className="text-sm text-primary">
               Resposta para {repliedMessage?.profile?.name || "mensagem"}
             </p>
-            <p className="line-clamp-2 text-[10px] text-muted-foreground">
+            <p className="line-clamp-2 text-sm text-muted-foreground">
               {repliedMessage?.content || "Mensagem anterior"}
             </p>
           </div>
@@ -285,7 +285,7 @@ export function GrupoDetailChat({
               aria-hidden="true"
             />
             <p className="text-sm text-muted-foreground">Nenhuma mensagem ainda</p>
-            <p className="mt-1 text-xs text-muted-foreground">
+            <p className="mt-1 text-sm text-muted-foreground">
               Seja o primeiro a dizer olá!
             </p>
           </div>
@@ -313,7 +313,7 @@ export function GrupoDetailChat({
               {showAvatar ? (
                 <Avatar className="mt-0.5 h-7 w-7 shrink-0">
                   <AvatarImage src={message.profile?.avatar_url || ""} />
-                  <AvatarFallback className="bg-primary/10 text-[10px] text-primary">
+                  <AvatarFallback className="bg-primary/10 text-sm text-primary">
                     {getInitials(message.profile?.name)}
                   </AvatarFallback>
                 </Avatar>
@@ -330,7 +330,7 @@ export function GrupoDetailChat({
                 {showAvatar ? (
                   <p
                     className={cn(
-                      "mb-0.5 text-[9px] text-muted-foreground",
+                      "mb-0.5 text-sm text-muted-foreground",
                       isOwn && "text-right",
                     )}
                   >
@@ -397,7 +397,7 @@ export function GrupoDetailChat({
                       }
                       aria-pressed={Boolean(message.is_liked)}
                       className={cn(
-                        "inline-flex min-h-7 min-w-7 items-center gap-1 rounded-full px-1.5 text-[10px] transition-colors disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                        "inline-flex min-h-7 min-w-7 items-center gap-1 rounded-full px-1.5 text-sm transition-colors disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                         message.is_liked
                           ? "bg-primary/10 text-primary"
                           : "text-muted-foreground hover:bg-muted hover:text-foreground",
@@ -417,7 +417,7 @@ export function GrupoDetailChat({
                   ) : null}
                   <p
                     className={cn(
-                      "min-w-0 truncate text-[9px] text-muted-foreground",
+                      "min-w-0 truncate text-sm text-muted-foreground",
                       isOwn && "text-right",
                     )}
                   >
@@ -440,17 +440,17 @@ export function GrupoDetailChat({
               <div className="min-w-0">
                 {editingMessageId ? (
                   <>
-                    <p className="text-[10px] text-warning">Editando mensagem</p>
-                    <p className="truncate text-xs text-muted-foreground">
+                    <p className="text-sm text-warning">Editando mensagem</p>
+                    <p className="truncate text-sm text-muted-foreground">
                       Altere o texto e envie para salvar
                     </p>
                   </>
                 ) : (
                   <>
-                    <p className="text-[10px] text-primary">
+                    <p className="text-sm text-primary">
                       Respondendo {replyTo?.profile?.name || "Usuário"}
                     </p>
-                    <p className="truncate text-xs text-muted-foreground">
+                    <p className="truncate text-sm text-muted-foreground">
                       {replyTo?.content || "Mensagem"}
                     </p>
                   </>
@@ -462,7 +462,7 @@ export function GrupoDetailChat({
                   resetComposerContext();
                   setText("");
                 }}
-                className="text-[10px] text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="text-sm text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 Cancelar
               </button>
@@ -475,13 +475,13 @@ export function GrupoDetailChat({
               value={text}
               onChange={(event) => setText(event.target.value)}
               onKeyDown={handleKeyDown}
-              placeholder="Digite mensagem..."
+              placeholder="Mensagem"
               rows={1}
               inputMode="text"
               enterKeyHint="send"
               autoCapitalize="sentences"
               autoCorrect="on"
-              className="min-h-[38px] max-h-[92px] w-full min-w-0 resize-none overflow-y-auto rounded-xl border border-input bg-background px-3 py-2 text-[14px] leading-5 text-foreground placeholder:text-[12px] placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+              className="min-h-11 max-h-28 w-full min-w-0 resize-none overflow-y-auto rounded-[1.375rem] border-0 bg-muted px-4 py-2.5 text-base leading-6 text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
               disabled={sending || !canPost}
               aria-label="Mensagem para o grupo"
             />
@@ -489,7 +489,7 @@ export function GrupoDetailChat({
               type="button"
               onClick={() => void handleSend()}
               disabled={!text.trim() || sending || !canPost}
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-10 sm:w-10"
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               aria-label={editingMessageId ? "Salvar mensagem" : "Enviar mensagem"}
             >
               {sending ? (
@@ -503,7 +503,7 @@ export function GrupoDetailChat({
           </div>
 
           {!canPost ? (
-            <p className="mt-2 text-xs text-warning">
+            <p className="mt-2 text-sm text-warning">
               Este grupo permite postagem apenas para o papel configurado na
               governança.
             </p>
@@ -572,16 +572,16 @@ function MessageActionsMenu({
         align={align}
         className="w-44 border-border bg-popover text-popover-foreground"
       >
-        <DropdownMenuItem onClick={() => onReply(message)} className="gap-2 text-xs">
+        <DropdownMenuItem onClick={() => onReply(message)} className="gap-2 text-sm">
           <Reply className="h-3.5 w-3.5" aria-hidden="true" />
           Responder
         </DropdownMenuItem>
-        <DropdownMenuItem onClick={() => onCopy(message)} className="gap-2 text-xs">
+        <DropdownMenuItem onClick={() => onCopy(message)} className="gap-2 text-sm">
           <Copy className="h-3.5 w-3.5" aria-hidden="true" />
           {copied ? "Copiado" : "Copiar"}
         </DropdownMenuItem>
         {canEdit ? (
-          <DropdownMenuItem onClick={() => onEdit(message)} className="gap-2 text-xs">
+          <DropdownMenuItem onClick={() => onEdit(message)} className="gap-2 text-sm">
             <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
             Editar
           </DropdownMenuItem>
@@ -590,7 +590,7 @@ function MessageActionsMenu({
           <DropdownMenuItem
             onClick={() => onReport(message.id)}
             disabled={reportPending}
-            className="gap-2 text-xs"
+            className="gap-2 text-sm"
           >
             <Flag className="h-3.5 w-3.5" aria-hidden="true" />
             Denunciar
@@ -601,7 +601,7 @@ function MessageActionsMenu({
             <DropdownMenuSeparator className="bg-border" />
             <DropdownMenuItem
               onClick={() => onDelete(message.id)}
-              className="gap-2 text-xs text-destructive focus:text-destructive"
+              className="gap-2 text-sm text-destructive focus:text-destructive"
             >
               <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
               Remover

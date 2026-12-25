@@ -1,5 +1,4 @@
 import React, { memo } from "react";
-import { Badge } from "@/shared/components/ui/badge";
 import { MapPin, Clock3 } from "lucide-react";
 import { COMMUNITY_POST_CARD_COPY } from "@/core/community-feed/utils/communityCopy";
 import {
@@ -70,6 +69,7 @@ export const PostContent = memo<PostContentProps>(
     const civicTypeConfig = civicType
       ? civicTypeConfigMap.get(civicType)
       : undefined;
+    const ProblemIcon = civicTypeConfig?.icon;
     const statusConfig = status ? statusConfigMap.get(status) : undefined;
     const urgencyConfig = urgency ? urgencyConfigMap.get(urgency) : undefined;
     const opportunityPayload =
@@ -79,53 +79,35 @@ export const PostContent = memo<PostContentProps>(
 
     return (
       <>
-        {(postType as string) === "civic_report" && civicTypeConfig && (
-          <div
-            className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg mb-3"
-            style={{
-              backgroundColor: `${civicTypeConfig.color}20`,
-              border: `1px solid ${civicTypeConfig.color}40`,
-            }}
-          >
-            {(() => {
-              const ProblemIcon = civicTypeConfig.icon;
-              return (
-                <ProblemIcon
-                  className="w-4 h-4"
-                  style={{ color: civicTypeConfig.color }}
-                />
-              );
-            })()}
-            <span
-              className="text-sm font-medium"
-              style={{ color: civicTypeConfig.color }}
-            >
-              {civicTypeConfig.label}
-            </span>
-          </div>
-        )}
-
         {opportunityPayload && (
-          <div className="mb-4 rounded-xl border border-emerald-500/30 bg-emerald-500/8 p-4">
-            <p className="text-xs uppercase tracking-[0.14em] text-emerald-200/80">
+          <div className="mb-3 rounded-xl bg-muted p-4">
+            <p className="text-sm font-semibold text-muted-foreground">
               {COMMUNITY_POST_CARD_COPY.territoryOpportunityLabel}
             </p>
-            <p className="mt-2 text-base font-semibold text-emerald-100">
+            <p className="mt-1 text-base font-semibold text-foreground">
               {opportunityPayload.headline ?? displayContent}
             </p>
-            <div className="mt-2 space-y-1.5 text-sm text-emerald-100/85">
+            <div className="mt-2 space-y-1.5 text-sm text-foreground">
               <p className="flex items-center gap-2">
-                <MapPin className="h-4 w-4 text-emerald-300" />
+                <MapPin
+                  className="h-4 w-4 shrink-0 text-muted-foreground"
+                  aria-hidden="true"
+                />
                 {opportunityPayload.territory_name ||
                   COMMUNITY_POST_CARD_COPY.localTerritoryFallback}
               </p>
               <p className="flex items-center gap-2">
-                <Clock3 className="h-4 w-4 text-emerald-300" />
-                {getOpportunityTypeLabel(opportunityPayload.type)} -{" "}
-                {getOpportunityUrgencyLabel(opportunityPayload.urgency)}
+                <Clock3
+                  className="h-4 w-4 shrink-0 text-muted-foreground"
+                  aria-hidden="true"
+                />
+                {getOpportunityTypeLabel(opportunityPayload.type)}, urgência{" "}
+                {getOpportunityUrgencyLabel(
+                  opportunityPayload.urgency,
+                ).toLowerCase()}
               </p>
               {opportunityPayload.availability_notes && (
-                <p className="text-xs text-emerald-100/70">
+                <p className="text-muted-foreground">
                   {COMMUNITY_POST_CARD_COPY.availabilityPrefix}{" "}
                   {opportunityPayload.availability_notes}
                 </p>
@@ -134,16 +116,49 @@ export const PostContent = memo<PostContentProps>(
           </div>
         )}
 
-        <p className="mb-4 whitespace-pre-wrap break-words text-[15px] leading-7 text-white/82">
+        <p className="whitespace-pre-wrap break-words text-base leading-6 text-foreground">
           {displayContent}
         </p>
 
+        {(postType as string) === "civic_report" &&
+          (civicTypeConfig || statusConfig || urgencyConfig) && (
+            <p className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
+              {ProblemIcon && civicTypeConfig ? (
+                <span className="inline-flex items-center gap-1.5 text-foreground">
+                  <ProblemIcon className="h-4 w-4" aria-hidden="true" />
+                  {civicTypeConfig.label}
+                </span>
+              ) : null}
+              {/* A cor é só o ponto: o texto fica na cor de leitura do tema. */}
+              {statusConfig ? (
+                <span className="inline-flex items-center gap-1.5">
+                  <span
+                    aria-hidden="true"
+                    className="h-2 w-2 rounded-full"
+                    style={{ backgroundColor: statusConfig.color }}
+                  />
+                  {statusConfig.label}
+                </span>
+              ) : null}
+              {urgencyConfig ? (
+                <span className="inline-flex items-center gap-1.5">
+                  <span
+                    aria-hidden="true"
+                    className="h-2 w-2 rounded-full"
+                    style={{ backgroundColor: urgencyConfig.color }}
+                  />
+                  {COMMUNITY_POST_CARD_COPY.urgencyPrefix} {urgencyConfig.label}
+                </span>
+              ) : null}
+            </p>
+          )}
+
         {resolvedImage && (
-          <div className="mb-4 overflow-hidden rounded-xl border border-white/10 bg-black/20">
+          <div className="-mx-4 mt-2.5 overflow-hidden bg-muted sm:mx-0 sm:rounded-2xl">
             <img
               src={resolvedImage}
               alt={`Imagem anexada ao post: ${displayContent.substring(0, 100)}${displayContent.length > 100 ? "..." : ""}`}
-              className="aspect-[4/5] max-h-[680px] w-full object-cover sm:aspect-[1/1]"
+              className="aspect-[6/5] w-full object-cover sm:aspect-[4/3]"
               loading="lazy"
               decoding="async"
               width={1280}
@@ -152,37 +167,9 @@ export const PostContent = memo<PostContentProps>(
           </div>
         )}
 
-        {(postType as string) === "civic_report" &&
-          (statusConfig || urgencyConfig) && (
-            <div className="flex items-center gap-2 mb-3">
-              {statusConfig && (
-                <Badge
-                  className="border-0 text-xs"
-                  style={{
-                    backgroundColor: `${statusConfig.color}20`,
-                    color: statusConfig.color,
-                  }}
-                >
-                  {statusConfig.label}
-                </Badge>
-              )}
-              {urgencyConfig && (
-                <Badge
-                  className="border-0 text-xs"
-                  style={{
-                    backgroundColor: `${urgencyConfig.color}20`,
-                    color: urgencyConfig.color,
-                  }}
-                >
-                  {COMMUNITY_POST_CARD_COPY.urgencyPrefix} {urgencyConfig.label}
-                </Badge>
-              )}
-            </div>
-          )}
-
         {tags && tags.length > 0 && (
           <div
-            className="flex flex-wrap gap-1 mt-3"
+            className="-mb-2 mt-1 flex flex-wrap gap-x-4"
             role="list"
             aria-label="Tags do post"
           >
@@ -193,7 +180,7 @@ export const PostContent = memo<PostContentProps>(
                   e.stopPropagation();
                   onTagClick?.(tag);
                 }}
-                className="text-xs px-2 py-1 rounded-full bg-gray-800/50 text-gray-300 hover:bg-gray-700/50 transition-colors"
+                className="min-h-11 text-sm font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 aria-label={`${COMMUNITY_POST_CARD_COPY.postTagFilterAriaPrefix} ${tag}`}
                 role="listitem"
               >

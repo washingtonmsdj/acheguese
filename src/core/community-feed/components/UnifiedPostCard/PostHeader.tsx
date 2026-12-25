@@ -1,5 +1,6 @@
-import React from "react";
-import { memo } from "react";
+import React, { memo } from "react";
+import { Flag, MoreHorizontal, Send, Shield } from "lucide-react";
+
 import {
   Avatar,
   AvatarFallback,
@@ -12,8 +13,9 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/shared/components/ui/dropdown-menu";
-import { MapPin, Clock, Shield, MoreHorizontal, Flag } from "lucide-react";
-import { INLINE_STYLES } from "@/core/community/components/styles/communityDesignSystem";
+
+import { getAvatarTint } from "@/core/community-feed/utils/postPresentation";
+
 interface PostHeaderProps {
   authorProfileId: string;
   authorName: string;
@@ -24,20 +26,21 @@ interface PostHeaderProps {
   relativeTime: string;
   createdAt: string;
   isOwnPost: boolean;
+  /** Tipo da publicação, antes do bairro. */
+  typeTag?: React.ReactNode;
+  /** Selo do assunto sobre a foto. */
+  seal?: React.ReactNode;
+  /** Alcance da publicação, depois do tempo. */
+  reachTag?: React.ReactNode;
   onEdit?: () => void;
   onDelete?: () => void;
   onReport?: () => void;
+  onSendMessage?: () => void;
 }
 
-/**
- * Header do card de post com informações do autor
- * Inclui avatar, name, localização, timestamp e menu de opções
- *
- * @component
- */
+/** Quem publicou; embaixo, o que é, de onde e quando. */
 export const PostHeader = memo<PostHeaderProps>(
   ({
-    authorProfileId,
     authorName,
     authorAvatar,
     authorInitials,
@@ -46,106 +49,114 @@ export const PostHeader = memo<PostHeaderProps>(
     relativeTime,
     createdAt,
     isOwnPost,
+    typeTag,
+    seal,
+    reachTag,
     onEdit,
     onDelete,
     onReport,
+    onSendMessage,
   }) => {
-    return (
-      <div className="flex items-start gap-3">
-        <Avatar
-          className="h-10 w-10 border-2"
-          style={{ borderColor: "rgba(255, 107, 53, 0.3)" }}
-        >
-          <AvatarImage
-            src={authorAvatar}
-            alt=""
-          />
-          <AvatarFallback
-            className="text-sm font-semibold"
-            style={{
-              background: "linear-gradient(135deg, #FF6B35 0%, #F7931E 100%)",
-              color: "#FFFFFF",
-            }}
-          >
-            {authorInitials}
-          </AvatarFallback>
-        </Avatar>
+    const hasMenu = isOwnPost
+      ? Boolean(onEdit || onDelete)
+      : Boolean(onReport || onSendMessage);
 
-        <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2 mb-1">
-            <span
-              className="font-semibold text-sm"
-              style={INLINE_STYLES.textPrimary}
+    return (
+      <div className="flex min-w-0 items-start gap-3">
+        <span className="relative shrink-0">
+          <Avatar className="h-[2.375rem] w-[2.375rem] ">
+            <AvatarImage src={authorAvatar} alt="" />
+            <AvatarFallback
+              className="community-avatar text-[0.9375rem] font-semibold"
+              data-tint={getAvatarTint(authorName)}
             >
+              {authorInitials}
+            </AvatarFallback>
+          </Avatar>
+          {seal}
+        </span>
+
+        <div className="min-w-0 flex-1">
+          <p className="flex min-w-0 items-center gap-1.5">
+            <span className="truncate text-[0.9375rem] font-medium leading-5 text-foreground">
               {authorName}
             </span>
-            {isVerifiedResident && (
+            {isVerifiedResident ? (
               <Shield
-                className="w-4 h-4 text-blue-400"
+                className="h-4 w-4 shrink-0 text-primary"
                 aria-label="Morador verificado"
                 role="img"
               />
-            )}
-            <div className="flex items-center gap-1">
-              <MapPin
-                className="w-3 h-3"
-                style={{ color: "#9CA3AF" }}
-                aria-hidden="true"
-              />
-              <span className="text-xs truncate" style={{ color: "#9CA3AF" }}>
-                {location}
-              </span>
-            </div>
-          </div>
-
-          <div
-            className="flex items-center gap-2 text-xs"
-            style={{ color: "#9CA3AF" }}
-          >
-            <Clock className="w-3 h-3" aria-hidden="true" />
-            <span>
-              <time dateTime={createdAt}>{relativeTime}</time>
-            </span>
+            ) : null}
+          </p>
+          <div className="mt-0.5 flex min-w-0 items-center text-sm leading-5 text-muted-foreground">
+            {typeTag ? (
+              <span className="mr-2 inline-flex shrink-0">{typeTag}</span>
+            ) : null}
+            <span className="min-w-0 truncate">{location}</span>
+            <span aria-hidden="true">,&nbsp;</span>
+            <time dateTime={createdAt} className="shrink-0">
+              {relativeTime}
+            </time>
+            {reachTag ? (
+              <span className="ml-2 inline-flex shrink-0">{reachTag}</span>
+            ) : null}
           </div>
         </div>
 
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button
-              variant="ghost"
-              size="sm"
-              className="h-8 w-8 p-0"
-              style={{ color: "#9CA3AF" }}
-              aria-label="Mais opções do post"
-            >
-              <MoreHorizontal className="w-4 h-4" aria-hidden="true" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent
-            align="end"
-            className="bg-gray-800 border-gray-700"
-          >
-            {isOwnPost ? (
-              <>
-                {onEdit && (
-                  <DropdownMenuItem onClick={onEdit} className="text-gray-300">
-                    Editar
-                  </DropdownMenuItem>
-                )}
-                {onDelete && (
-                  <DropdownMenuItem onClick={onDelete} className="text-red-400">
-                    Excluir
-                  </DropdownMenuItem>
-                )}
-              </>
-            ) : (
-              <DropdownMenuItem onClick={onReport} className="text-red-400">
-                <Flag className="w-4 h-4 mr-2" aria-hidden="true" />
-                Denunciar
-              </DropdownMenuItem>
-            )}
-          </DropdownMenuContent>
-        </DropdownMenu>
+        {hasMenu ? (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                variant="ghost"
+                className="-mr-2.5 -mt-1 h-11 w-11 shrink-0 rounded-full p-0 text-muted-foreground"
+                aria-label="Mais opções do post"
+              >
+                <MoreHorizontal className="h-5 w-5" aria-hidden="true" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              {isOwnPost ? (
+                <>
+                  {onEdit ? (
+                    <DropdownMenuItem onClick={onEdit} className="min-h-11">
+                      Editar
+                    </DropdownMenuItem>
+                  ) : null}
+                  {onDelete ? (
+                    <DropdownMenuItem
+                      onClick={onDelete}
+                      className="min-h-11 text-destructive"
+                    >
+                      Excluir
+                    </DropdownMenuItem>
+                  ) : null}
+                </>
+              ) : (
+                <>
+                  {onSendMessage ? (
+                    <DropdownMenuItem
+                      onClick={onSendMessage}
+                      className="min-h-11"
+                    >
+                      <Send className="mr-2 h-4 w-4" aria-hidden="true" />
+                      Enviar mensagem
+                    </DropdownMenuItem>
+                  ) : null}
+                  {onReport ? (
+                    <DropdownMenuItem
+                      onClick={onReport}
+                      className="min-h-11 text-destructive"
+                    >
+                      <Flag className="mr-2 h-4 w-4" aria-hidden="true" />
+                      Denunciar
+                    </DropdownMenuItem>
+                  ) : null}
+                </>
+              )}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        ) : null}
       </div>
     );
   },

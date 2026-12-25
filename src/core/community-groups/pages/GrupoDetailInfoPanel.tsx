@@ -170,7 +170,7 @@ export function GrupoDetailInfoPanel({
           {capabilityItems.map((item) => (
             <span
               key={item.label}
-              className="inline-flex items-center gap-1 rounded-full bg-muted px-2.5 py-1 text-xs text-muted-foreground"
+              className="inline-flex items-center gap-1 rounded-full bg-muted px-2.5 py-1 text-sm text-muted-foreground"
             >
               <item.icon className="h-3 w-3 text-primary" aria-hidden="true" />
               {item.label}
@@ -221,7 +221,7 @@ export function GrupoDetailInfoPanel({
         />
         <div className="flex items-center justify-between gap-3 py-2">
           <span className="text-sm text-muted-foreground">Membros</span>
-          <span className="flex min-w-0 items-center gap-1 text-right text-xs text-foreground sm:text-sm">
+          <span className="flex min-w-0 items-center gap-1 text-right text-sm text-foreground sm:text-sm">
             {group.member_visibility === "hidden" ? (
               <EyeOff className="h-3 w-3" aria-hidden="true" />
             ) : null}
@@ -289,7 +289,7 @@ export function GrupoDetailInfoPanel({
               key={`${rule}-${index}`}
               className="flex gap-2 text-sm leading-relaxed text-foreground/85"
             >
-              <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-[11px] text-primary">
+              <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-sm text-primary">
                 {index + 1}
               </span>
               <span>{rule}</span>
@@ -315,7 +315,7 @@ function Metric({
       <p className={cn("text-2xl font-bold", tone === "info" ? "text-info" : "text-primary")}>
         {value}
       </p>
-      <p className="text-xs text-muted-foreground">{label}</p>
+      <p className="text-sm text-muted-foreground">{label}</p>
     </div>
   );
 }
@@ -335,7 +335,7 @@ function InfoRow({
       <span
         className={cn(
           "text-foreground",
-          compact ? "min-w-0 text-right text-xs sm:text-sm" : "text-sm",
+          compact ? "min-w-0 text-right text-sm sm:text-sm" : "text-sm",
         )}
       >
         {value}
@@ -383,7 +383,7 @@ function ModerationReports({
       <div className="rounded-xl border border-border bg-muted/30 p-3">
         <div className="mb-2 flex items-center justify-between gap-2">
           <p className="text-sm font-semibold text-foreground">Denúncias recentes</p>
-          <span className="text-xs text-muted-foreground">
+          <span className="text-sm text-muted-foreground">
             {messageReports.length} no total
           </span>
         </div>
@@ -396,7 +396,7 @@ function ModerationReports({
               onClick={() => onFilterChange(filter.key)}
               aria-pressed={reportFilter === filter.key}
               className={cn(
-                "shrink-0 rounded-full border px-2.5 py-1 text-[10px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                "shrink-0 rounded-full border px-2.5 py-1 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 reportFilter === filter.key
                   ? "border-primary/40 bg-primary/10 text-primary"
                   : "border-border bg-background text-muted-foreground hover:text-foreground",
@@ -417,18 +417,18 @@ function ModerationReports({
               )}
             >
               <div className="flex items-center justify-between gap-2">
-                <p className="truncate text-xs text-foreground">{report.reason}</p>
-                <span className="shrink-0 text-[10px] uppercase text-warning">
+                <p className="truncate text-sm text-foreground">{report.reason}</p>
+                <span className="shrink-0 text-sm uppercase text-warning">
                   {REPORT_STATUS_LABELS[report.status] || report.status}
                 </span>
               </div>
-              <p className="mt-1 text-[10px] text-muted-foreground">
+              <p className="mt-1 text-sm text-muted-foreground">
                 {new Date(report.created_at).toLocaleString("pt-BR")}
               </p>
               <button
                 type="button"
                 onClick={() => onSelectReport(report.id)}
-                className="mt-1 text-[10px] text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="mt-1 text-sm text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 Ver detalhe
               </button>
@@ -451,7 +451,7 @@ function ModerationReports({
             </div>
           ))}
           {filteredReports.length === 0 ? (
-            <p className="text-xs text-muted-foreground">Sem denúncias no momento.</p>
+            <p className="text-sm text-muted-foreground">Sem denúncias no momento.</p>
           ) : null}
         </div>
 
@@ -482,7 +482,7 @@ function ReportAction({
       type="button"
       onClick={onClick}
       className={cn(
-        "rounded-full border px-2 py-0.5 text-[10px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        "rounded-full border px-2 py-0.5 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
         className,
       )}
     >
@@ -494,54 +494,54 @@ function ReportAction({
 function ReportDetail({ report }: { report: GroupMessageReportItem }) {
   return (
     <div className="mt-3 rounded-lg border border-border bg-background p-3">
-      <div className="mb-1 flex items-center gap-2 text-xs text-muted-foreground">
+      <div className="mb-1 flex items-center gap-2 text-sm text-muted-foreground">
         <Filter className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
         Detalhe da denúncia
       </div>
-      <p className="text-xs text-foreground">{report.reason}</p>
-      <p className="mt-1 text-[11px] text-muted-foreground">
+      <p className="text-sm text-foreground">{report.reason}</p>
+      <p className="mt-1 text-sm text-muted-foreground">
         ID da mensagem: {report.message_id}
       </p>
-      <p className="text-[11px] text-muted-foreground">
+      <p className="text-sm text-muted-foreground">
         Criada em {new Date(report.created_at).toLocaleString("pt-BR")}
       </p>
       {report.details ? (
-        <p className="mt-1 text-[11px] text-foreground/85">
+        <p className="mt-1 text-sm text-foreground/85">
           Detalhes: {report.details}
         </p>
       ) : null}
 
       {report.message ? (
         <div className="mt-2 rounded-md border border-border bg-muted/40 p-2">
-          <p className="text-[10px] uppercase text-muted-foreground">
+          <p className="text-sm uppercase text-muted-foreground">
             Mensagem original
           </p>
-          <p className="mt-1 text-xs text-foreground">
+          <p className="mt-1 text-sm text-foreground">
             {report.message.content || "(sem texto)"}
           </p>
-          <p className="mt-1 text-[11px] text-muted-foreground">
+          <p className="mt-1 text-sm text-muted-foreground">
             Autor: {report.message.profile?.name || "Usuário"}
           </p>
-          <p className="text-[11px] text-muted-foreground">
+          <p className="text-sm text-muted-foreground">
             Tipo: {report.message.message_type || "text"}
           </p>
         </div>
       ) : null}
 
       <div className="mt-2">
-        <p className="text-[10px] uppercase text-muted-foreground">
+        <p className="text-sm uppercase text-muted-foreground">
           Histórico de moderação
         </p>
         <div className="mt-1 space-y-1">
           {(report.moderation_history || []).length === 0 ? (
-            <p className="text-[11px] text-muted-foreground">
+            <p className="text-sm text-muted-foreground">
               Sem ações registradas.
             </p>
           ) : (
             (report.moderation_history || []).map((event, index) => (
               <p
                 key={`${event.at}-${index}`}
-                className="text-[11px] text-foreground/80"
+                className="text-sm text-foreground/80"
               >
                 {new Date(event.at).toLocaleString("pt-BR")} - {event.status}
               </p>

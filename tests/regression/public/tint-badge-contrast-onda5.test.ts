@@ -177,7 +177,6 @@ const PAL: Record<string, string> = {
 const POST_CARD = hexToRgb("10191d");
 // Painel dos grupos: pagina #0b1417 com painel bg-white/[0.035].
 const GRUPOS_PAINEL = tint("ffffff", 0.035, hexToRgb("0b1417"));
-const GRUPOS_HERO = hexToRgb("0f191d");
 
 describe("tint badges onda 5 — comunidade/mobilidade (WCAG AA)", () => {
   const css = readFileSync("src/index.css", "utf8");
@@ -325,23 +324,14 @@ describe("tint badges onda 5 — comunidade/mobilidade (WCAG AA)", () => {
     expect(section).toContain("text-amber-700 dark:text-amber-400");
   });
 
-  it("GruposPage: selos e chips do design escuro fixo fecham 4.5:1", () => {
-    expect(
-      contrastRgb(hexToRgb(PAL["teal-200"]), tint(PAL["teal-400"], 0.1, GRUPOS_HERO)),
-    ).toBeGreaterThanOrEqual(4.5);
-    expect(
-      contrastRgb(hexToRgb(PAL["teal-100"]), tint(PAL["teal-400"], 0.15, GRUPOS_PAINEL)),
-    ).toBeGreaterThanOrEqual(4.5);
-    expect(
-      contrastRgb(tint("ffffff", 0.55, GRUPOS_PAINEL), GRUPOS_PAINEL),
-    ).toBeGreaterThanOrEqual(4.5);
-
+  it("GruposPage: saiu do escuro fixo e usa os tokens da Comunidade", () => {
+    // Os pares dos tokens sao medidos em communityIdentity.spec.ts.
     const page = readFileSync(
       "src/core/community-groups/pages/GruposPage.tsx",
       "utf8",
     );
-    expect(page).not.toContain("text-white/40");
-    expect(page).toContain("text-white/55");
+    expect(page).toContain("community-scope");
+    expect(page).not.toMatch(/text-white|teal-|bg-\[#/);
   });
 
   it("Mobilidade: alertas dos layouts fecham 4.5:1 nos dois temas", () => {

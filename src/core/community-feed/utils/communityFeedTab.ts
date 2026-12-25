@@ -36,7 +36,7 @@ export interface CommunityFeedComposerActionOption {
 
 const RAW_COMMUNITY_FEED_HEADER_FILTERS: readonly CommunityFeedHeaderFilterOption[] =
   [
-    { id: "para_voce", label: "Para voce" },
+    { id: "para_voce", label: "Para você" },
     { id: "empresas", label: "Empresas" },
   ] as const;
 
@@ -55,7 +55,7 @@ export const COMMUNITY_FEED_SORT_FILTERS: readonly CommunityFeedSortFilterOption
 const RAW_COMMUNITY_FEED_COMPOSER_ACTIONS: readonly CommunityFeedComposerActionOption[] =
   [
     { id: "text", label: "Texto" },
-    { id: "media", label: "Foto/video" },
+    { id: "media", label: "Foto/vídeo" },
     { id: "poll", label: "Enquete" },
     { id: "alert", label: "Aviso" },
     { id: "file", label: "Arquivo" },

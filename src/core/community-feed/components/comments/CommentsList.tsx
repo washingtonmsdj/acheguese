@@ -54,23 +54,11 @@ export function CommentsList({
       <div className="space-y-4">
         {[1, 2, 3].map((i) => (
           <div key={i} className="flex gap-3">
-            <Skeleton
-              className="w-9 h-9 rounded-full flex-shrink-0"
-              style={{ backgroundColor: "rgba(255, 255, 255, 0.1)" }}
-            />
+            <Skeleton className="w-9 h-9 rounded-full flex-shrink-0" />
             <div className="flex-1 space-y-2">
-              <Skeleton
-                className="h-3 w-24"
-                style={{ backgroundColor: "rgba(255, 255, 255, 0.1)" }}
-              />
-              <Skeleton
-                className="h-4 w-full"
-                style={{ backgroundColor: "rgba(255, 255, 255, 0.1)" }}
-              />
-              <Skeleton
-                className="h-4 w-3/4"
-                style={{ backgroundColor: "rgba(255, 255, 255, 0.1)" }}
-              />
+              <Skeleton className="h-3 w-24" />
+              <Skeleton className="h-4 w-full" />
+              <Skeleton className="h-4 w-3/4" />
             </div>
           </div>
         ))}
@@ -81,16 +69,16 @@ export function CommentsList({
   if (totalComments === 0) {
     return (
       <div className="flex flex-col items-center justify-center py-12">
-        <div className="w-16 h-16 rounded-full bg-teal-400/10 flex items-center justify-center mb-3">
-          <Send className="w-8 h-8 text-teal-400" />
+        <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-accent">
+          <Send className="h-5 w-5 text-primary" />
         </div>
         <p
-          className="text-sm font-medium mb-1"
+          className="mb-1 text-base font-semibold"
           style={INLINE_STYLES.textPrimary}
         >
           Nenhum comentário ainda
         </p>
-        <p className="text-xs" style={INLINE_STYLES.textSecondary}>
+        <p className="text-sm" style={INLINE_STYLES.textSecondary}>
           Seja o primeiro a comentar!
         </p>
       </div>

@@ -1,13 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import {
-  AlertCircle,
-  Clock3,
-  Flame,
-  MessageCircle,
-  Search,
-  SlidersHorizontal,
-  X,
-} from "lucide-react";
+import { AlertCircle, MessageCirclePlus, Search } from "lucide-react";
 import { usePostActions } from "@/core/posts/hooks";
 import { useSessionContext } from "@/core/session";
 import { useCommunityFeedSimple } from "@/core/community-feed/hooks/useCommunityFeed";
@@ -16,11 +8,15 @@ import type { TerritorialFeedChannel } from "@/core/community-feed/hooks/territo
 import type { TerritoryFilter } from "@/core/location";
 import {
   COMMUNITY_FEED_HEADER_FILTERS,
-  COMMUNITY_FEED_SORT_FILTERS,
   type CommunityFeedSortType,
 } from "@/core/community-feed/utils/communityFeedTab";
 import { isLaunchCommunityPostEnabled } from "@/app/config/launchScope";
 import { filterPostsBySearchText } from "@/core/community-feed/utils/communityFeedSearch";
+import {
+  ALL_POST_TYPES,
+  getPostSubjects,
+  getSubjectInvite,
+} from "@/core/community-feed/utils/postPresentation";
 import { COMMUNITY_FEED_COPY } from "@/core/community-feed/utils/communityCopy";
 import type { CommunityAction } from "@/core/community-experience/access";
 import { Alert, AlertDescription } from "@/shared/components/ui/alert";
@@ -32,20 +28,16 @@ import {
   consumePendingNewPost,
   subscribeNewPost,
 } from "@/core/community-feed/state/newPostHighlight";
+import { CommunityHill } from "./CommunityHill";
+import { SubjectBand } from "./SubjectBand";
+import { getPostTypeIcon } from "./postTypeIcon";
+import { CommunityFeedToolbar } from "./CommunityFeedToolbar";
 import { CommunityComposerEntry } from "./CommunityComposerEntry";
 import { PostCardSkeleton } from "@/core/community-feed/components/PostCardSkeleton";
 import { EmptyState } from "@/shared/components/EmptyState";
-import { MessageCirclePlus } from "lucide-react";
 
-import { SPACING } from "@/core/community/components/styles/communityDesignSystem";
-import { getRecordValue } from "@/shared/utils/recordLookup";
+import { cn } from "@/shared/utils/cn";
 import { scrollBehavior } from "@/shared/components/motion/reducedMotion";
-
-const SORT_ICONS: Record<CommunityFeedSortType, React.ElementType> = {
-  recent: Clock3,
-  popular: Flame,
-  most_commented: MessageCircle,
-};
 
 const DISCUSSION_POST_TYPES = new Set<PostType>([
   "post",
@@ -57,10 +49,6 @@ const DISCUSSION_POST_TYPES = new Set<PostType>([
 ]);
 
 type CommunityFeedContentMode = "feed" | "discussions";
-
-function getSortIcon(id: CommunityFeedSortType): React.ElementType {
-  return getRecordValue(SORT_ICONS, id) ?? Clock3;
-}
 
 interface CommunityFeedProps {
   currentUserId?: string;
@@ -142,7 +130,6 @@ export function CommunityFeed({
   );
 
   const [sortType, setSortType] = useState<CommunityFeedSortType>("recent");
-  const [filtersExpanded, setFiltersExpanded] = useState(false);
   const [activeHeaderFilter, setActiveHeaderFilter] =
     useState<TerritorialFeedChannel>(initialHeaderFilter);
   const [highlightPostId, setHighlightPostId] = useState<string | null>(() =>
@@ -307,153 +294,127 @@ export function CommunityFeed({
   }, [contentMode, posts]);
 
   const isSearching = searchText.trim().length > 0;
+  const [typeFilter, setTypeFilter] = useState(ALL_POST_TYPES);
+  const subjects = useMemo(() => getPostSubjects(unifiedPosts), [unifiedPosts]);
+  // Se o assunto escolhido some do mural, volta a mostrar tudo.
+  const activeType = subjects.some(({ id }) => id === typeFilter)
+    ? typeFilter
+    : ALL_POST_TYPES;
   const searchedPosts = useMemo(
-    () => filterPostsBySearchText(unifiedPosts, searchText),
-    [searchText, unifiedPosts],
+    () =>
+      filterPostsBySearchText(unifiedPosts, searchText).filter(
+        // A busca procura no mural todo, não só no assunto aberto.
+        (post) =>
+          isSearching ||
+          activeType === ALL_POST_TYPES ||
+          post.type === activeType,
+      ),
+    [activeType, isSearching, searchText, unifiedPosts],
   );
 
-  if (isLoading) {
-    return (
-      <div className={SPACING.sectionGap}>
-        <PostCardSkeleton />
-        <PostCardSkeleton />
-        <PostCardSkeleton />
-      </div>
-    );
-  }
-
-  if (isError) {
-    return (
-      <Alert
-        variant="destructive"
-        className="border-destructive/50 bg-destructive/10"
-      >
-        <AlertCircle className="h-4 w-4" />
-        <AlertDescription>
-          {COMMUNITY_FEED_COPY.errorLoadingFeedPrefix}{" "}
-          {error?.message || COMMUNITY_FEED_COPY.unknownError}
-        </AlertDescription>
-      </Alert>
-    );
-  }
+  const openSubject =
+    !isSearching && activeType !== ALL_POST_TYPES ? activeType : null;
+  const invite = openSubject ? getSubjectInvite(openSubject) : null;
 
   return (
-    <div className="w-full space-y-4">
-      {canCreatePost ? (
+    <div
+      className={cn(
+        "w-full space-y-3 sm:space-y-4",
+        openSubject && "community-subject",
+      )}
+      data-subject={openSubject ?? undefined}
+      data-screen-subject={openSubject ?? undefined}
+    >
+      {isSearching ? null : (
+        <CommunityHill
+          subjects={subjects}
+          activeId={openSubject}
+          onSelect={(id) => setTypeFilter(id ?? ALL_POST_TYPES)}
+          hasMore={Boolean(hasNextPage)}
+        />
+      )}
+
+      {openSubject && invite ? (
+        <SubjectBand
+          subject={openSubject}
+          icon={getPostTypeIcon(openSubject) ?? MessageCirclePlus}
+          title={invite.title}
+          description={invite.description}
+          actionLabel={canCreatePost ? invite.action : undefined}
+          onAction={() => onOpenCreatePost(openSubject as PostType)}
+        />
+      ) : canCreatePost ? (
         <CommunityComposerEntry
           communityName={communityName}
           onOpenCreatePost={onOpenCreatePost}
-          className="border-territory-border bg-territory-surface shadow-territory-highlight"
         />
       ) : null}
 
-      <div className="rounded-territory-highlight border border-territory-border bg-territory-surface p-3 shadow-territory-highlight md:p-4">
-        <div className="mb-3 flex min-w-0 items-center gap-2">
-          <div className="relative min-w-0 flex-1">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <input
-              type="search"
-              value={searchText}
-              onChange={(event) => handleSearchTextChange(event.target.value)}
-              placeholder={COMMUNITY_FEED_COPY.searchPlaceholder}
-              aria-label={COMMUNITY_FEED_COPY.searchAriaLabel}
-              className="min-h-11 w-full min-w-0 rounded-full border border-border/60 bg-muted/40 py-2 pl-9 pr-3 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-primary/50 focus-visible:ring-2 focus-visible:ring-primary/40"
-            />
-          </div>
-          {isSearching ? (
-            <button
-              type="button"
-              onClick={() => handleSearchTextChange("")}
-              aria-label={COMMUNITY_FEED_COPY.clearSearchAriaLabel}
-              className="flex min-h-11 shrink-0 items-center gap-1 rounded-full border border-border/60 bg-muted/40 px-3 text-xs font-semibold text-muted-foreground transition-colors hover:border-border hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-            >
-              <X className="h-3.5 w-3.5" />
-              {COMMUNITY_FEED_COPY.clearSearchLabel}
-            </button>
-          ) : null}
-        </div>
-        <p role="status" aria-live="polite" className="sr-only">
-          {isSearching
-            ? `${searchedPosts.length} publicações encontradas para "${searchText.trim()}"`
-            : ""}
+      {contentMode === "discussions" ? (
+        <p className="text-sm text-muted-foreground">
+          Perguntas, recomendações, enquetes e conversas entre vizinhos.
         </p>
-        {contentMode === "discussions" ? (
-          <div className="mb-3 border-b border-border/60 pb-3">
-            <h2 className="text-sm font-semibold text-foreground">
-              Conversas do bairro
-            </h2>
-            <p className="mt-1 text-xs leading-5 text-muted-foreground">
-              Perguntas, recomendações, enquetes e conversas entre vizinhos.
-            </p>
-          </div>
-        ) : null}
-        <div className="flex min-w-0 items-center justify-between gap-2">
-          <div
-            className="flex min-w-0 flex-wrap gap-2"
-            role="tablist"
-            aria-label={COMMUNITY_FEED_COPY.headerFiltersAriaLabel}
-          >
-            {COMMUNITY_FEED_HEADER_FILTERS.map(({ id, label }) => (
-              <button
-                key={id}
-                type="button"
-                role="tab"
-                aria-selected={activeHeaderFilter === id}
-                onClick={() => {
-                  setActiveHeaderFilter(id);
-                  onHeaderFilterChange?.(id);
-                }}
-                className={`flex min-h-9 min-w-0 items-center gap-2 rounded-full border px-3 text-xs font-semibold transition-colors ${
-                  activeHeaderFilter === id
-                    ? "border-primary/40 bg-primary/10 text-primary"
-                    : "border-border/60 bg-muted/40 text-muted-foreground hover:border-border hover:text-foreground"
-                }`}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
+      ) : null}
 
-          <button
-            type="button"
-            onClick={() => setFiltersExpanded((current) => !current)}
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border/60 bg-muted/40 text-muted-foreground transition-colors hover:border-border hover:text-foreground"
-            aria-label={COMMUNITY_FEED_COPY.adjustFiltersAriaLabel}
-            aria-expanded={filtersExpanded}
-            aria-controls="community-feed-sort-options"
-          >
-            <SlidersHorizontal className="h-4 w-4" />
-          </button>
-        </div>
-
+      {/* Com um filtro só não há o que escolher: a linha some. */}
+      {COMMUNITY_FEED_HEADER_FILTERS.length > 1 ? (
         <div
-          id="community-feed-sort-options"
-          className={`${filtersExpanded ? "mt-3 flex" : "hidden"} min-w-0 flex-wrap gap-2 border-t border-border/60 pt-3 sm:mt-3 sm:flex`}
-          aria-label={COMMUNITY_FEED_COPY.sortAriaLabel}
+          className="flex min-w-0 flex-wrap gap-2"
+          role="group"
+          aria-label={COMMUNITY_FEED_COPY.headerFiltersAriaLabel}
         >
-          {COMMUNITY_FEED_SORT_FILTERS.map(({ id, label }) => {
-            const Icon = getSortIcon(id);
-            return (
-              <button
-                key={id}
-                type="button"
-                onClick={() => setSortType(id)}
-                className={`flex min-h-9 min-w-0 items-center gap-2 rounded-full border px-3 text-xs font-semibold transition-colors ${
-                  sortType === id
-                    ? "border-foreground/20 bg-foreground/10 text-foreground"
-                    : "border-border/60 bg-muted/40 text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                <Icon className="h-3.5 w-3.5" />
-                {label}
-              </button>
-            );
-          })}
+          {COMMUNITY_FEED_HEADER_FILTERS.map(({ id, label }) => (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={activeHeaderFilter === id}
+              onClick={() => {
+                setActiveHeaderFilter(id);
+                onHeaderFilterChange?.(id);
+              }}
+              className={cn(
+                "min-h-11 rounded-full border px-4 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                activeHeaderFilter === id
+                  ? "border-primary/30 bg-accent font-semibold text-accent-foreground"
+                  : "border-border bg-card text-foreground hover:border-primary/40",
+              )}
+            >
+              {label}
+            </button>
+          ))}
         </div>
-      </div>
+      ) : null}
 
-      <div className="w-full">
-        {searchedPosts.length === 0 ? (
+      <CommunityFeedToolbar
+        searchText={searchText}
+        onSearchTextChange={handleSearchTextChange}
+        resultsCount={searchedPosts.length}
+        sort={sortType}
+        onSortChange={setSortType}
+        onShowAll={
+          openSubject ? () => setTypeFilter(ALL_POST_TYPES) : undefined
+        }
+      />
+
+      <div className="w-full" aria-busy={isLoading}>
+        {isLoading ? (
+          <div>
+            <PostCardSkeleton />
+            <PostCardSkeleton />
+            <PostCardSkeleton />
+          </div>
+        ) : isError ? (
+          <Alert
+            variant="destructive"
+            className="border-destructive/50 bg-destructive/10"
+          >
+            <AlertCircle className="h-4 w-4" />
+            <AlertDescription>
+              {COMMUNITY_FEED_COPY.errorLoadingFeedPrefix}{" "}
+              {error?.message || COMMUNITY_FEED_COPY.unknownError}
+            </AlertDescription>
+          </Alert>
+        ) : searchedPosts.length === 0 ? (
           isSearching ? (
             <EmptyState
               icon={Search}

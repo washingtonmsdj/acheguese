@@ -1,12 +1,7 @@
 import React from "react";
 
 import { useMemo, useCallback, memo } from "react";
-import {
-  Card,
-  CardContent,
-  CardFooter,
-  CardHeader,
-} from "@/shared/components/ui/card";
+import { Building2, Home, type LucideIcon } from "lucide-react";
 import { usePostInteractions } from "@/core/posts/hooks/usePostInteractions";
 import {
   POST_TYPE_CONFIG,
@@ -17,20 +12,33 @@ import {
   type PostStatus,
   type PostUrgency,
 } from "@/shared/constants/statusConfig";
-import { formatDistanceToNow } from "date-fns";
-import { ptBR } from "@/shared/utils/dateLocale";
 import {
-  SPACING,
-} from "@/core/community/components/styles/communityDesignSystem";
+  formatPostAge,
+  getPostTypeTag,
+} from "@/core/community-feed/utils/postPresentation";
 import { PostHeader } from "./PostHeader";
-import { PostBadges } from "./PostBadges";
+import { PostBadges, PostSeal } from "./PostBadges";
 import { PostContent } from "./PostContent";
+import { PostModule, PostModuleButton } from "./PostModule";
 import { AlertConfirmation } from "./AlertConfirmation";
 import { PostActions } from "./PostActions";
 import { COMMUNITY_POST_CARD_COPY } from "@/core/community-feed/utils/communityCopy";
 import { logger } from "@/shared/utils/logger";
 
 import { UnifiedPost } from "@/shared/types/posts";
+
+// O alcance normal é o bairro; só rua e cidade merecem um sinal a mais.
+const REACH_TAGS = new Map<string, { icon: LucideIcon; label: string }>([
+  ["street", { icon: Home, label: COMMUNITY_POST_CARD_COPY.reachStreetLabel }],
+  ["city", { icon: Building2, label: COMMUNITY_POST_CARD_COPY.reachCityLabel }],
+]);
+
+/** Onde falar com quem publicou é o ponto da publicação, o convite fica à mostra. */
+const CONTACT_CALLS = new Map<string, { question: string; action: string }>([
+  ["favor", { question: "Dá para ajudar?", action: "Posso ajudar" }],
+  ["desapego", { question: "Ficou interessado?", action: "Quero" }],
+  ["achados", { question: "Sabe de quem é?", action: "Falar" }],
+]);
 
 interface UnifiedPostCardProps {
   post: UnifiedPost;
@@ -113,10 +121,17 @@ const UnifiedPostCardComponent = ({
   // Memoizar configuração do tipo
   const typeConfig = useMemo(
     () =>
-      Object.entries(POST_TYPE_CONFIG).find(([key]) => key === effectiveType)?.[1] ??
-      POST_TYPE_CONFIG["discussao"],
+      Object.entries(POST_TYPE_CONFIG).find(
+        ([key]) => key === effectiveType,
+      )?.[1] ?? POST_TYPE_CONFIG["discussao"],
     [effectiveType],
   );
+
+  const reach = post.reach ? REACH_TAGS.get(post.reach) : undefined;
+  const ReachIcon = reach?.icon;
+  const reachLabel = reach?.label;
+
+  const contact = CONTACT_CALLS.get(effectiveType);
 
   const isOwnPost = currentUserId === post.author_profile_id;
   const showMessageButton = currentUserId && !isOwnPost && onSendMessage;
@@ -138,7 +153,11 @@ const UnifiedPostCardComponent = ({
   // Memoizar localizacao formatada.
   // SSOT: prioriza location.name do JOIN e usa fallback unico padronizado.
   const formattedLocation = useMemo(() => {
-    if (post.location && typeof post.location === "object" && "name" in post.location) {
+    if (
+      post.location &&
+      typeof post.location === "object" &&
+      "name" in post.location
+    ) {
       return post.location.name;
     }
     if (post.location && typeof post.location === "string") {
@@ -149,11 +168,7 @@ const UnifiedPostCardComponent = ({
 
   // Memoizar tempo relativo
   const relativeTime = useMemo(
-    () =>
-      formatDistanceToNow(new Date(post.created_at), {
-        addSuffix: true,
-        locale: ptBR,
-      }),
+    () => formatPostAge(post.created_at),
     [post.created_at],
   );
 
@@ -246,49 +261,51 @@ const UnifiedPostCardComponent = ({
   }, [onReport, post.id]);
 
   return (
-    <Card
-      className="overflow-hidden rounded-2xl border border-white/10 bg-[#10191d] shadow-xl shadow-black/10 transition-all duration-200 hover:-translate-y-0.5 hover:border-white/20"
-      role="article"
+    <article
+      className="border-t border-border pb-1 pt-3.5 text-foreground"
       aria-label={`Post de ${post.author_name}: ${typeConfig.badge}`}
     >
-      <CardHeader className={`${SPACING.cardPadding} pb-3`}>
-        <PostHeader
-          authorProfileId={post.author_profile_id}
-          authorName={post.author_name}
-          authorAvatar={post.author_avatar}
-          authorInitials={authorInitials}
-          isVerifiedResident={post.is_verified_resident}
-          location={formattedLocation}
-          relativeTime={relativeTime}
-          createdAt={post.created_at}
-          isOwnPost={isOwnPost}
-          onEdit={onEdit ? handleEdit : undefined}
-          onDelete={onDelete ? handleDelete : undefined}
-          onReport={onReport ? handleReport : undefined}
-        />
-
-        <PostBadges postType={effectiveType} />
-
-        {/* Badge de reach: metadado de visibilidade */}
-        {post.reach && (
-          <div className="mt-1" data-testid="reach-badge">
+      <PostHeader
+        authorProfileId={post.author_profile_id}
+        authorName={post.author_name}
+        authorAvatar={post.author_avatar}
+        authorInitials={authorInitials}
+        isVerifiedResident={post.is_verified_resident}
+        location={formattedLocation}
+        relativeTime={relativeTime}
+        createdAt={post.created_at}
+        isOwnPost={isOwnPost}
+        typeTag={
+          getPostTypeTag(effectiveType) ? (
+            <PostBadges postType={effectiveType} />
+          ) : null
+        }
+        seal={<PostSeal postType={effectiveType} />}
+        reachTag={
+          ReachIcon && reachLabel ? (
             <span
-              className="inline-flex items-center text-xs px-2 py-0.5 rounded-full"
-              style={{ backgroundColor: "rgba(156,163,175,0.15)", color: "#9CA3AF" }}
-              aria-label={`${COMMUNITY_POST_CARD_COPY.reachVisibilityPrefix} ${post.reach}`}
+              className="inline-flex shrink-0"
+              data-testid="reach-badge"
+              title={`${COMMUNITY_POST_CARD_COPY.reachVisibilityPrefix} ${reachLabel}`}
             >
-              {post.reach === "street" && COMMUNITY_POST_CARD_COPY.reachStreetLabel}
-              {post.reach === "neighborhood" && COMMUNITY_POST_CARD_COPY.reachNeighborhoodLabel}
-              {post.reach === "city" && COMMUNITY_POST_CARD_COPY.reachCityLabel}
+              <ReachIcon className="h-3.5 w-3.5" aria-hidden="true" />
+              <span className="sr-only">
+                {COMMUNITY_POST_CARD_COPY.reachVisibilityPrefix} {reachLabel}
+              </span>
             </span>
-          </div>
-        )}
-      </CardHeader>
+          ) : null
+        }
+        onEdit={onEdit ? handleEdit : undefined}
+        onDelete={onDelete ? handleDelete : undefined}
+        onReport={onReport ? handleReport : undefined}
+        onSendMessage={showMessageButton ? handleSendMessage : undefined}
+      />
 
-      <CardContent
-        className={`${SPACING.cardPadding} pt-0 pb-3 cursor-pointer`}
+      <div
+        className="mt-1.5 cursor-pointer rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         onClick={handleCardClick}
         onKeyDown={(e) => {
+          if (e.target !== e.currentTarget) return;
           if (e.key === "Enter" || e.key === " ") {
             e.preventDefault();
             handleCardClick();
@@ -311,38 +328,40 @@ const UnifiedPostCardComponent = ({
           tags={post.tags}
           onTagClick={onTagClick}
         />
-      </CardContent>
+      </div>
 
-      <CardFooter className={`${SPACING.cardPadding} pt-0`}>
-        {/* Secao de confirmacoes para alertas */}
-        {(post.type as string) === "alerta" && post.confirmations_count !== undefined && (
+      {(post.type as string) === "alerta" &&
+        post.confirmations_count !== undefined && (
           <AlertConfirmation
             confirmationsCount={post.confirmations_count}
             hasUserConfirmed={post.has_user_confirmed}
-            onConfirm={handleConfirm}
+            onConfirm={onConfirm ? handleConfirm : undefined}
           />
         )}
 
-        <PostActions
-          postType={post.type}
-          postId={post.id}
-          authorName={post.author_name}
-          isLiked={state.isLiked}
-          isSaved={state.isSaved}
-          isProcessing={isProcessing}
-          likesCount={state.likesCount}
-          upvotesCount={state.likesCount}
-          commentsCount={post.comments_count}
-          showMessageButton={!!showMessageButton}
-          onLike={handleLike}
-          onUpvote={handleUpvote}
-          onComment={handleComment}
-          onSendMessage={showMessageButton ? handleSendMessage : undefined}
-          onSave={handleSave}
-          onShare={handleShare}
-        />
-      </CardFooter>
-    </Card>
+      {contact && showMessageButton ? (
+        <PostModule subject={effectiveType} label={contact.question}>
+          <PostModuleButton onClick={handleSendMessage}>
+            {contact.action}
+          </PostModuleButton>
+        </PostModule>
+      ) : null}
+
+      <PostActions
+        postType={post.type}
+        isLiked={state.isLiked}
+        isSaved={state.isSaved}
+        isProcessing={isProcessing}
+        likesCount={state.likesCount}
+        upvotesCount={state.likesCount}
+        commentsCount={post.comments_count}
+        onLike={handleLike}
+        onUpvote={handleUpvote}
+        onComment={handleComment}
+        onSave={handleSave}
+        onShare={handleShare}
+      />
+    </article>
   );
 };
 

@@ -43,31 +43,33 @@ export function GruposList({
   if (isLoading) {
     return (
       <div className="flex items-center justify-center py-16">
-        <Loader2 className="h-8 w-8 animate-spin text-teal-400" />
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
       </div>
     );
   }
 
   if (groups.length === 0) {
     return (
-      <div className="rounded-2xl border border-dashed border-white/10 bg-white/[0.03] px-4 py-16 text-center">
-        <Users className="mx-auto mb-4 h-16 w-16 text-gray-600" />
-        <h3 className="mb-2 text-lg font-semibold text-white">
+      <div className="px-4 py-12 text-center">
+        <Users
+          className="mx-auto mb-3 h-10 w-10 text-muted-foreground"
+          aria-hidden="true"
+        />
+        <h3 className="mb-2 text-lg font-semibold text-foreground">
           {tab === "meus"
-            ? "Voce ainda nao participa de nenhum grupo"
+            ? "Você ainda não participa de nenhum grupo"
             : "Nenhum grupo encontrado"}
         </h3>
-        <p className="mb-4 text-sm text-gray-400">
+        <p className="mb-4 text-base text-muted-foreground">
           {tab === "meus"
-            ? "Explore os grupos disponiveis e participe."
+            ? "Explore os grupos disponíveis e participe."
             : "Seja o primeiro a criar um grupo."}
         </p>
         {tab === "meus" && (
           <Button
             onClick={() => onTabChange("todos")}
             variant="outline"
-            size="sm"
-            className="border-teal-400/30 text-teal-400"
+            className="h-11 rounded-xl px-5"
           >
             Explorar grupos
           </Button>
@@ -77,12 +79,12 @@ export function GruposList({
   }
 
   return (
-    <div className="grid min-w-0 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+    <div className="min-w-0 divide-y divide-border border-t border-border">
       {groups.map((group, index) => (
         <GrupoCard
           key={group.id}
           group={group}
-          variant="grid"
+          variant="row"
           index={index}
           onClick={() => navigate(getGroupHref(group.id))}
           onJoin={onJoin}

@@ -10,7 +10,7 @@ describe("communityCopy SSOT", () => {
   it("keeps critical feed labels stable", () => {
     expect(COMMUNITY_FEED_COPY.composerTitle).toBe("O que você quer compartilhar com o bairro?");
     expect(COMMUNITY_FEED_COPY.headerFiltersAriaLabel).toBe("Filtros principais do feed");
-    expect(COMMUNITY_FEED_COPY.sortAriaLabel).toBe("Ordenação do feed");
+    expect(COMMUNITY_FEED_COPY.sortAriaLabel).toBe("Ordenar publicações");
   });
 
   it("keeps critical page labels stable", () => {
@@ -27,7 +27,7 @@ describe("communityCopy SSOT", () => {
 
   it("keeps post card labels stable", () => {
     expect(COMMUNITY_POST_CARD_COPY.territoryOpportunityLabel).toBe(
-      "Entidade territorial de oportunidade",
+      "Oportunidade no bairro",
     );
     expect(COMMUNITY_POST_CARD_COPY.locationFallback).toBe("Localização não informada");
     expect(COMMUNITY_POST_CARD_COPY.openPostDetailsAriaLabel).toBe("Abrir detalhes do post");

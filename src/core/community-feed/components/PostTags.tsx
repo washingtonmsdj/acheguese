@@ -37,8 +37,8 @@ export const PostTags = memo(function PostTags({
           key={`${tag}-${index}`}
           variant="secondary"
           className={cn(
-            "text-xs border-0",
-            onTagClick && "cursor-pointer hover:bg-white/20 transition-colors",
+            "text-sm border-0",
+            onTagClick && "cursor-pointer hover:bg-accent transition-colors",
           )}
           style={INLINE_STYLES.tagBackground}
           onClick={() => onTagClick?.(tag)}

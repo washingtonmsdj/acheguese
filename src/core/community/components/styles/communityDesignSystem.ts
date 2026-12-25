@@ -10,28 +10,28 @@
 // ============================================
 export const COLORS = {
   // Backgrounds
-  bgPrimary: "#12181B",
-  bgCard: "#1E2529",
-  bgCardAlt: "#2A3439",
-  bgCardTransparent: "rgba(30, 37, 41, 0.6)",
-  bgHeader: "rgba(30, 37, 41, 0.8)",
+  bgPrimary: "hsl(var(--background))",
+  bgCard: "hsl(var(--card))",
+  bgCardAlt: "hsl(var(--muted))",
+  bgCardTransparent: "hsl(var(--card) / 0.6)",
+  bgHeader: "hsl(var(--card) / 0.8)",
 
   // Textos
-  textPrimary: "#FFFFFF",
-  textSecondary: "#A0AEC0",
-  textMuted: "#9CA3AF",
-  textCyan: "#4FD1C5", // Cor principal para badges e destaques
+  textPrimary: "hsl(var(--foreground))",
+  textSecondary: "hsl(var(--muted-foreground))",
+  textMuted: "hsl(var(--muted-foreground))",
+  textCyan: "hsl(var(--primary))", // Nome antigo: hoje é a cor de destaque do tema
 
   // Accent Colors
-  accentTeal: "#4FD1C5",
+  accentTeal: "hsl(var(--primary))",
   accentCyan: "#06B6D4",
   accentPink: "#EC4899",
-  accentRed: "#EF4444",
-  accentRedDark: "#DC2626", // Para badge de emergência
+  accentRed: "hsl(var(--destructive))",
+  accentRedDark: "hsl(var(--destructive))", // Para badge de emergência
 
   // Borders
-  borderDefault: "#2D3748",
-  borderTeal: "rgba(79, 209, 197, 0.3)",
+  borderDefault: "hsl(var(--border))",
+  borderTeal: "hsl(var(--primary) / 0.3)",
   borderPink: "rgba(236, 72, 153, 0.6)",
 } as const;
 
@@ -68,7 +68,7 @@ export const TYPOGRAPHY = {
   sectionTitle: "text-lg font-bold tracking-wide",
 
   // Títulos de Widget (dentro dos cards)
-  widgetTitle: "text-base font-bold uppercase tracking-wide",
+  widgetTitle: "text-base font-bold",
 
   // Textos de conteúdo
   contentText: "text-base leading-relaxed",
@@ -93,7 +93,7 @@ export const RADIUS = {
 export const EFFECTS = {
   shadow: "shadow-md hover:shadow-xl",
   transition: "transition-all duration-200",
-  hover: "hover:bg-white/5",
+  hover: "hover:bg-muted",
   backdropBlur: "backdrop-blur-sm",
 } as const;
 
@@ -134,25 +134,25 @@ export const INLINE_STYLES = {
   // Borders
   borderTeal: { borderColor: COLORS.borderTeal },
   borderPink: { borderColor: COLORS.borderPink },
-  borderSubtle: { borderColor: "rgba(255, 255, 255, 0.1)" },
+  borderSubtle: { borderColor: COLORS.borderDefault },
 
   // Badges
   badgeEmergency: {
     backgroundColor: COLORS.accentRedDark,
-    color: COLORS.textPrimary,
+    color: "hsl(var(--destructive-foreground))",
   },
   badgeCyan: {
     backgroundColor: "transparent",
     color: COLORS.textCyan,
   },
   badgeVerified: {
-    backgroundColor: "#10B981",
-    color: COLORS.textPrimary,
+    backgroundColor: "#047857",
+    color: "#FFFFFF",
   },
 
   // Tags
   tagBackground: {
-    backgroundColor: "rgba(255, 255, 255, 0.1)",
+    backgroundColor: COLORS.bgCardAlt,
     color: COLORS.textPrimary,
   },
 

@@ -397,13 +397,23 @@ describe("G6 Community feed page ownership", () => {
     const gallery = read("src/core/community-feed/components/ImageGallery.tsx");
 
     for (const component of ["PostBadge", "PostContent", "PostHeader", "PostMetrics", "PostTags"]) {
-      expect(detail).toContain(`@/core/community-feed/components/${component}`);
       expect(
         existsSync(resolve(ROOT, `src/core/community-feed/components/${component}.tsx`)),
       ).toBe(true);
       expect(
         existsSync(resolve(ROOT, `src/core/community/components/${component}.tsx`)),
       ).toBe(false);
+    }
+
+    // O detalhe usa as mesmas peças do cartão do mural: as duas telas não divergem.
+    for (const component of [
+      "PostContent",
+      "PostTags",
+      "UnifiedPostCard/PostHeader",
+      "UnifiedPostCard/PostBadges",
+      "UnifiedPostCard/PostActions",
+    ]) {
+      expect(detail).toContain(`@/core/community-feed/components/${component}`);
     }
 
     expect(content).toContain('from "./ImageGallery"');

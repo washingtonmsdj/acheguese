@@ -1,15 +1,34 @@
+import "@/core/community-feed/styles/communityIdentity.css";
+import { getGroupSubject } from "@/shared/constants/groupTaxonomy";
 import { useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { useAuth } from "@/core/auth/hooks/useAuth";
 import { useAppUrls } from "@/core/routing/hooks"; // SSOT URLs
 import { useSessionContext } from "@/core/session";
-import { CommunityPortalGate, useCommunityAccess } from "@/core/community-experience/access";
+import {
+  CommunityPortalGate,
+  useCommunityAccess,
+} from "@/core/community-experience/access";
 import { useGroupDetail } from "@/core/community-groups/hooks/useGroups";
-import { useJoinGroup, useLeaveGroup, useUpdateGroupMemberRole } from "@/core/community-groups/hooks/useGroupQueries";
+import {
+  useJoinGroup,
+  useLeaveGroup,
+  useUpdateGroupMemberRole,
+} from "@/core/community-groups/hooks/useGroupQueries";
 import { useTerritorialContext } from "@/core/routing/components/TerritorialLayout";
 import { Button } from "@/shared/components/ui/button";
-import { ArrowLeft, Copy, Info, Loader2, Lock, MessageCircle, UserMinus, UserPlus, Users } from "lucide-react";
+import {
+  ArrowLeft,
+  Copy,
+  Info,
+  Loader2,
+  Lock,
+  MessageCircle,
+  UserMinus,
+  UserPlus,
+  Users,
+} from "lucide-react";
 import { GrupoDetailChat } from "./GrupoDetailChat";
 import { GrupoDetailInfoPanel } from "./GrupoDetailInfoPanel";
 import { GrupoDetailMembersPanel } from "./GrupoDetailMembersPanel";
@@ -35,16 +54,20 @@ export default function GrupoDetailPage() {
     "chat",
   );
   const canModerate =
-    communityAccess.can.moderate && ["admin", "moderator"].includes(userRole || "");
+    communityAccess.can.moderate &&
+    ["admin", "moderator"].includes(userRole || "");
   const canPost =
     communityAccess.can.send_message &&
     isMember &&
     (group?.posting_policy === "members" ||
-      (group?.posting_policy === "moderators" && ["admin", "moderator"].includes(userRole || "")) ||
+      (group?.posting_policy === "moderators" &&
+        ["admin", "moderator"].includes(userRole || "")) ||
       (group?.posting_policy === "admins" && userRole === "admin"));
   const capabilities = {
     text: true,
-    images: group?.media_policy !== "text_only" && group?.capabilities?.images !== false,
+    images:
+      group?.media_policy !== "text_only" &&
+      group?.capabilities?.images !== false,
     audio: group?.capabilities?.audio !== false,
     polls: group?.capabilities?.polls !== false,
     chat: group?.capabilities?.chat !== false,
@@ -87,7 +110,12 @@ export default function GrupoDetailPage() {
       toast.success("Você entrou no grupo!");
       refetch();
     } catch (err: unknown) {
-      toast.error(getFriendlyErrorMessage(err, "Erro ao entrar no grupo. Tente novamente."));
+      toast.error(
+        getFriendlyErrorMessage(
+          err,
+          "Erro ao entrar no grupo. Tente novamente.",
+        ),
+      );
     }
   };
 
@@ -97,7 +125,9 @@ export default function GrupoDetailPage() {
       toast.success("Você saiu do grupo");
       refetch();
     } catch (err: unknown) {
-      toast.error(getFriendlyErrorMessage(err, "Erro ao sair do grupo. Tente novamente."));
+      toast.error(
+        getFriendlyErrorMessage(err, "Erro ao sair do grupo. Tente novamente."),
+      );
     }
   };
 
@@ -111,22 +141,29 @@ export default function GrupoDetailPage() {
       return;
     }
 
-    await updateRoleMutation.mutateAsync({ groupId: id, memberProfileId, role });
+    await updateRoleMutation.mutateAsync({
+      groupId: id,
+      memberProfileId,
+      role,
+    });
     toast.success("Função atualizada");
     refetch();
   };
 
   if (communityAccess.isLoading || loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-territory-canvas text-territory-ink">
-        <Loader2 className="h-8 w-8 animate-spin text-territory-brand motion-reduce:animate-none" aria-label="Carregando grupo" />
+      <div className="community-scope flex min-h-screen items-center justify-center bg-background text-territory-ink">
+        <Loader2
+          className="h-8 w-8 animate-spin text-territory-brand motion-reduce:animate-none"
+          aria-label="Carregando grupo"
+        />
       </div>
     );
   }
 
   if (!communityAccess.can.join_group) {
     return (
-      <div className="min-h-screen bg-territory-canvas text-territory-ink">
+      <div className="community-scope min-h-screen bg-background text-territory-ink">
         <CommunityPortalGate
           resolved={territorialContext.resolved}
           activeMemberIds={territorialContext.activeMemberIds}
@@ -138,7 +175,7 @@ export default function GrupoDetailPage() {
 
   if (!group) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-territory-canvas px-6 text-center text-territory-ink">
+      <div className="community-scope flex min-h-screen flex-col items-center justify-center gap-4 bg-background px-6 text-center text-territory-ink">
         <Users className="h-16 w-16 text-territory-muted" aria-hidden="true" />
         <h2 className="text-lg font-semibold text-territory-ink">
           Grupo não encontrado
@@ -155,85 +192,98 @@ export default function GrupoDetailPage() {
   }
 
   return (
-    <div className="flex h-full min-h-0 min-w-0 flex-col overflow-x-hidden bg-territory-canvas pb-[env(safe-area-inset-bottom)] text-territory-ink">
-      <div className="sticky top-0 z-50 border-b border-territory-border bg-territory-surface/95 backdrop-blur-lg">
-        <div className="mx-auto flex h-14 min-w-0 max-w-3xl items-center gap-2 px-2.5 sm:gap-3 sm:px-4">
-          <button
-            type="button"
-            onClick={() => navigate(appUrls.community.groups)} // SSOT
-            className="rounded-lg p-1 text-territory-muted transition-colors hover:bg-territory-raised hover:text-territory-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-territory-focus"
-            aria-label="Voltar para grupos"
-          >
-            <ArrowLeft className="h-5 w-5" aria-hidden="true" />
-          </button>
+    <div
+      data-subject={getGroupSubject(group.category)}
+      className="community-scope community-subject flex h-full min-h-0 min-w-0 flex-col overflow-x-hidden bg-background pb-[env(safe-area-inset-bottom)] text-territory-ink"
+    >
+      <div className="sticky top-0 z-50 border-b border-territory-border bg-territory-surface">
+        <div className="bg-accent">
+          <div className="mx-auto flex h-16 min-w-0 max-w-3xl items-center gap-2 px-2.5 sm:gap-3 sm:px-4">
+            <button
+              type="button"
+              onClick={() => navigate(appUrls.community.groups)} // SSOT
+              className="flex h-11 w-11 items-center justify-center rounded-full text-territory-ink transition-colors hover:bg-territory-raised hover:text-territory-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-territory-focus"
+              aria-label="Voltar para grupos"
+            >
+              <ArrowLeft className="h-5 w-5" aria-hidden="true" />
+            </button>
 
-          <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-2">
-              <h1 className="truncate text-sm font-bold text-territory-ink">
-                {group.name}
-              </h1>
-              {group.is_private && (
-                <Lock className="h-3 w-3 flex-shrink-0 text-territory-warning" aria-label="Grupo privado" />
-              )}
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-2">
+                <h1 className="truncate text-base font-medium leading-5 text-territory-ink">
+                  {group.name}
+                </h1>
+                {group.is_private && (
+                  <Lock
+                    className="h-3 w-3 flex-shrink-0 text-territory-warning"
+                    aria-label="Grupo privado"
+                  />
+                )}
+              </div>
+              <p className="text-sm leading-5 text-territory-muted">
+                {members.length === 1
+                  ? "1 pessoa"
+                  : `${members.length} pessoas`}
+              </p>
             </div>
-            <p className="text-[10px] text-territory-muted">
-              {members.length} membros
-            </p>
-          </div>
 
-          {isMember ? (
+            {isMember ? (
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={handleLeave}
+                className="h-11 rounded-full px-3 text-[0.9375rem] text-destructive hover:bg-destructive/10 hover:text-destructive"
+              >
+                <UserMinus className="mr-1 h-3.5 w-3.5" aria-hidden="true" />{" "}
+                Sair
+              </Button>
+            ) : (
+              <Button
+                size="sm"
+                onClick={handleJoin}
+                className="h-11 gap-1.5 rounded-full px-4 text-[0.9375rem] font-medium"
+              >
+                <UserPlus className="h-3.5 w-3.5" aria-hidden="true" /> Entrar
+              </Button>
+            )}
+
             <Button
               size="sm"
               variant="ghost"
-              onClick={handleLeave}
-              className="px-2 text-[11px] text-destructive hover:bg-destructive/10 hover:text-destructive sm:px-3 sm:text-xs"
+              onClick={handleCopyShareLink}
+              className="hidden text-territory-muted hover:bg-territory-raised hover:text-territory-ink sm:inline-flex"
+              aria-label="Compartilhar grupo"
             >
-              <UserMinus className="mr-1 h-3.5 w-3.5" aria-hidden="true" /> Sair
+              <Copy className="h-3.5 w-3.5" aria-hidden="true" />
             </Button>
-          ) : (
-            <Button
-              size="sm"
-              onClick={handleJoin}
-              className="gap-1 bg-territory-brand px-2 text-[11px] text-[hsl(var(--territory-on-image))] hover:bg-territory-brand-strong sm:px-3 sm:text-xs"
-            >
-              <UserPlus className="h-3.5 w-3.5" aria-hidden="true" /> Entrar
-            </Button>
-          )}
-
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={handleCopyShareLink}
-            className="hidden text-territory-muted hover:bg-territory-raised hover:text-territory-ink sm:inline-flex"
-            aria-label="Compartilhar grupo"
-          >
-            <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-          </Button>
+          </div>
         </div>
-
-        <div className="mx-auto grid max-w-3xl grid-cols-3 border-t border-territory-border/70">
+        <div className="mx-auto grid max-w-3xl grid-cols-3">
           {(
             [
-              { key: "chat", label: "Chat", icon: MessageCircle },
+              { key: "chat", label: "Conversa", icon: MessageCircle },
               {
                 key: "membros",
-                label: `Membros (${members.length})`,
+                label: "Pessoas",
                 icon: Users,
               },
-              { key: "info", label: "Info", icon: Info },
+              { key: "info", label: "Sobre", icon: Info },
             ] as const
           ).map((t) => (
             <button
               type="button"
               key={t.key}
               onClick={() => setActiveTab(t.key)}
-              className={`flex min-w-0 items-center justify-center gap-1 border-b-2 px-0.5 py-3 text-[10px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-territory-focus sm:text-xs ${
+              className={`flex min-w-0 items-center justify-center gap-1 border-b-2 min-h-12 px-0.5 text-[0.9375rem] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-territory-focus ${
                 activeTab === t.key
                   ? "border-territory-brand text-territory-brand"
                   : "border-transparent text-territory-muted hover:bg-territory-raised hover:text-territory-ink"
               }`}
             >
-              <t.icon className="h-3.5 w-3.5" aria-hidden="true" />
+              <t.icon
+                className="hidden h-4 w-4 min-[360px]:block"
+                aria-hidden="true"
+              />
               <span className="truncate">{t.label}</span>
             </button>
           ))}

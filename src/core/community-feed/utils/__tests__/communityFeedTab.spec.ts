@@ -49,7 +49,7 @@ describe("communityFeedTab SSOT", () => {
   it("keeps only launch-enabled composer actions", () => {
     expect(COMMUNITY_FEED_COMPOSER_ACTIONS).toEqual([
       { id: "text", label: "Texto" },
-      { id: "media", label: "Foto/video" },
+      { id: "media", label: "Foto/vídeo" },
       { id: "poll", label: "Enquete" },
       { id: "file", label: "Arquivo" },
     ]);

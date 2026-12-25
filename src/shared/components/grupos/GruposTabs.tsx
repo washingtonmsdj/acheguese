@@ -1,35 +1,43 @@
-import React from "react";
+import { cn } from "@/shared/utils/cn";
+
+type GroupsTab = "todos" | "meus";
 
 interface GruposTabsProps {
-  tab: "todos" | "meus";
-  onTabChange: (tab: "todos" | "meus") => void;
+  tab: GroupsTab;
+  onTabChange: (tab: GroupsTab) => void;
   groupsCount: number;
   myGroupsCount?: number;
 }
 
-export function GruposTabs({ tab, onTabChange, groupsCount, myGroupsCount = groupsCount }: GruposTabsProps) {
+export function GruposTabs({
+  tab,
+  onTabChange,
+  groupsCount,
+  myGroupsCount = groupsCount,
+}: GruposTabsProps) {
+  const options: ReadonlyArray<{ id: GroupsTab; label: string }> = [
+    { id: "todos", label: "Todos" },
+    { id: "meus", label: `Meus (${myGroupsCount})` },
+  ];
+
   return (
-    <div className="grid min-w-0 grid-cols-2 gap-1 rounded-xl bg-white/5 p-1">
-      <button
-        onClick={() => onTabChange("todos")}
-        className={`min-h-10 min-w-0 rounded-lg px-2 py-2 text-sm font-medium transition-colors ${
-          tab === "todos"
-            ? "bg-teal-500/20 text-teal-400"
-            : "text-gray-400 hover:text-white"
-        }`}
-      >
-        <span className="block truncate">Todos ({groupsCount})</span>
-      </button>
-      <button
-        onClick={() => onTabChange("meus")}
-        className={`min-h-10 min-w-0 rounded-lg px-2 py-2 text-sm font-medium transition-colors ${
-          tab === "meus"
-            ? "bg-teal-500/20 text-teal-400"
-            : "text-gray-400 hover:text-white"
-        }`}
-      >
-        <span className="block truncate">Meus ({myGroupsCount})</span>
-      </button>
+    <div role="group" aria-label="Quais grupos" className="flex shrink-0 gap-2">
+      {options.map(({ id, label }) => (
+        <button
+          key={id}
+          type="button"
+          onClick={() => onTabChange(id)}
+          aria-pressed={tab === id}
+          className={cn(
+            "min-h-11 rounded-full border px-4 text-[0.9375rem] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            tab === id
+              ? "border-transparent bg-accent text-primary"
+              : "border-border bg-card text-foreground hover:border-primary/40",
+          )}
+        >
+          {label}
+        </button>
+      ))}
     </div>
   );
 }

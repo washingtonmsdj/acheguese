@@ -76,9 +76,9 @@ export function ProfilePostCard({
     const diffHours = Math.floor(diffMs / 3600000);
     const diffDays = Math.floor(diffMs / 86400000);
     if (diffMins < 1) return "agora";
-    if (diffMins < 60) return `ha ${diffMins}min`;
-    if (diffHours < 24) return `ha ${diffHours}h`;
-    if (diffDays < 7) return `ha ${diffDays}d`;
+    if (diffMins < 60) return `há ${diffMins} min`;
+    if (diffHours < 24) return `há ${diffHours} h`;
+    if (diffDays < 7) return `há ${diffDays} d`;
     return date.toLocaleDateString("pt-BR");
   };
 
@@ -100,7 +100,10 @@ export function ProfilePostCard({
           onEdit={onEdit ? () => onEdit(post.id) : undefined}
           onReport={() => onReport(post.id)}
         />
-        <PostBadge type={getPostType(post.type)} isVerified={post.is_verified} />
+        <PostBadge
+          type={getPostType(post.type)}
+          isVerified={post.is_verified}
+        />
       </CardHeader>
 
       <CardContent
@@ -109,7 +112,9 @@ export function ProfilePostCard({
       >
         <PostContent content={post.content} images={post.images} />
         {post.is_edited ? (
-          <span className="mt-2 block text-xs text-gray-500">Editado</span>
+          <span className="mt-2 block text-sm text-muted-foreground">
+            Editado
+          </span>
         ) : null}
         {post.tags?.length ? (
           <PostTags tags={post.tags} onTagClick={onTagClick} />

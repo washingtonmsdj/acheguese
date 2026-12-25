@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Send } from "lucide-react";
 import { toast } from "sonner";
 
@@ -16,7 +16,6 @@ import {
   type CommunityReportReason,
 } from "@/core/moderation";
 import { ConfirmActionDialog } from "@/shared/components/ConfirmActionDialog";
-import { ScrollArea } from "@/shared/components/ui/scroll-area";
 
 import { CommentsList } from "./CommentsList";
 import { CommentsModalComposer } from "./CommentsModalComposer";
@@ -27,7 +26,8 @@ interface PostCommentsPanelProps {
   currentUserId?: string;
   canComment?: boolean;
   commentBlockedMessage?: string;
-  scrollable?: boolean;
+  /** O que vem antes dos comentários e rola junto com eles. */
+  children?: ReactNode;
 }
 
 function visitComments(
@@ -54,7 +54,7 @@ export function PostCommentsPanel({
   currentUserId,
   canComment = true,
   commentBlockedMessage = "Confirme seu bairro pra responder por aqui.",
-  scrollable = false,
+  children,
 }: PostCommentsPanelProps) {
   const { user, activeProfile } = useSessionContext();
   const { comments, loading, fetchComments, addComment, removeComment } =
@@ -123,6 +123,7 @@ export function PostCommentsPanel({
     setReportCommentId(null);
   };
 
+  const commentsCount = countComments(comments);
   const list = (
     <CommentsList
       comments={comments}
@@ -146,26 +147,18 @@ export function PostCommentsPanel({
 
   return (
     <>
-      <div className="flex min-h-0 flex-col" data-post-comments-panel="true">
-        <div className="border-b border-white/10 px-4 py-3">
-          <h3 className="text-sm font-semibold text-white">
-            Conversa no post
-          </h3>
-          <p className="mt-0.5 text-xs text-white/60">
-            {(() => {
-              const n = countComments(comments);
-              if (n === 0) return "Ainda ninguém comentou · seja o primeiro";
-              if (n === 1) return "1 vizinho comentou";
-              return `${n} vizinhos comentaram`;
-            })()}
-          </p>
+      <div className="flex min-h-0 flex-1 flex-col">
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-6">
+          {children}
+          <section data-post-comments-panel="true" className="scroll-mt-2 pt-5">
+            <h3 className="mb-4 text-lg font-medium text-foreground">
+              {commentsCount === 1
+                ? "1 comentário"
+                : `${commentsCount} comentários`}
+            </h3>
+            {list}
+          </section>
         </div>
-
-        {scrollable ? (
-          <ScrollArea className="min-h-0 flex-1 px-4 py-4">{list}</ScrollArea>
-        ) : (
-          <div className="px-1 py-4">{list}</div>
-        )}
 
         <CommentsModalComposer
           value={newComment}
@@ -187,8 +180,8 @@ export function PostCommentsPanel({
         onOpenChange={(open) => {
           if (!open) setDeleteCommentId(null);
         }}
-        title="Excluir comentario?"
-        description="Esta acao remove o comentario e as respostas vinculadas. Nao e possivel desfazer."
+        title="Excluir comentário?"
+        description="Esta ação remove o comentário e as respostas dele. Não dá para desfazer."
         confirmLabel="Excluir"
         cancelLabel="Cancelar"
         onConfirm={handleConfirmDelete}
@@ -199,7 +192,7 @@ export function PostCommentsPanel({
         onOpenChange={(open) => {
           if (!open) setReportCommentId(null);
         }}
-        contentLabel="comentario"
+        contentLabel="comentário"
         reasonOptions={COMMUNITY_REPORT_REASON_OPTIONS}
         onSubmit={handleReport}
       />

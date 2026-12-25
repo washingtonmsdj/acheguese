@@ -30,33 +30,33 @@ export interface GroupCategory {
 export const GROUP_CATEGORIES: GroupCategory[] = [
   { id: "geral", label: "Geral", description: "Conversas abertas da comunidade.", token: "#", tone: "text-slate-300" },
   { id: "bairro", label: "Bairro", description: "Assuntos de Nordeste, Santa Cruz, Vale ou Chapada.", token: "BA", tone: "text-teal-300" },
-  { id: "rua", label: "Rua e predio", description: "Organizacao por rua, bloco, vila ou condominio.", token: "R", tone: "text-cyan-300" },
-  { id: "seguranca", label: "Seguranca", description: "Alertas preventivos, cuidado e apoio local.", token: "S", tone: "text-red-300" },
-  { id: "avisos", label: "Avisos", description: "Comunicados rapidos e informacoes importantes.", token: "!", tone: "text-amber-300" },
-  { id: "comercio", label: "Comercio", description: "Lojas, vendas, promocoes e oportunidades locais.", token: "$", tone: "text-emerald-300" },
-  { id: "servicos", label: "Servicos", description: "Profissionais, reparos, diaristas e indicacoes.", token: "SV", tone: "text-blue-300" },
+  { id: "rua", label: "Rua e prédio", description: "Organização por rua, bloco, vila ou condomínio.", token: "R", tone: "text-cyan-300" },
+  { id: "seguranca", label: "Segurança", description: "Alertas preventivos, cuidado e apoio local.", token: "S", tone: "text-red-300" },
+  { id: "avisos", label: "Avisos", description: "Comunicados rápidos e informações importantes.", token: "!", tone: "text-amber-300" },
+  { id: "comercio", label: "Comércio", description: "Lojas, vendas, promoções e oportunidades locais.", token: "$", tone: "text-emerald-300" },
+  { id: "servicos", label: "Serviços", description: "Profissionais, reparos, diaristas e indicações.", token: "SV", tone: "text-blue-300" },
   { id: "gastronomia", label: "Gastronomia", description: "Comida, delivery, lanches e restaurantes.", token: "G", tone: "text-orange-300" },
   { id: "vagas", label: "Vagas", description: "Trabalho, bicos, cursos e renda.", token: "V", tone: "text-lime-300" },
-  { id: "educacao", label: "Educacao", description: "Escolas, reforco, cursos e estudo.", token: "E", tone: "text-indigo-300" },
-  { id: "cultura", label: "Cultura", description: "Arte, musica, danca, memoria e producao local.", token: "C", tone: "text-fuchsia-300" },
-  { id: "esportes", label: "Esportes", description: "Times, treinos, peladas e atividades fisicas.", token: "SP", tone: "text-green-300" },
+  { id: "educacao", label: "Educação", description: "Escolas, reforço, cursos e estudo.", token: "E", tone: "text-indigo-300" },
+  { id: "cultura", label: "Cultura", description: "Arte, música, dança, memória e produção local.", token: "C", tone: "text-fuchsia-300" },
+  { id: "esportes", label: "Esportes", description: "Times, treinos, peladas e atividades físicas.", token: "SP", tone: "text-green-300" },
   { id: "mobilidade", label: "Mobilidade", description: "Transporte, carona, motoboy e rotas.", token: "M", tone: "text-sky-300" },
-  { id: "familia", label: "Familia", description: "Criancas, idosos, cuidado e rede de apoio.", token: "F", tone: "text-pink-300" },
-  { id: "saude", label: "Saude", description: "Campanhas, orientacoes e apoio comunitario.", token: "+", tone: "text-rose-300" },
-  { id: "moradia", label: "Moradia", description: "Aluguel, manutencao, obras e vizinhanca.", token: "H", tone: "text-yellow-300" },
-  { id: "doacoes", label: "Doacoes", description: "Trocas, doacoes, vaquinhas e ajuda solidaria.", token: "D", tone: "text-purple-300" },
-  { id: "eventos", label: "Eventos", description: "Agenda, reunioes, festas e encontros.", token: "EV", tone: "text-violet-300" },
-  { id: "outros", label: "Outros", description: "Assuntos que ainda nao têm categoria propria.", token: "...", tone: "text-gray-300" },
+  { id: "familia", label: "Família", description: "Crianças, idosos, cuidado e rede de apoio.", token: "F", tone: "text-pink-300" },
+  { id: "saude", label: "Saúde", description: "Campanhas, orientações e apoio comunitário.", token: "+", tone: "text-rose-300" },
+  { id: "moradia", label: "Moradia", description: "Aluguel, manutenção, obras e vizinhança.", token: "H", tone: "text-yellow-300" },
+  { id: "doacoes", label: "Doações", description: "Trocas, doações, vaquinhas e ajuda solidária.", token: "D", tone: "text-purple-300" },
+  { id: "eventos", label: "Eventos", description: "Agenda, reuniões, festas e encontros.", token: "EV", tone: "text-violet-300" },
+  { id: "outros", label: "Outros", description: "Assuntos que ainda não têm categoria própria.", token: "...", tone: "text-gray-300" },
 ];
 
 export const GROUP_CAPABILITY_LABELS = {
   text: "Textos",
   images: "Imagens",
-  audio: "Audio",
+  audio: "Áudio",
   polls: "Enquetes",
   chat: "Bate-papo",
   reactions: "Curtidas",
-  reports: "Denuncias",
+  reports: "Denúncias",
   share_link: "Link",
 } as const;
 
@@ -101,4 +101,27 @@ export const DEFAULT_GROUP_RULES = [
 
 export function getGroupCategory(categoryId?: string | null): GroupCategory {
   return GROUP_CATEGORIES.find((category) => category.id === categoryId) ?? GROUP_CATEGORIES[0];
+}
+
+/** Assunto da Comunidade que empresta a cor a cada categoria de grupo. */
+const CATEGORY_SUBJECTS: ReadonlyMap<string, string> = new Map([
+  ["seguranca", "alerta"],
+  ["avisos", "alerta"],
+  ["comercio", "desapego"],
+  ["servicos", "desapego"],
+  ["gastronomia", "alerta"],
+  ["vagas", "civic_report"],
+  ["educacao", "pergunta"],
+  ["cultura", "evento"],
+  ["eventos", "evento"],
+  ["esportes", "recomendacao"],
+  ["saude", "recomendacao"],
+  ["familia", "favor"],
+  ["doacoes", "favor"],
+  ["mobilidade", "enquete"],
+  ["moradia", "achados"],
+]);
+
+export function getGroupSubject(category: string | null | undefined): string {
+  return CATEGORY_SUBJECTS.get(category ?? "") ?? "pergunta";
 }

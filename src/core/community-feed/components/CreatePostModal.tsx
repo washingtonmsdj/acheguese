@@ -1,3 +1,4 @@
+import "@/core/community-feed/styles/communityIdentity.css";
 import React from "react";
 import {
   Dialog,
@@ -288,11 +289,32 @@ const RAW_INTENT_GROUPS: Array<{ title: string; items: IntentDef[] }> = [
         icon: PartyPopper,
         structuralType: "evento",
         distribution: ["eventos", "moradores", "para_voce", "todos"],
-        tooltip: "Reuniao social ou tematica entre moradores.",
+        tooltip: "Reunião social ou temática entre moradores.",
       },
     ],
   },
 ];
+
+/** Cor do assunto na tela de publicar: a mesma que a publicação terá no mural. */
+const INTENT_SUBJECTS: ReadonlyMap<IntentId, string> = new Map<IntentId, string>([
+  ["pergunta", "pergunta"],
+  ["enquete", "enquete"],
+  ["recomendacao", "recomendacao"],
+  ["aviso_comunitario", "alerta"],
+  ["alerta_urgente", "alerta"],
+  ["reportar_problema", "civic_report"],
+  ["oportunidade", "favor"],
+  ["servico", "favor"],
+  ["classificado", "desapego"],
+  ["promocao", "recomendacao"],
+  ["evento", "evento"],
+  ["mutirao", "evento"],
+  ["encontro", "evento"],
+]);
+
+function getIntentSubject(intent: IntentId): string | null {
+  return INTENT_SUBJECTS.get(intent) ?? null;
+}
 
 function isLaunchIntentEnabled(id: IntentId): boolean {
   switch (id) {
@@ -1066,21 +1088,22 @@ export function CreatePostModal({
 
   return (
     <Dialog open={open} onOpenChange={handleClose}>
-      <DialogContent className="bottom-0 left-0 right-0 top-auto max-h-[92dvh] w-full max-w-none translate-x-0 translate-y-0 gap-0 overflow-hidden rounded-b-none rounded-t-2xl border-x-0 border-b-0 p-0 sm:bottom-auto sm:left-[50%] sm:right-auto sm:top-[50%] sm:max-h-[88vh] sm:max-w-[760px] sm:translate-x-[-50%] sm:translate-y-[-50%] sm:rounded-lg sm:border">
+      <DialogContent
+        data-subject={getIntentSubject(intent) ?? undefined}
+        className="community-scope community-subject bg-background text-foreground bottom-0 left-0 right-0 top-auto max-h-[92dvh] w-full max-w-none translate-x-0 translate-y-0 gap-0 overflow-hidden rounded-b-none rounded-t-2xl border-x-0 border-b-0 p-0 sm:bottom-auto sm:left-[50%] sm:right-auto sm:top-[50%] sm:max-h-[88vh] grid-cols-[minmax(0,1fr)] sm:max-w-[41.25rem] sm:translate-x-[-50%] sm:translate-y-[-50%] sm:rounded-lg sm:border">
         <DialogHeader className="border-b border-border px-4 py-3 text-left sm:px-5 sm:py-4">
-          <DialogTitle className="text-base font-semibold">
+          <DialogTitle className="text-lg font-medium">
             {editPostId
-              ? "Editar conteúdo territorial"
-              : "Criar conteúdo territorial"}
+              ? "Editar publicação"
+              : "Nova publicação"}
           </DialogTitle>
-          <DialogDescription className="pr-8 text-xs">
-            Escolha o formato, escreva com clareza e confirme onde o conteúdo
-            será exibido.
+          <DialogDescription className="pr-8 text-sm">
+            Escolha o assunto, escreva e confira quem vai ver.
           </DialogDescription>
           {!editPostId && saveStatusView ? (
             <p
               className={cn(
-                "mt-1 flex items-center gap-1.5 text-[11px]",
+                "mt-1 flex items-center gap-1.5 text-sm",
                 saveStatusView.className,
               )}
               aria-live="polite"
@@ -1098,7 +1121,7 @@ export function CreatePostModal({
             >
               <div className="min-w-0">
                 <p className="font-medium">Você tem um rascunho salvo</p>
-                <p className="text-xs text-muted-foreground">
+                <p className="text-sm text-muted-foreground">
                   {formattedSavedAt
                     ? `Última edição às ${formattedSavedAt}. Continue de onde parou.`
                     : "Continue de onde parou."}
@@ -1132,7 +1155,7 @@ export function CreatePostModal({
             </Avatar>
             <div className="min-w-0">
               <p className="text-sm font-medium">{displayName}</p>
-              <p className="text-xs text-muted-foreground">
+              <p className="text-sm text-muted-foreground">
                 {selectedIntent.label}
               </p>
             </div>
@@ -1154,19 +1177,19 @@ export function CreatePostModal({
               aria-expanded={intentPickerExpanded}
               aria-controls={intentPickerId}
             >
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                <SelectedIntentIcon className="h-4 w-4" aria-hidden="true" />
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground">
+                <SelectedIntentIcon className="h-5 w-5" aria-hidden="true" />
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block text-xs text-muted-foreground">
-                  Tipo de publicação
+                <span className="block text-sm text-muted-foreground">
+                  Assunto
                 </span>
                 <span className="block truncate text-sm font-semibold">
                   {selectedIntent.label}
                 </span>
               </span>
-              <span className="hidden text-xs text-muted-foreground sm:inline">
-                Alterar tipo
+              <span className="hidden text-sm text-muted-foreground sm:inline">
+                Trocar
               </span>
               <ChevronDown
                 className={cn(
@@ -1184,7 +1207,7 @@ export function CreatePostModal({
               >
                 {INTENT_GROUPS.map((group) => (
                   <div key={group.title} className="space-y-2">
-                    <p className="text-[0.68rem] font-medium uppercase text-muted-foreground">
+                    <p className="text-sm font-medium text-muted-foreground">
                       {group.title}
                     </p>
                     <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
@@ -1200,27 +1223,25 @@ export function CreatePostModal({
                                   setIntent(item.id);
                                   setIntentPickerExpanded(false);
                                 }}
+                                data-subject={getIntentSubject(item.id) ?? undefined}
                                 className={cn(
-                                  "min-h-11 rounded-lg border p-2.5 text-left transition-colors",
+                                  "community-subject flex min-h-14 items-center gap-2.5 rounded-xl border p-2 text-left transition-colors",
                                   active
-                                    ? "border-primary bg-primary/10 text-primary"
+                                    ? "border-primary bg-accent"
                                     : "border-border hover:border-primary/40",
                                 )}
                               >
-                                <span className="flex items-center gap-2">
-                                  <Icon
-                                    className="h-4 w-4 shrink-0"
-                                    aria-hidden="true"
-                                  />
-                                  <span className="truncate text-xs font-semibold">
-                                    {item.label}
-                                  </span>
+                                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+                                  <Icon className="h-[1.125rem] w-[1.125rem]" aria-hidden="true" />
+                                </span>
+                                <span className="min-w-0 text-sm font-medium leading-[1.125rem] text-foreground">
+                                  {item.label}
                                 </span>
                               </button>
                             </TooltipTrigger>
                             <TooltipContent
                               side="bottom"
-                              className="max-w-[280px] text-xs"
+                              className="max-w-[280px] text-sm"
                             >
                               {item.tooltip}
                             </TooltipContent>
@@ -1237,7 +1258,7 @@ export function CreatePostModal({
             <section className="space-y-3 rounded-lg border border-border bg-card p-3">
               <p className="text-sm font-semibold">Enquete</p>
               <div>
-                <label className="text-xs text-muted-foreground">
+                <label className="text-sm text-muted-foreground">
                   Pergunta
                 </label>
                 <Input
@@ -1247,7 +1268,7 @@ export function CreatePostModal({
                 />
               </div>
               <div className="space-y-2">
-                <label className="text-xs text-muted-foreground">Opções</label>
+                <label className="text-sm text-muted-foreground">Opções</label>
                 {pollOptions.map((opt, idx) => (
                   <Input
                     key={`poll-opt-${idx}`}
@@ -1275,7 +1296,7 @@ export function CreatePostModal({
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 <div>
-                  <label className="text-xs text-muted-foreground">
+                  <label className="text-sm text-muted-foreground">
                     Duração
                   </label>
                   <Select
@@ -1297,7 +1318,7 @@ export function CreatePostModal({
                   </Select>
                 </div>
                 <div className="space-y-2">
-                  <label className="text-xs text-muted-foreground">
+                  <label className="text-sm text-muted-foreground">
                     Configuração
                   </label>
                   <button
@@ -1332,7 +1353,7 @@ export function CreatePostModal({
               <p className="text-sm font-semibold">Problema</p>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 <div>
-                  <label className="text-xs text-muted-foreground">
+                  <label className="text-sm text-muted-foreground">
                     Localização
                   </label>
                   <Input
@@ -1342,7 +1363,7 @@ export function CreatePostModal({
                   />
                 </div>
                 <div>
-                  <label className="text-xs text-muted-foreground">
+                  <label className="text-sm text-muted-foreground">
                     Categoria
                   </label>
                   <Input
@@ -1354,7 +1375,7 @@ export function CreatePostModal({
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 <div>
-                  <label className="text-xs text-muted-foreground">
+                  <label className="text-sm text-muted-foreground">
                     Gravidade
                   </label>
                   <Select
@@ -1375,7 +1396,7 @@ export function CreatePostModal({
                   </Select>
                 </div>
                 <div>
-                  <label className="text-xs text-muted-foreground">
+                  <label className="text-sm text-muted-foreground">
                     Recorrência
                   </label>
                   <Select
@@ -1396,7 +1417,7 @@ export function CreatePostModal({
                 </div>
               </div>
               <div>
-                <label className="text-xs text-muted-foreground">
+                <label className="text-sm text-muted-foreground">
                   Descrição estruturada
                 </label>
                 <Textarea
@@ -1412,7 +1433,7 @@ export function CreatePostModal({
               <p className="text-sm font-semibold">Evento</p>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 <div>
-                  <label className="text-xs text-muted-foreground">Data</label>
+                  <label className="text-sm text-muted-foreground">Data</label>
                   <Input
                     type="date"
                     value={eventDate}
@@ -1420,7 +1441,7 @@ export function CreatePostModal({
                   />
                 </div>
                 <div>
-                  <label className="text-xs text-muted-foreground">
+                  <label className="text-sm text-muted-foreground">
                     Horário
                   </label>
                   <Input
@@ -1432,7 +1453,7 @@ export function CreatePostModal({
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 <div>
-                  <label className="text-xs text-muted-foreground">Local</label>
+                  <label className="text-sm text-muted-foreground">Local</label>
                   <Input
                     value={eventPlace}
                     onChange={(e) => setEventPlace(e.target.value)}
@@ -1440,7 +1461,7 @@ export function CreatePostModal({
                   />
                 </div>
                 <div>
-                  <label className="text-xs text-muted-foreground">
+                  <label className="text-sm text-muted-foreground">
                     Limite de participantes (opcional)
                   </label>
                   <Input
@@ -1453,7 +1474,7 @@ export function CreatePostModal({
                 </div>
               </div>
               <div>
-                <label className="text-xs text-muted-foreground">
+                <label className="text-sm text-muted-foreground">
                   Descrição
                 </label>
                 <Textarea
@@ -1469,7 +1490,7 @@ export function CreatePostModal({
               <p className="text-sm font-semibold">Oportunidade</p>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 <div>
-                  <label className="text-xs text-muted-foreground">
+                  <label className="text-sm text-muted-foreground">
                     Tipo de oportunidade
                   </label>
                   <Select
@@ -1491,7 +1512,7 @@ export function CreatePostModal({
                   </Select>
                 </div>
                 <div>
-                  <label className="text-xs text-muted-foreground">
+                  <label className="text-sm text-muted-foreground">
                     Perfil profissional vinculado (opcional)
                   </label>
                   <Select
@@ -1514,14 +1535,14 @@ export function CreatePostModal({
                     </SelectContent>
                   </Select>
                   {loadingOwnedProfessionalProfiles ? (
-                    <p className="mt-1 text-[11px] text-muted-foreground">
+                    <p className="mt-1 text-sm text-muted-foreground">
                       Carregando seus perfis profissionais...
                     </p>
                   ) : null}
                 </div>
               </div>
               <div>
-                <label className="text-xs text-muted-foreground">
+                <label className="text-sm text-muted-foreground">
                   Categoria profissional
                 </label>
                 <Input
@@ -1532,7 +1553,7 @@ export function CreatePostModal({
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 <div>
-                  <label className="text-xs text-muted-foreground">
+                  <label className="text-sm text-muted-foreground">
                     Tipo de trabalho
                   </label>
                   <Input
@@ -1542,7 +1563,7 @@ export function CreatePostModal({
                   />
                 </div>
                 <div>
-                  <label className="text-xs text-muted-foreground">
+                  <label className="text-sm text-muted-foreground">
                     Valor (opcional)
                   </label>
                   <Input
@@ -1554,7 +1575,7 @@ export function CreatePostModal({
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 <div>
-                  <label className="text-xs text-muted-foreground">
+                  <label className="text-sm text-muted-foreground">
                     Urgencia
                   </label>
                   <Select
@@ -1575,7 +1596,7 @@ export function CreatePostModal({
                   </Select>
                 </div>
                 <div>
-                  <label className="text-xs text-muted-foreground">
+                  <label className="text-sm text-muted-foreground">
                     Duração
                   </label>
                   <Input
@@ -1586,7 +1607,7 @@ export function CreatePostModal({
                 </div>
               </div>
               <div>
-                <label className="text-xs text-muted-foreground">Contato</label>
+                <label className="text-sm text-muted-foreground">Contato</label>
                 <Input
                   value={opportunityContact}
                   onChange={(e) => setOpportunityContact(e.target.value)}
@@ -1594,7 +1615,7 @@ export function CreatePostModal({
                 />
               </div>
               <div>
-                <label className="text-xs text-muted-foreground">
+                <label className="text-sm text-muted-foreground">
                   Descrição
                 </label>
                 <Textarea
@@ -1607,36 +1628,32 @@ export function CreatePostModal({
             </section>
           ) : (
             <section className="space-y-2">
-              <p className="text-xs text-muted-foreground">Descrição</p>
+              <p className="sr-only" id="community-post-text-label">Texto da publicação</p>
               <Textarea
+                aria-labelledby="community-post-text-label"
                 value={genericDescription}
                 onChange={(e) => setGenericDescription(e.target.value)}
-                placeholder="Descreva o que deseja publicar no território."
-                className="min-h-[140px]"
+                placeholder="O que você quer contar para os vizinhos?"
+                className="min-h-[140px] text-base"
                 maxLength={2000}
               />
-              <p className="text-[11px] text-muted-foreground">
+              <p className="text-sm text-muted-foreground">
                 {genericDescription.length}/2000
               </p>
             </section>
           )}
           {!editPostId ? (
             <section className="space-y-2">
-              <div className="flex items-center justify-between">
-                <p className="text-xs text-muted-foreground">
-                  Midia ({form.images.length}/{POST_LIMITS.MAX_IMAGES})
-                </p>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  type="button"
-                  onClick={form.handleAddImage}
-                  disabled={form.images.length >= POST_LIMITS.MAX_IMAGES}
-                  aria-label="Adicionar imagens"
-                >
-                  <Image className="h-4 w-4" />
-                </Button>
-              </div>
+              <Button
+                variant="outline"
+                type="button"
+                onClick={form.handleAddImage}
+                disabled={form.images.length >= POST_LIMITS.MAX_IMAGES}
+                className="h-12 w-full gap-2 rounded-xl border-dashed text-[0.9375rem] font-medium text-primary hover:bg-accent hover:text-primary"
+              >
+                <Image className="h-5 w-5" aria-hidden="true" />
+                Adicionar fotos ({form.images.length}/{POST_LIMITS.MAX_IMAGES})
+              </Button>
               {form.images.length > 0 && (
                 <div className="flex gap-2 flex-wrap">
                   {form.images.map((img, i) => (
@@ -1661,8 +1678,8 @@ export function CreatePostModal({
             </section>
           ) : null}
           <section className="space-y-2">
-            <p className="text-xs text-muted-foreground">
-              Distribuicao territorial
+            <p className="text-sm text-muted-foreground">
+              Quem vê
             </p>
             <div className="flex flex-wrap gap-2">
               {DISTRIBUTION_LEVEL_OPTIONS.map((option) => (
@@ -1674,7 +1691,7 @@ export function CreatePostModal({
                     form.setReach(reachFromTerritorialLevel(option.value));
                   }}
                   className={cn(
-                    "rounded-full border px-3 py-1 text-xs",
+                    "rounded-full border px-3 py-1 text-sm",
                     distributionLevel === option.value
                       ? "border-primary bg-primary/10 text-primary"
                       : "border-border text-muted-foreground",
@@ -1687,18 +1704,18 @@ export function CreatePostModal({
           </section>
         </div>
         <div className="flex items-center justify-between gap-2 border-t border-border bg-background px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 sm:px-5 sm:py-3">
-          <p className="sr-only text-xs text-muted-foreground sm:not-sr-only">
+          <p className="sr-only text-sm text-muted-foreground sm:not-sr-only">
             {publicationPermissionError
               ? publicationPermissionError
               : canPublish
-                ? "Estrutura valida para publicação"
+                ? "Tudo certo para publicar"
                 : "Complete os campos obrigatórios"}
           </p>
-          <div className="flex w-full gap-2 sm:w-auto">
+          <div className="flex w-full min-w-0 gap-2 sm:w-auto">
             <Button
               variant="ghost"
               onClick={handleClose}
-              className="flex-1 sm:flex-none"
+              className="hidden h-11 rounded-full sm:inline-flex"
             >
               Cancelar
             </Button>
@@ -1708,7 +1725,7 @@ export function CreatePostModal({
                 variant="ghost"
                 onClick={() => setConfirmDiscardOpen(true)}
                 disabled={publishing || savingDraft}
-                className="flex-1 text-destructive hover:bg-destructive/10 hover:text-destructive sm:flex-none"
+                className="h-11 rounded-full px-3 text-destructive hover:bg-destructive/10 hover:text-destructive"
               >
                 Descartar
               </Button>
@@ -1718,7 +1735,7 @@ export function CreatePostModal({
                 variant="outline"
                 onClick={handleSaveDraft}
                 disabled={savingDraft || publishing}
-                className="flex-1 sm:flex-none"
+                className="h-11 flex-1 rounded-full px-3 sm:flex-none"
               >
                 {savingDraft ? "Salvando..." : "Salvar rascunho"}
               </Button>
@@ -1726,7 +1743,7 @@ export function CreatePostModal({
             <Button
               onClick={handlePublish}
               disabled={!canPublish}
-              className="flex-1 sm:flex-none"
+              className="h-11 flex-1 rounded-full px-5 text-base font-medium sm:flex-none"
             >
               {publishing
                 ? editPostId

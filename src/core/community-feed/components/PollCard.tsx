@@ -2,7 +2,10 @@ import React from "react";
 import { Button } from "@/shared/components/ui/button";
 import { usePollVote } from "@/core/community-feed/hooks/usePollVote";
 import { Poll } from "@/shared/types/poll";
-import { INLINE_STYLES, SPACING } from "@/core/community-feed/styles/communityDesignSystem";
+import {
+  INLINE_STYLES,
+  SPACING,
+} from "@/core/community-feed/styles/communityDesignSystem";
 import { Check, Clock } from "lucide-react";
 import { cn } from "@/shared/utils/cn";
 /**
@@ -37,7 +40,10 @@ export function PollCard({ pollId, poll, className }: PollCardProps) {
   const showResults = hasVoted || isExpired;
 
   return (
-    <div className={cn("space-y-3", className)}>
+    <div
+      className={cn("community-subject space-y-3", className)}
+      data-subject="enquete"
+    >
       {/* Cabeçalho da enquete */}
       <div className="flex items-start justify-between gap-3">
         <h3
@@ -49,7 +55,7 @@ export function PollCard({ pollId, poll, className }: PollCardProps) {
 
         {/* Indicador de tempo */}
         <div
-          className="flex items-center gap-1.5 text-xs flex-shrink-0"
+          className="flex items-center gap-1.5 text-sm flex-shrink-0"
           style={isExpired ? INLINE_STYLES.textMuted : INLINE_STYLES.textCyan}
         >
           <Clock className="h-3.5 w-3.5" />
@@ -73,13 +79,8 @@ export function PollCard({ pollId, poll, className }: PollCardProps) {
                 <Button
                   onClick={() => vote(option.id)}
                   disabled={isVoting}
-                  className="w-full h-auto py-3 px-4 text-left justify-start font-medium text-sm rounded-lg border transition-all duration-200 hover:scale-[1.02]"
+                  className="w-full h-auto py-3 px-4 text-left justify-start min-h-12 text-base font-medium rounded-xl border bg-card text-foreground whitespace-normal hover:border-primary/40 hover:bg-accent"
                   variant="outline"
-                  style={{
-                    backgroundColor: "rgba(255, 255, 255, 0.05)",
-                    borderColor: "rgba(255, 255, 255, 0.1)",
-                    color: "#FFFFFF",
-                  }}
                 >
                   {option.text}
                 </Button>
@@ -89,8 +90,8 @@ export function PollCard({ pollId, poll, className }: PollCardProps) {
                   className="relative w-full py-3 px-4 rounded-lg border overflow-hidden"
                   style={{
                     borderColor: isSelected
-                      ? "rgba(79, 209, 197, 0.5)"
-                      : "rgba(255, 255, 255, 0.1)",
+                      ? "hsl(var(--primary) / 0.5)"
+                      : "hsl(var(--border))",
                   }}
                 >
                   {/* Barra de progresso */}
@@ -99,10 +100,10 @@ export function PollCard({ pollId, poll, className }: PollCardProps) {
                     style={{
                       width: `${option.percentage}%`,
                       backgroundColor: isSelected
-                        ? "rgba(79, 209, 197, 0.2)"
+                        ? "hsl(var(--primary) / 0.16)"
                         : isWinning
-                          ? "rgba(79, 209, 197, 0.1)"
-                          : "rgba(255, 255, 255, 0.05)",
+                          ? "hsl(var(--primary) / 0.08)"
+                          : "hsl(var(--muted))",
                     }}
                   />
 
@@ -112,11 +113,11 @@ export function PollCard({ pollId, poll, className }: PollCardProps) {
                       {isSelected && (
                         <Check
                           className="h-4 w-4 flex-shrink-0"
-                          style={{ color: "#4FD1C5" }}
+                          style={INLINE_STYLES.textCyan}
                         />
                       )}
                       <span
-                        className="text-sm font-medium truncate"
+                        className="break-words text-base font-medium"
                         style={INLINE_STYLES.textPrimary}
                       >
                         {option.text}
@@ -134,7 +135,7 @@ export function PollCard({ pollId, poll, className }: PollCardProps) {
                       >
                         {option.percentage}%
                       </span>
-                      <span className="text-xs" style={INLINE_STYLES.textMuted}>
+                      <span className="text-sm" style={INLINE_STYLES.textMuted}>
                         ({option.votes})
                       </span>
                     </div>
@@ -148,7 +149,7 @@ export function PollCard({ pollId, poll, className }: PollCardProps) {
 
       {/* Rodapé com total de votos */}
       <div
-        className="flex items-center justify-between text-xs pt-1"
+        className="flex items-center justify-between text-sm pt-1"
         style={INLINE_STYLES.textSecondary}
       >
         <span>
@@ -157,7 +158,10 @@ export function PollCard({ pollId, poll, className }: PollCardProps) {
         </span>
 
         {hasVoted && !isExpired && (
-          <span className="inline-flex items-center gap-1" style={INLINE_STYLES.textCyan}>
+          <span
+            className="inline-flex items-center gap-1"
+            style={INLINE_STYLES.textCyan}
+          >
             <Check className="h-3.5 w-3.5" aria-hidden="true" />
             Você votou
           </span>

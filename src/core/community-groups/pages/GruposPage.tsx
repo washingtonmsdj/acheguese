@@ -1,9 +1,15 @@
 import React, { useMemo, useState } from "react";
 import { toast } from "sonner";
-import { useGrupos, type GroupSort } from "@/core/community-groups/hooks/useGrupos";
+import {
+  useGrupos,
+  type GroupSort,
+} from "@/core/community-groups/hooks/useGrupos";
 import { useHomeCommunityHref } from "@/core/routing/hooks/useHomeCommunityHref";
-import { Hash, Loader2, Lock, Sparkles, Users } from "lucide-react";
-import { CommunityPortalGate, useCommunityAccess } from "@/core/community-experience/access";
+import { Loader2, Users } from "lucide-react";
+import {
+  CommunityPortalGate,
+  useCommunityAccess,
+} from "@/core/community-experience/access";
 import { useTerritorialContext } from "@/core/routing/components/TerritorialLayout";
 import {
   resolveCommunityRouteDefaultLocationId,
@@ -16,6 +22,9 @@ import { GruposList } from "@/shared/components/grupos/GruposList";
 import { CreateGroupDialog } from "@/shared/components/grupos/CreateGroupDialog";
 import { GROUP_CATEGORIES } from "@/shared/constants/groupTaxonomy";
 import { useInfiniteScroll } from "@/shared/hooks/useInfiniteScroll";
+import { cn } from "@/shared/utils/cn";
+import { SubjectBand } from "@/core/community-feed/components/SubjectBand";
+import "@/core/community-feed/styles/communityIdentity.css";
 import { sanitizePostCount } from "@/shared/utils/postCounts";
 
 const SORT_OPTIONS: Array<{ id: GroupSort; label: string }> = [
@@ -81,20 +90,27 @@ export default function GruposPage({ embedded = false }: GruposPageProps) {
     onLoadMore: loadMore,
   });
   const myGroupsCount = groups.filter((group) => group.is_member).length;
-  const openGroupsCount = groups.filter((group) => !group.is_private).length;
   const visibleGroups = useMemo(
-    () => categoryFilter === "todos"
-      ? groups
-      : groups.filter((group) => (group.category || "geral") === categoryFilter),
+    () =>
+      categoryFilter === "todos"
+        ? groups
+        : groups.filter(
+            (group) => (group.category || "geral") === categoryFilter,
+          ),
     [categoryFilter, groups],
   );
   const categoryOptions = useMemo(() => {
     const used = new Set(groups.map((group) => group.category || "geral"));
-    return GROUP_CATEGORIES.filter((category) => used.has(category.id)).slice(0, 12);
+    return GROUP_CATEGORIES.filter((category) => used.has(category.id)).slice(
+      0,
+      12,
+    );
   }, [groups]);
   const handleOpenCreateGroup = () => {
     if (!communityAccess.can.create_group) {
-      toast.info("Criar grupos exige participacao ativa e residencia verificada nesta comunidade.");
+      toast.info(
+        "Criar grupos exige participação ativa e residência verificada nesta comunidade.",
+      );
       return;
     }
 
@@ -107,17 +123,23 @@ export default function GruposPage({ embedded = false }: GruposPageProps) {
         className={
           embedded
             ? "flex min-h-48 items-center justify-center"
-            : "flex min-h-screen items-center justify-center bg-[#0b1417]"
+            : "community-scope flex min-h-screen items-center justify-center bg-background"
         }
       >
-        <Loader2 className="h-6 w-6 animate-spin text-teal-400" />
+        <Loader2 className="h-6 w-6 animate-spin text-primary" />
       </div>
     );
   }
 
   if (!communityAccess.can.join_group) {
     return (
-      <div className={embedded ? "min-h-48 text-white" : "min-h-screen bg-[#0b1417] text-white"}>
+      <div
+        className={
+          embedded
+            ? "min-h-48"
+            : "community-scope min-h-screen bg-background text-foreground"
+        }
+      >
         <CommunityPortalGate
           resolved={resolved}
           activeMemberIds={territorialContext.activeMemberIds}
@@ -131,180 +153,113 @@ export default function GruposPage({ embedded = false }: GruposPageProps) {
     <div
       className={
         embedded
-          ? "w-full min-w-0 text-white"
-          : "min-h-screen w-full max-w-full overflow-x-hidden bg-[#0b1417] text-white"
+          ? "community-subject w-full min-w-0 text-foreground"
+          : "community-scope community-subject min-h-screen w-full max-w-full overflow-x-hidden bg-background text-foreground"
       }
+      data-subject="recomendacao"
+      data-screen-subject="recomendacao"
       data-community-groups-view={embedded ? "embedded" : "standalone"}
     >
       {!embedded ? (
-        <GruposHeader backHref={communityHref} onCreateClick={handleOpenCreateGroup} />
+        <GruposHeader
+          backHref={communityHref}
+          onCreateClick={handleOpenCreateGroup}
+        />
       ) : null}
 
       <div
         className={
           embedded
-            ? "w-full min-w-0 space-y-3"
-            : "mx-auto w-full max-w-6xl min-w-0 space-y-4 px-3 py-4 sm:px-4 md:space-y-5 md:px-6 md:py-5"
+            ? "-mt-3 w-full min-w-0 space-y-4 sm:mt-0"
+            : "mx-auto w-full max-w-[41.75rem] min-w-0 space-y-4 px-4 py-4 sm:px-6 md:py-6"
         }
       >
-        <section className="overflow-hidden rounded-2xl border border-teal-400/15 bg-[radial-gradient(1200px_220px_at_0%_0%,rgba(45,212,191,0.14),transparent),#0f191d] p-3.5 shadow-2xl shadow-black/20 md:p-5">
-          <div className="flex min-w-0 flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-            <div className="min-w-0">
-              <div className="inline-flex items-center gap-1.5 rounded-full border border-teal-300/25 bg-teal-400/10 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide text-teal-200">
-                <Sparkles className="h-3 w-3" />
-                Comunidade ativa
-              </div>
-              <h1
-                className={
-                  embedded
-                    ? "mt-2 break-words text-xl font-semibold leading-tight text-white sm:text-2xl"
-                    : "mt-2 break-words text-2xl font-semibold leading-tight text-white sm:text-3xl md:text-4xl"
-                }
+        <SubjectBand
+          subject="recomendacao"
+          icon={Users}
+          headingLevel={embedded ? "h2" : "h1"}
+          title={totalCount === 1 ? "1 grupo" : `${totalCount} grupos`}
+          description="Gente do bairro com o mesmo assunto"
+          // Fora da aba, o botão de criar já está no topo da página.
+          actionLabel={embedded ? "Criar" : undefined}
+          onAction={handleOpenCreateGroup}
+        />
+
+        <GruposSearch
+          searchQuery={searchQuery}
+          onSearchChange={setSearchQuery}
+        />
+
+        <div className="flex min-w-0 items-center justify-between gap-2">
+          <GruposTabs
+            tab={tab}
+            onTabChange={setTab}
+            groupsCount={groups.length}
+            myGroupsCount={myGroupsCount}
+          />
+          <select
+            value={sortBy}
+            onChange={(event) => setSortBy(event.target.value as GroupSort)}
+            aria-label="Ordenar grupos"
+            className="h-11 min-w-0 rounded-full border border-border bg-card px-3 text-base text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring sm:text-sm"
+          >
+            {SORT_OPTIONS.map((option) => (
+              <option key={option.id} value={option.id}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        {categoryOptions.length > 1 ? (
+          <div
+            role="group"
+            aria-label="Assunto do grupo"
+            className="-mx-4 flex gap-2 overflow-x-auto px-4 [-ms-overflow-style:none] [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0 [&::-webkit-scrollbar]:hidden"
+          >
+            {[
+              { id: "todos", label: "Todos os assuntos" },
+              ...categoryOptions,
+            ].map(({ id, label }) => (
+              <button
+                type="button"
+                key={id}
+                onClick={() => setCategoryFilter(id)}
+                aria-pressed={categoryFilter === id}
+                className={cn(
+                  "min-h-11 shrink-0 rounded-full border px-4 text-[0.9375rem] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+                  categoryFilter === id
+                    ? "border-transparent bg-accent text-primary"
+                    : "border-border bg-card text-foreground hover:border-primary/40",
+                )}
               >
-                {embedded ? "Grupos da comunidade" : "Grupos do bairro, com foco no que importa"}
-              </h1>
-              <p className="mt-2 max-w-2xl text-[13px] leading-relaxed text-white/70 sm:text-sm">
-                {embedded
-                  ? "Encontre conversas locais organizadas por tema, participe ou crie um novo grupo."
-                  : "Entre em conversas locais por tema e mantenha tudo organizado: moradores, serviços, comércio e suporte da comunidade em um só lugar."}
-              </p>
-              <div className="mt-3 flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setTab("meus")}
-                  className="rounded-full border border-white/10 bg-white/[0.06] px-3 py-1.5 text-[11px] font-medium text-white/90 hover:bg-white/[0.1]"
-                >
-                  Ver meus grupos
-                </button>
-                <button
-                  type="button"
-                  onClick={handleOpenCreateGroup}
-                  className="rounded-full border border-teal-300/40 bg-teal-400/15 px-3 py-1.5 text-[11px] font-semibold text-teal-100 hover:bg-teal-400/25"
-                >
-                  Criar grupo
-                </button>
-              </div>
-            </div>
-
-            <div className="grid min-w-0 grid-cols-2 gap-1.5 sm:gap-2 lg:w-[380px]">
-              {[
-                { label: "grupos", value: totalCount, icon: Hash },
-                { label: "meus", value: myGroupsCount, icon: Users },
-              ].map(({ label, value, icon: Icon }) => (
-                <div key={label} className="min-w-0 rounded-xl border border-white/10 bg-black/25 p-2.5 sm:p-3">
-                  <Icon className="mb-1.5 h-3.5 w-3.5 text-teal-200 sm:mb-2 sm:h-4 sm:w-4" />
-                  <p className="truncate text-base font-semibold sm:text-lg">{value}</p>
-                  <p className="truncate text-[10px] uppercase tracking-wide text-white/55 sm:text-[11px]">{label}</p>
-                </div>
-              ))}
-            </div>
+                {label}
+              </button>
+            ))}
           </div>
-        </section>
+        ) : null}
 
-        <section className="min-w-0">
-          <main className="min-w-0 space-y-4">
-            <div className="rounded-2xl border border-white/10 bg-white/[0.035] p-2.5 sm:p-3 md:p-4">
-              <div className="grid min-w-0 gap-3 md:grid-cols-[minmax(0,1fr)_18rem]">
-                <GruposSearch
-                  searchQuery={searchQuery}
-                  onSearchChange={setSearchQuery}
-                />
-                <GruposTabs
-                  tab={tab}
-                  onTabChange={setTab}
-                  groupsCount={groups.length}
-                  myGroupsCount={myGroupsCount}
-                />
-              </div>
-              <div className="mt-3 flex items-center gap-1.5 overflow-x-auto pb-1">
-                {SORT_OPTIONS.map((opt) => (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    onClick={() => setSortBy(opt.id)}
-                    className={`shrink-0 rounded-full border px-2.5 py-1 text-[11px] sm:text-xs ${
-                      sortBy === opt.id
-                        ? "border-teal-300 bg-teal-400/15 text-teal-100"
-                        : "border-white/10 bg-white/[0.03] text-white/55 hover:text-white"
-                    }`}
-                  >
-                    {opt.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="min-w-0 rounded-2xl border border-white/10 bg-white/[0.035] p-2.5 sm:p-3 md:p-4">
-              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <h2 className="text-xs font-semibold text-white sm:text-sm">Categorias</h2>
-                  <span className="text-xs text-white/55">{visibleGroups.length} visiveis</span>
-                </div>
-                <div className="grid min-w-0 grid-cols-2 gap-1.5 sm:flex sm:items-center sm:gap-2">
-                  <div className="flex items-center justify-between gap-1 rounded-lg border border-white/10 bg-black/20 px-2 py-1 text-[11px]">
-                    <span className="inline-flex items-center gap-1 text-white/60">
-                      <Lock className="h-3.5 w-3.5 text-amber-300" />
-                      abertos
-                    </span>
-                    <span className="font-semibold text-white">{openGroupsCount}</span>
-                  </div>
-                  <div className="flex items-center justify-between gap-1 rounded-lg border border-white/10 bg-black/20 px-2 py-1 text-[11px]">
-                    <span className="inline-flex items-center gap-1 text-white/60">
-                      <Users className="h-3.5 w-3.5 text-teal-300" />
-                      participando
-                    </span>
-                    <span className="font-semibold text-white">{myGroupsCount}</span>
-                  </div>
-                </div>
-              </div>
-              <div className="flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  onClick={() => setCategoryFilter("todos")}
-                    className={`rounded-full border px-2.5 py-1.5 text-[11px] font-medium transition-colors sm:px-3 sm:text-xs ${
-                    categoryFilter === "todos"
-                      ? "border-teal-300 bg-teal-400/15 text-teal-100"
-                      : "border-white/10 bg-white/[0.03] text-white/55 hover:text-white"
-                  }`}
-                >
-                  Todos
-                </button>
-                {categoryOptions.map((category) => (
-                  <button
-                    type="button"
-                    key={category.id}
-                    onClick={() => setCategoryFilter(category.id)}
-                    className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-[11px] font-medium transition-colors sm:gap-2 sm:px-3 sm:text-xs ${
-                      categoryFilter === category.id
-                        ? "border-teal-300 bg-teal-400/15 text-teal-100"
-                        : "border-white/10 bg-white/[0.03] text-white/55 hover:text-white"
-                    }`}
-                  >
-                    <span className="text-[10px] font-bold">{category.token}</span>
-                    {category.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <GruposList
-              groups={visibleGroups.map((group) => ({
-                ...group,
-                members_count: sanitizePostCount(group.members_count),
-              }))}
-              isLoading={isLoading}
-              tab={tab}
-              getGroupHref={(groupId) => `${communityHref}/grupos/${groupId}`}
-              onJoin={(_e, groupId) => handleJoin(groupId)}
-              onTabChange={setTab}
-            />
-            {hasMore && (
-              <div ref={sentinelRef} className="flex items-center justify-center py-3">
-                {isLoadingMore ? <Loader2 className="h-5 w-5 animate-spin text-teal-400" /> : null}
-              </div>
-            )}
-          </main>
-        </section>
+        <GruposList
+          groups={visibleGroups.map((group) => ({
+            ...group,
+            members_count: sanitizePostCount(group.members_count),
+          }))}
+          isLoading={isLoading}
+          tab={tab}
+          getGroupHref={(groupId) => `${communityHref}/grupos/${groupId}`}
+          onJoin={(_e, groupId) => handleJoin(groupId)}
+          onTabChange={setTab}
+        />
+        {hasMore && (
+          <div
+            ref={sentinelRef}
+            className="flex items-center justify-center py-3"
+          >
+            {isLoadingMore ? (
+              <Loader2 className="h-5 w-5 animate-spin text-primary" />
+            ) : null}
+          </div>
+        )}
       </div>
 
       <CreateGroupDialog

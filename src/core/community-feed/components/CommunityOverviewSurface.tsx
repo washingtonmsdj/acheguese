@@ -2,27 +2,24 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import {
   BadgeCheck,
-  Bookmark,
   Building2,
   CalendarDays,
+  ChevronLeft,
   ChevronRight,
-  CircleHelp,
   Heart,
   Home,
   LayoutGrid,
-  LogIn,
   MapPin,
-  Megaphone,
   Newspaper,
   MessageCircle,
-  Search,
-  Share2,
+  Send,
   Store,
   Tag,
   UserPlus,
   UtensilsCrossed,
   Users,
   Wrench,
+  X,
 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -31,18 +28,9 @@ import {
   buildBusinessHref,
   buildCommunityViewHref,
   formatCount,
-  formatPublicPostDate,
-  formatSlugLabel,
-  getCommunityDescription,
-  getCommunityLocationLine,
   getCommunityTitle,
   getEventDateParts,
-  getHeroImage,
   getPublicPostAuthor,
-  getPublicPostTypeIcon,
-  getPublicPostTypeLabel,
-  getResolvedSlug,
-  getTerritoryLocationLabel,
   normalizeCategoryLabel,
 } from "./communityOverviewHelpers";
 import {
@@ -60,13 +48,9 @@ import {
   CommunityGroupsService,
   type GroupRow,
 } from "@/core/community-groups/services/CommunityGroupsService";
-import {
-  COMMUNITY_FEED_SORT_FILTERS,
-  type CommunityFeedSortType,
-} from "@/core/community-feed/utils/communityFeedTab";
+import type { CommunityFeedSortType } from "@/core/community-feed/utils/communityFeedTab";
 import { filterPostsBySearchText } from "@/core/community-feed/utils/communityFeedSearch";
 import { sanitizePostCount } from "@/shared/utils/postCounts";
-import { COMMUNITY_FEED_COPY } from "@/core/community-feed/utils/communityCopy";
 import {
   LandingFeaturedService,
   type FeaturedBusiness,
@@ -83,6 +67,21 @@ import { useCommunityUrls } from "@/core/routing/hooks/useCommunityUrls";
 import type { ResolvedTerritory } from "@/core/routing/hooks/useResolveTerritoryFromUrl";
 import type { TerritorialCommunityProfile } from "@/core/community-experience/types";
 import type { PostType } from "@/core/posts/types";
+import {
+  ALL_POST_TYPES,
+  formatPostAge,
+  getAvatarTint,
+  getPostSubjects,
+  getSubjectInvite,
+} from "@/core/community-feed/utils/postPresentation";
+import { getGroupSubject } from "@/shared/constants/groupTaxonomy";
+import { CommunityHill } from "./CommunityHill";
+import { SubjectBand } from "./SubjectBand";
+import { getPostTypeIcon } from "./postTypeIcon";
+import { CommunityFeedToolbar } from "./CommunityFeedToolbar";
+import { PostCardSkeleton } from "./PostCardSkeleton";
+import { PostBadges, PostSeal } from "./UnifiedPostCard/PostBadges";
+import "@/core/community-feed/styles/communityIdentity.css";
 import {
   isCommunitySocialView,
   type CommunityOverviewSection,
@@ -113,6 +112,8 @@ export interface CommunityOverviewSurfaceProps {
   activeView?: CommunityOverviewView;
   onViewChange?: (view: CommunityOverviewView) => void;
   activeSection?: CommunityOverviewSection;
+  /** Troca o nome fixo por um controle, como a escolha de bairro, cidade e rua. */
+  titleControl?: React.ReactNode;
   initialSearchText?: string;
   onSearchTextChange?: (searchText: string) => void;
   children?: React.ReactNode;
@@ -128,24 +129,16 @@ interface ModuleLink {
   view?: CommunityOverviewView;
 }
 
-interface FocusShortcut {
-  label: string;
-  detail: string;
-  icon: React.ElementType;
-  href?: string;
-  view?: CommunityOverviewView;
-  isActive?: boolean;
-  surface?: LaunchSurfaceKey;
-}
+const HEADER_ICON_BUTTON =
+  "flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-territory-ink transition-colors hover:bg-territory-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-territory-focus";
 
 const COMMUNITY_FEED_CONTEXT_SHORTCUTS = [
-  { view: "feed", label: "Posts", icon: MessageCircle },
-  { view: "groups", label: "Grupos", icon: Users },
-  { view: "discussions", label: "Discussões", icon: MessageCircle },
+  { view: "feed", label: "Mural" },
+  { view: "groups", label: "Grupos" },
+  { view: "discussions", label: "Conversas" },
 ] as const satisfies ReadonlyArray<{
   view: "feed" | "groups" | "discussions";
   label: string;
-  icon: React.ElementType;
 }>;
 
 type CommunityFeedContextTab =
@@ -170,28 +163,23 @@ function EventPreviewItem({ event }: { event: PublicEvent }) {
   const dateParts = getEventDateParts(event.date);
 
   return (
-    <article className="rounded-xl border border-territory-border bg-territory-raised p-3">
-      <div className="flex min-w-0 gap-3">
-        <div className="flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-xl border border-territory-border bg-territory-canvas text-center">
-          <span className="text-lg font-bold leading-none text-territory-ink">
-            {dateParts.day}
-          </span>
-          <span className="mt-1 text-[10px] font-semibold uppercase text-territory-muted">
-            {dateParts.month}
-          </span>
-        </div>
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-semibold text-territory-ink">
-            {event.title}
-          </p>
-          <p className="mt-1 truncate text-xs text-territory-brand">
-            {normalizeCategoryLabel(event.category)}
-          </p>
-          <p className="mt-1 line-clamp-2 text-xs leading-5 text-territory-muted">
-            {dateParts.time}
-            {event.location ? ` - ${event.location}` : ""}
-          </p>
-        </div>
+    <article
+      className="community-subject flex min-w-0 items-center gap-3 py-3"
+      data-subject="evento"
+    >
+      <span className="flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-xl bg-accent text-primary">
+        <span className="text-lg font-semibold leading-5">{dateParts.day}</span>
+        <span className="text-xs leading-4">
+          {dateParts.month.toLowerCase()}
+        </span>
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="line-clamp-2 text-base font-medium leading-5 text-territory-ink">
+          {event.title}
+        </p>
+        <p className="mt-0.5 line-clamp-2 text-sm leading-5 text-territory-muted">
+          {[dateParts.time, event.location].filter(Boolean).join(". ")}
+        </p>
       </div>
     </article>
   );
@@ -215,23 +203,25 @@ function GroupPreviewItem({ group, href }: { group: GroupRow; href: string }) {
   return (
     <Link
       to={href}
-      className="group flex min-w-0 items-center gap-3 rounded-xl px-1.5 py-1.5 transition-colors hover:bg-territory-raised"
+      data-subject={getGroupSubject(group.category)}
+      className="community-subject flex min-w-0 items-center gap-3 py-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-territory-focus"
     >
-      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-territory-brand/12 text-territory-brand">
-        <Users className="h-4 w-4" />
+      <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground">
+        <Users className="h-5 w-5" aria-hidden="true" />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-sm font-semibold text-territory-ink">
+        <span className="block truncate text-base font-medium leading-5 text-territory-ink">
           {group.name}
         </span>
-        <span className="block truncate text-xs text-territory-muted">
-          {normalizeCategoryLabel(group.category)} - {formatCount(membersCount)}{" "}
-          membros
+        <span className="mt-0.5 block truncate text-sm leading-5 text-territory-muted">
+          {normalizeCategoryLabel(group.category)}, {formatCount(membersCount)}{" "}
+          {membersCount === 1 ? "membro" : "membros"}
         </span>
       </span>
-      <span className="shrink-0 rounded-lg border border-territory-brand/25 px-2 py-1 text-xs font-semibold text-territory-brand">
-        Abrir
-      </span>
+      <ChevronRight
+        className="h-5 w-5 shrink-0 text-territory-muted"
+        aria-hidden="true"
+      />
     </Link>
   );
 }
@@ -295,6 +285,110 @@ function getPostEngagement(post: DiscussionPreviewPost): number {
   );
 }
 
+const PUBLIC_POST_ACTION =
+  "inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-full px-2.5 text-sm tabular-nums text-territory-ink/80 transition-colors hover:bg-territory-raised hover:text-territory-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-territory-focus";
+
+/** A publicação vista por quem ainda não entrou: mesma cara do cartão do morador. */
+function PublicPostArticle({
+  post,
+  onRequireLogin,
+  onShare,
+}: {
+  post: DiscussionPreviewPost;
+  onRequireLogin: () => void;
+  onShare: (postId: string) => void;
+}) {
+  const author = getPublicPostAuthor(post);
+  const avatarUrl = getPublicPostAvatar(post);
+  const summary = getPublicPostSummary(post);
+  const postImages = getPublicPostImages(post);
+  const commentsCount = sanitizePostCount(post.comments_count);
+  const likesCount = sanitizePostCount(post.likes_count);
+
+  return (
+    <article
+      id={`post-${post.id}`}
+      tabIndex={-1}
+      data-feed-post-id={post.id}
+      className="scroll-mt-20 border-t border-territory-border pb-1 pt-3.5 [contain-intrinsic-size:0_320px] [content-visibility:auto] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-territory-focus"
+    >
+      <div className="flex min-w-0 items-start gap-3">
+        <span className="relative shrink-0">
+          <span
+            className="community-avatar flex h-[2.375rem] w-[2.375rem] shrink-0 items-center justify-center overflow-hidden rounded-full text-[0.9375rem] font-semibold"
+            data-tint={getAvatarTint(author)}
+          >
+            {avatarUrl ? (
+              <SafeImage
+                src={avatarUrl}
+                alt=""
+                className="h-full w-full object-cover"
+                loading="lazy"
+              />
+            ) : (
+              <span aria-hidden="true">{author.charAt(0).toUpperCase()}</span>
+            )}
+          </span>
+          <PostSeal postType={post.type ?? "discussao"} />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-[0.9375rem] font-medium leading-5 text-territory-ink">
+            {author}
+          </p>
+          <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-sm leading-5 text-territory-muted">
+            <PostBadges postType={post.type ?? "discussao"} />
+            <span>
+              {getPublicPostRole(post)}, {formatPostAge(post.created_at)}
+            </span>
+          </div>
+        </div>
+      </div>
+      <h3
+        className={cn(
+          "mt-1.5 break-words text-base leading-6 text-territory-ink",
+          post.title?.trim() ? "font-semibold" : "font-normal",
+        )}
+      >
+        {getPublicPostTitle(post)}
+      </h3>
+      {summary ? (
+        <p className="mt-1 text-sm leading-5 text-territory-muted">{summary}</p>
+      ) : null}
+      {postImages.length > 0 ? (
+        <ImageGallery images={postImages} className="mt-3" />
+      ) : null}
+      <div className="-ml-2.5 mt-1 flex items-center">
+        <button
+          type="button"
+          onClick={onRequireLogin}
+          className={PUBLIC_POST_ACTION}
+          aria-label={`Entrar para curtir. ${likesCount} curtidas`}
+        >
+          <Heart className="h-5 w-5" aria-hidden="true" />
+          {likesCount}
+        </button>
+        <button
+          type="button"
+          onClick={onRequireLogin}
+          className={PUBLIC_POST_ACTION}
+          aria-label={`Entrar para comentar. ${commentsCount} comentários`}
+        >
+          <MessageCircle className="h-5 w-5" aria-hidden="true" />
+          {commentsCount}
+        </button>
+        <button
+          type="button"
+          onClick={() => onShare(post.id)}
+          className={PUBLIC_POST_ACTION}
+          aria-label="Compartilhar publicação"
+        >
+          <Send className="h-5 w-5" aria-hidden="true" />
+        </button>
+      </div>
+    </article>
+  );
+}
+
 function DiscussionPreviewItem({
   post,
   onSelectPost,
@@ -302,7 +396,7 @@ function DiscussionPreviewItem({
   post: DiscussionPreviewPost;
   onSelectPost: (postId: string) => void;
 }) {
-  const Icon = getPublicPostTypeIcon(post.type);
+  const repliesCount = sanitizePostCount(post.comments_count);
 
   // O artigo alvo (`#post-<id>`) só existe na aba Feed; nas abas/vistas de
   // discussões uma âncora pura era link morto. O clique troca para o Feed e
@@ -311,23 +405,15 @@ function DiscussionPreviewItem({
     <button
       type="button"
       onClick={() => onSelectPost(post.id)}
-      className="group block w-full rounded-xl px-1.5 py-1 text-left transition-colors hover:bg-territory-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-territory-brand/40"
+      className="block w-full py-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-territory-focus"
     >
-      <div className="flex min-w-0 items-start gap-3">
-        <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-territory-brand/10 text-territory-sun">
-          <Icon className="h-4 w-4" />
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="block line-clamp-2 text-sm font-semibold leading-5 text-territory-ink">
-            {getPublicPostPreview(post.content, 76)}
-          </span>
-          <span className="mt-0.5 flex items-center gap-2 text-xs text-territory-muted">
-            <span>{sanitizePostCount(post.comments_count)} respostas</span>
-            <span aria-hidden="true">-</span>
-            <span>{formatPublicPostDate(post.created_at)}</span>
-          </span>
-        </span>
-      </div>
+      <span className="line-clamp-2 text-base leading-6 text-territory-ink">
+        {getPublicPostPreview(post.content, 120)}
+      </span>
+      <span className="mt-0.5 block text-sm leading-5 text-territory-muted">
+        {repliesCount === 1 ? "1 resposta" : `${repliesCount} respostas`},{" "}
+        {formatPostAge(post.created_at)}
+      </span>
     </button>
   );
 }
@@ -346,7 +432,7 @@ function SurfacePanel({
       id={id}
       tabIndex={id ? -1 : undefined}
       className={cn(
-        "rounded-territory-highlight border border-territory-border bg-territory-surface p-4 text-territory-ink shadow-territory-highlight",
+        "rounded-[1.25rem] border border-territory-border bg-territory-surface p-4 text-territory-ink",
         id &&
           "scroll-mt-20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-territory-brand/70",
         className,
@@ -368,11 +454,11 @@ function SectionHeader({
 }) {
   return (
     <div className="mb-3 flex items-center justify-between gap-3">
-      <h2 className="text-sm font-semibold text-territory-ink">{title}</h2>
+      <h2 className="text-lg font-medium text-territory-ink">{title}</h2>
       {actionHref && actionLabel ? (
         <Link
           to={actionHref}
-          className="shrink-0 text-xs font-semibold text-territory-brand transition-colors hover:text-territory-brand-strong"
+          className="-my-2 inline-flex min-h-11 shrink-0 items-center text-sm font-semibold text-territory-brand transition-colors hover:text-territory-brand-strong"
         >
           {actionLabel}
         </Link>
@@ -384,17 +470,20 @@ function SectionHeader({
 function CommunityFeedContextNavigation({
   activeContextTab,
   onContextTabChange,
+  controls,
 }: {
   activeContextTab: CommunityFeedContextTab;
   onContextTabChange: (tab: CommunityFeedContextTab) => void;
+  controls: string;
 }) {
   return (
     <div
-      className="flex min-w-0 gap-6 overflow-x-auto rounded-xl border border-territory-border bg-territory-surface px-3 shadow-territory-highlight [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      data-follow-subject=""
+      className="community-subject -mx-4 flex min-w-0 justify-around border-b border-territory-border px-4 sm:mx-0 sm:justify-start sm:gap-6 sm:px-0"
       role="group"
-      aria-label="Navegação contextual do feed"
+      aria-label="Partes da comunidade"
     >
-      {COMMUNITY_FEED_CONTEXT_SHORTCUTS.map(({ view, label, icon: Icon }) => (
+      {COMMUNITY_FEED_CONTEXT_SHORTCUTS.map(({ view, label }) => (
         <button
           key={view}
           type="button"
@@ -402,50 +491,12 @@ function CommunityFeedContextNavigation({
           onClick={() => onContextTabChange(view)}
           aria-pressed={activeContextTab === view}
           className={cn(
-            "relative inline-flex min-h-10 shrink-0 items-center gap-1.5 border-0 px-0 text-xs font-medium transition-colors after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:bg-transparent hover:text-territory-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-territory-brand/70",
+            "relative inline-flex min-h-12 items-center justify-center px-0.5 text-base font-medium transition-colors after:absolute after:inset-x-0 after:-bottom-px after:h-0.5 after:rounded-full after:bg-transparent hover:text-territory-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-territory-focus",
             activeContextTab === view
-              ? "font-semibold text-territory-brand after:bg-territory-brand"
+              ? "text-territory-brand after:bg-territory-brand"
               : "text-territory-muted",
           )}
-          aria-controls="community-feed-context-panel"
-        >
-          <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-          {label}
-        </button>
-      ))}
-    </div>
-  );
-}
-
-function CommunityPostSortControls({
-  value,
-  onChange,
-}: {
-  value: CommunityFeedSortType;
-  onChange: (sort: CommunityFeedSortType) => void;
-}) {
-  return (
-    <div
-      className="flex min-w-0 items-center gap-2 overflow-x-auto px-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-      role="group"
-      aria-label="Ordenação dos posts"
-      data-community-post-sort="true"
-    >
-      <span className="shrink-0 text-xs font-medium text-territory-muted">
-        Ordenar:
-      </span>
-      {COMMUNITY_FEED_SORT_FILTERS.map(({ id, label }) => (
-        <button
-          key={id}
-          type="button"
-          aria-pressed={value === id}
-          onClick={() => onChange(id)}
-          className={cn(
-            "inline-flex min-h-8 shrink-0 items-center rounded-lg border px-2.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-territory-brand/70",
-            value === id
-              ? "border-territory-brand/35 bg-territory-brand/12 text-territory-brand"
-              : "border-territory-border bg-territory-raised text-territory-muted hover:border-territory-brand/25 hover:text-territory-ink",
-          )}
+          aria-controls={controls}
         >
           {label}
         </button>
@@ -542,7 +593,11 @@ function CommunityDiscussionsPreview({
       ) : visiblePosts.length > 0 ? (
         <div className="space-y-2">
           {visiblePosts.map((post) => (
-            <DiscussionPreviewItem key={post.id} post={post} onSelectPost={onSelectPost} />
+            <DiscussionPreviewItem
+              key={post.id}
+              post={post}
+              onSelectPost={onSelectPost}
+            />
           ))}
         </div>
       ) : (
@@ -658,7 +713,7 @@ function BusinessPreviewRow({
         )}
       </span>
       <span className="min-w-0 flex-1">
-        <span className="flex items-center gap-1.5 text-[0.68rem] font-semibold uppercase text-category-business">
+        <span className="flex items-center gap-1.5 text-xs font-semibold uppercase text-category-business">
           Negócio local
           {business.is_verified ? (
             <BadgeCheck className="h-3.5 w-3.5" aria-label="Verificada" />
@@ -710,7 +765,7 @@ function ServicePreviewRow({ service }: { service: FeaturedService }) {
         )}
       </span>
       <span className="min-w-0 flex-1">
-        <span className="flex items-center gap-1.5 text-[0.68rem] font-semibold uppercase text-category-discussion">
+        <span className="flex items-center gap-1.5 text-xs font-semibold uppercase text-category-discussion">
           Serviço local
           {service.is_verified ? (
             <BadgeCheck className="h-3.5 w-3.5" aria-label="Verificado" />
@@ -745,7 +800,7 @@ function ClassifiedPreviewRow({ item }: { item: FeaturedClassified }) {
         )}
       </span>
       <span className="min-w-0 flex-1">
-        <span className="text-[0.68rem] font-semibold uppercase text-category-classified">
+        <span className="text-xs font-semibold uppercase text-category-classified">
           Classificado local
         </span>
         <strong className="mt-0.5 block truncate text-sm font-semibold text-territory-ink">
@@ -793,7 +848,7 @@ function ModuleNavLink({
   const view = item.view;
   const content = (
     <>
-      <Icon className="h-4 w-4 shrink-0" />
+      <Icon className="h-5 w-5 shrink-0" aria-hidden="true" />
       <span
         className={cn(
           "min-w-0 leading-none",
@@ -837,7 +892,11 @@ function ModuleNavLink({
   if (!item.href) {
     // Item sem view nem href não tem destino: não fingir link para "#".
     return (
-      <span className={className} data-community-nav-item={item.key} aria-disabled="true">
+      <span
+        className={className}
+        data-community-nav-item={item.key}
+        aria-disabled="true"
+      >
         {content}
       </span>
     );
@@ -908,6 +967,7 @@ export function CommunityOverviewSurface({
   activeView,
   onViewChange,
   activeSection,
+  titleControl,
   initialSearchText = "",
   onSearchTextChange,
   children,
@@ -918,11 +978,7 @@ export function CommunityOverviewSurface({
   const businessUrls = useBusinessUrls(resolved);
   const filterReady = isTerritoryFilterReady(territoryFilter);
   const filterKey = territoryFilterKey(territoryFilter);
-  const heroImage = getHeroImage(resolved);
   const communityTitle = getCommunityTitle(territoryName, communityProfile);
-  const locationLabel = getTerritoryLocationLabel(resolved);
-  const communityLocationLine = getCommunityLocationLine(resolved);
-  const description = getCommunityDescription(territoryName, communityProfile);
   const fallbackLocationId =
     territoryFilter.scope === "location" ? territoryFilter.location_id : null;
   const fullEventsEnabled = isLaunchSurfaceEnabled("events");
@@ -946,10 +1002,10 @@ export function CommunityOverviewSurface({
     [onSearchTextChange],
   );
   const isFeedSearching = feedSearchText.trim().length > 0;
-  const [mobileSectionsExpanded, setMobileSectionsExpanded] = useState(false);
+  const [sectionsExpanded, setSectionsExpanded] = useState(false);
   const [internalView, setInternalView] =
     useState<CommunityOverviewView>("feed");
-  const mobileSectionsId = React.useId();
+  const sectionsId = React.useId();
   const requestedView = activeView ?? internalView;
   const selectedView = isOverviewViewLaunchEnabled(requestedView)
     ? requestedView
@@ -963,12 +1019,15 @@ export function CommunityOverviewSurface({
       if (activeView === undefined) setInternalView(view);
       if (view === "feed") setFeedContextTab("feed");
       onViewChange?.(view);
-      setMobileSectionsExpanded(false);
+      setSectionsExpanded(false);
     },
     [activeView, onViewChange],
   );
+  // Na visita, as abas trocam a prévia no lugar. Com o mural do morador montado
+  // (children) ou em uma vista própria, elas mudam a vista da página.
+  const tabsChangeView = Boolean(children) || selectedView !== "feed";
   const handleModuleNavigate = useCallback(() => {
-    setMobileSectionsExpanded(false);
+    setSectionsExpanded(false);
   }, []);
   const handleFeedContextTabChange = useCallback(
     (tab: CommunityFeedContextTab) => {
@@ -1050,10 +1109,7 @@ export function CommunityOverviewSurface({
         territoryFilter,
         4,
       ),
-    enabled:
-      filterReady &&
-      !isEmbeddedModule &&
-      selectedView === "business",
+    enabled: filterReady && !isEmbeddedModule && selectedView === "business",
     staleTime: 5 * 60 * 1000,
   });
 
@@ -1089,10 +1145,7 @@ export function CommunityOverviewSurface({
         territoryFilter,
         4,
       ),
-    enabled:
-      filterReady &&
-      !isEmbeddedModule &&
-      selectedView === "classifieds",
+    enabled: filterReady && !isEmbeddedModule && selectedView === "classifieds",
     staleTime: 5 * 60 * 1000,
   });
 
@@ -1151,8 +1204,7 @@ export function CommunityOverviewSurface({
     enabled:
       filterReady &&
       !isEmbeddedModule &&
-      (selectedView === "groups" ||
-        (selectedView === "feed" && feedContextTab === "groups")),
+      (selectedView === "groups" || selectedView === "feed"),
     staleTime: 5 * 60 * 1000,
   });
 
@@ -1200,8 +1252,7 @@ export function CommunityOverviewSurface({
       return posts.sort(
         (left, right) =>
           sanitizePostCount(right.comments_count) -
-            sanitizePostCount(left.comments_count) ||
-          newestFirst(left, right),
+            sanitizePostCount(left.comments_count) || newestFirst(left, right),
       );
     }
 
@@ -1211,6 +1262,18 @@ export function CommunityOverviewSurface({
         newestFirst(left, right),
     );
   }, [displayPosts, postSort]);
+  const [typeFilter, setTypeFilter] = useState(ALL_POST_TYPES);
+  const subjects = useMemo(() => getPostSubjects(visiblePosts), [visiblePosts]);
+  const activeType =
+    !isFeedSearching && subjects.some(({ id }) => id === typeFilter)
+      ? typeFilter
+      : ALL_POST_TYPES;
+  const openSubject = activeType === ALL_POST_TYPES ? null : activeType;
+  const openInvite = openSubject ? getSubjectInvite(openSubject) : null;
+  const shownPosts =
+    activeType === ALL_POST_TYPES
+      ? sortedDisplayPosts
+      : sortedDisplayPosts.filter((post) => post.type === activeType);
   const trendingDiscussions = useMemo(
     () =>
       [...displayPosts]
@@ -1229,9 +1292,7 @@ export function CommunityOverviewSurface({
       return;
     }
     const frame = window.requestAnimationFrame(() => {
-      const target = document.getElementById(
-        `post-${pendingDiscussionPostId}`,
-      );
+      const target = document.getElementById(`post-${pendingDiscussionPostId}`);
       if (!target) return;
       const reduceMotion = window.matchMedia?.(
         "(prefers-reduced-motion: reduce)",
@@ -1246,19 +1307,16 @@ export function CommunityOverviewSurface({
     return () => window.cancelAnimationFrame(frame);
   }, [pendingDiscussionPostId, selectedView, feedContextTab, displayPosts]);
 
-  const { campaign, isLoading: loadingAd } = useAdDelivery("sidebar_widget", {
+  const { campaign } = useAdDelivery("sidebar_widget", {
     fallbackLocationId,
-    enabled:
-      filterReady &&
-      !isEmbeddedModule &&
-      selectedView === "feed",
+    enabled: filterReady && !isEmbeddedModule && selectedView === "feed",
   });
 
   const moduleLinks = useMemo<ModuleLink[]>(() => {
     const links: ModuleLink[] = [
       {
         key: "feed",
-        label: "Feed",
+        label: "Comunidade",
         icon: Home,
         href: isEmbeddedModule
           ? buildCommunityViewHref(communityUrls.feed, "feed")
@@ -1394,403 +1452,136 @@ export function CommunityOverviewSurface({
     [mode, onOpenCreatePost, onRequireLogin],
   );
 
-  const statItems = [
-    {
-      label: "Empresas locais",
-      value: stats?.businesses ?? 0,
-      icon: Building2,
-    },
-    {
-      label: "Classificados ativos",
-      value: stats?.classifieds ?? 0,
-      icon: Tag,
-    },
-    {
-      label: "Publicações recentes",
-      value: displayPostCount,
-      icon: MessageCircle,
-    },
-    {
-      label: "Eventos disponíveis",
-      value: communityEventsPreviewEnabled ? displayEventsTotal : 0,
-      icon: CalendarDays,
-    },
-  ];
-
-  const focusShortcutCandidates: FocusShortcut[] = [
-    {
-      label: "Feed",
-      detail: `${formatCount(displayPostCount)} publicações`,
-      href: isEmbeddedModule
-        ? buildCommunityViewHref(communityUrls.feed, "feed")
-        : undefined,
-      view: isEmbeddedModule ? undefined : ("feed" as const),
-      icon: MessageCircle,
-      isActive: !activeSection && selectedView === "feed",
-    },
-    {
-      label: "Empresas",
-      detail: `${formatCount(stats?.businesses ?? displayBusinesses.length)} locais`,
-      href: isEmbeddedModule ? moduleUrls.business : undefined,
-      view: isEmbeddedModule ? undefined : ("business" as const),
-      icon: Building2,
-      surface: "business",
-      isActive:
-        activeSection === "business" ||
-        (!activeSection && selectedView === "business"),
-    },
-    {
-      label: "Serviços",
-      detail: `${formatCount(stats?.services ?? displayServices.length)} prestadores`,
-      href: isEmbeddedModule ? moduleUrls.services : undefined,
-      view: isEmbeddedModule ? undefined : ("services" as const),
-      icon: Wrench,
-      surface: "services",
-      isActive:
-        activeSection === "services" ||
-        (!activeSection && selectedView === "services"),
-    },
-    {
-      label: "Classificados",
-      detail: `${formatCount(stats?.classifieds ?? displayClassifieds.length)} ativos`,
-      href: isEmbeddedModule ? moduleUrls.classifieds : undefined,
-      view: isEmbeddedModule ? undefined : ("classifieds" as const),
-      icon: Tag,
-      surface: "classifieds",
-      isActive:
-        activeSection === "classifieds" ||
-        (!activeSection && selectedView === "classifieds"),
-    },
-    {
-      label: "Gastronomia",
-      detail: `${formatCount(displayGastronomy.length)} lugares`,
-      href: isEmbeddedModule ? moduleUrls.gastronomy : undefined,
-      view: isEmbeddedModule ? undefined : ("gastronomy" as const),
-      icon: UtensilsCrossed,
-      surface: "gastronomy",
-      isActive:
-        activeSection === "gastronomy" ||
-        (!activeSection && selectedView === "gastronomy"),
-    },
-  ];
-  const focusShortcutLinks = focusShortcutCandidates.filter(
-    (item) => !item.surface || isLaunchSurfaceEnabled(item.surface),
-  );
-  const primaryModuleLinks = moduleLinks.slice(0, 3);
-  const secondaryModuleLinks = moduleLinks.slice(3);
-  const hasSecondaryModuleLinks = secondaryModuleLinks.length > 0;
+  const hasAside =
+    !isEmbeddedModule &&
+    selectedView === "feed" &&
+    ((communityEventsPreviewEnabled && displayEvents.length > 0) ||
+      displayGroups.length > 0);
 
   return (
     <div
-      className="mx-auto w-full max-w-[76rem] min-w-0 px-4 py-5 text-territory-ink sm:px-6 sm:py-7 lg:px-8"
+      className="community-scope min-h-[100dvh] w-full bg-background text-territory-ink"
       data-community-overview="community-first"
       data-community-state="active"
     >
-      <main className="min-w-0 space-y-4 xl:grid xl:grid-cols-[minmax(0,1fr)_20rem] xl:gap-x-5 xl:gap-y-4 xl:space-y-0">
-        <section
-          data-community-hero="true"
-          className="relative isolate overflow-hidden rounded-territory-highlight border border-territory-border bg-territory-image-overlay shadow-territory-highlight xl:col-span-2 xl:col-start-1 xl:row-start-1"
+      <main
+        className={cn(
+          "mx-auto w-full min-w-0 px-4 pb-6 pt-1 sm:px-6 sm:pt-6",
+          hasAside
+            ? "max-w-[41.75rem] xl:grid xl:max-w-[66.5rem] xl:grid-cols-[minmax(0,38.75rem)_minmax(0,1fr)] xl:gap-x-14"
+            : "max-w-[41.75rem]",
+        )}
+      >
+        <header
+          data-community-header="true"
+          className="relative flex min-h-12 min-w-0 items-center gap-1 sm:mb-2 xl:col-span-2"
         >
-          {/* Decorative photo on its own layer: the same image is the
-              alt="" thumbnail and the community name is the <h1>, so
-              nothing is conveyed by the background alone. Keeping it off
-              the <section> also means forced-colors can strip it without
-              touching the content. The solid overlay token on the section
-              stays as the readable fallback if the photo fails to load. */}
-          <div
-            aria-hidden="true"
-            className="absolute -inset-px"
-            style={{
-              backgroundImage: `linear-gradient(90deg, hsl(var(--territory-image-overlay) / 0.84) 0%, hsl(var(--territory-image-overlay) / 0.64) 43%, hsl(var(--territory-image-overlay) / 0.16) 100%), url(${heroImage})`,
-              backgroundPosition: "center 48%",
-              backgroundSize: "cover",
-            }}
-          />
-          <div aria-hidden="true" className="absolute inset-0 bg-[radial-gradient(circle_at_20%_20%,hsl(var(--territory-brand)/0.12),transparent_32%)]" />
-          <div className="relative px-4 py-5 sm:min-h-[14rem] sm:px-6 sm:py-6 lg:px-8 xl:min-h-[13rem]">
-            <div className="flex min-w-0 flex-col justify-between gap-5 xl:grid xl:h-full xl:grid-cols-[minmax(0,1fr)_21rem] xl:items-center xl:gap-7">
-              <div className="flex min-w-0 flex-row items-center gap-3 sm:gap-4 xl:gap-4">
-                <div className="h-12 w-12 shrink-0 overflow-hidden rounded-xl border border-territory-on-image/20 bg-territory-on-image/10 shadow-xl shadow-territory-image-overlay/25 sm:h-20 sm:w-20 md:h-24 md:w-24 md:rounded-2xl xl:h-24 xl:w-24">
-                  <SafeImage
-                    src={heroImage}
-                    alt=""
-                    className="h-full w-full object-cover"
-                    loading="eager"
-                  />
-                </div>
-                <div className="min-w-0 xl:max-w-[36rem]">
-                  <h1 className="text-xl font-semibold leading-tight text-territory-on-image sm:text-3xl md:text-4xl xl:text-[1.75rem]">
-                    {communityTitle}
-                  </h1>
-                  <p className="mt-0.5 flex min-w-0 items-center gap-1.5 text-xs font-normal text-territory-on-image/80 sm:mt-1 sm:gap-2 sm:text-sm xl:text-xs">
-                    <MapPin className="h-3.5 w-3.5 shrink-0 text-territory-brand-strong sm:h-4 sm:w-4" />
-                    <span className="truncate">
-                      {communityLocationLine}
-                      {locationLabel !== communityLocationLine
-                        ? ` - ${locationLabel}`
-                        : ""}
-                    </span>
-                  </p>
-                  <p className="mt-1 line-clamp-2 max-w-xl overflow-hidden text-xs font-normal leading-4 text-territory-on-image/70 sm:mt-2 sm:text-base sm:leading-6 xl:text-xs xl:leading-[1.15rem]">
-                    {description}
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex flex-col-reverse gap-2 xl:grid xl:grid-cols-[minmax(0,7.25rem)_12rem] xl:items-center xl:gap-3">
-                <div className="grid grid-cols-4 gap-1.5 sm:gap-2 xl:grid-cols-1 xl:gap-2">
-                  {statItems.map((item, index) => {
-                    const Icon = item.icon;
-                    return (
-                      <div
-                        key={item.label}
-                        className={cn(
-                          "min-w-0 rounded-lg border border-territory-on-image/10 bg-territory-image-overlay/25 px-1.5 py-1 backdrop-blur sm:rounded-xl sm:px-2.5 md:rounded-2xl md:px-4 md:py-2 xl:rounded-none xl:border-0 xl:bg-transparent xl:px-0 xl:py-0 xl:backdrop-blur-0",
-                          index >= 2 ? "xl:hidden" : "",
-                        )}
-                      >
-                        <div className="flex items-center gap-1 text-territory-on-image sm:gap-2">
-                          <Icon className="h-3.5 w-3.5 shrink-0 text-territory-brand-strong sm:h-4 sm:w-4 xl:text-territory-on-image/80" />
-                          <strong className="truncate text-xs sm:text-sm md:text-base xl:text-xl">
-                            {formatCount(item.value)}
-                          </strong>
-                        </div>
-                        <p className="mt-0.5 truncate text-[0.55rem] leading-tight text-territory-on-image/60 sm:text-[0.66rem] md:text-xs xl:mt-1">
-                          {item.label}
-                        </p>
-                      </div>
-                    );
-                  })}
-                </div>
-
-                <div className="grid grid-cols-1 gap-2 sm:flex sm:shrink-0 sm:flex-nowrap sm:gap-3 sm:overflow-x-auto sm:pb-1 sm:[-ms-overflow-style:none] sm:[scrollbar-width:none] md:flex-wrap md:justify-end md:overflow-visible md:pb-0 xl:flex-col xl:gap-2 xl:pb-0 sm:[&::-webkit-scrollbar]:hidden">
-                  {mode === "member" && canCreatePost ? (
-                    <Button
-                      type="button"
-                      onClick={() => onOpenCreatePost?.()}
-                      className="min-h-8 w-full rounded-lg bg-territory-brand px-2 text-xs font-semibold text-territory-image-overlay hover:bg-territory-brand-strong sm:min-h-9 sm:w-auto sm:shrink-0 sm:rounded-xl sm:px-3 sm:text-sm md:min-h-11 md:px-5 xl:w-48 xl:text-xs"
-                    >
-                      <MessageCircle className="mr-2 h-4 w-4" />
-                      Criar publicação
-                    </Button>
-                  ) : mode === "public" ? (
-                    <Link
-                      to={loginHref}
-                      className="inline-flex min-h-8 w-full items-center justify-center rounded-lg bg-territory-brand px-2 text-xs font-semibold text-territory-image-overlay transition-colors hover:bg-territory-brand-strong sm:min-h-9 sm:w-auto sm:shrink-0 sm:rounded-xl sm:px-3 sm:text-sm md:min-h-11 md:px-5 xl:w-48 xl:text-xs"
-                    >
-                      <LogIn className="mr-2 h-4 w-4 xl:hidden" />
-                      <span className="xl:hidden">Participar</span>
-                      <span className="hidden xl:inline">
-                        Participar da comunidade
-                      </span>
-                    </Link>
-                  ) : null}
-                  <button
-                    type="button"
-                    onClick={handleShareCommunity}
-                    className="inline-flex min-h-9 w-full items-center justify-center rounded-xl border border-territory-on-image/20 bg-territory-image-overlay/15 px-3 text-xs font-semibold text-territory-on-image transition-colors hover:bg-territory-on-image/10 sm:w-auto xl:w-48"
-                  >
-                    <UserPlus className="mr-2 h-4 w-4" />
-                    Convidar amigos
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-          <div className="relative hidden border-t border-territory-on-image/10 px-4 py-2 xl:flex xl:min-h-12 xl:items-center xl:gap-5">
-            {focusShortcutLinks.map((item) => {
-              const Icon = item.icon;
-              const view = item.view;
-              const className = cn(
-                "inline-flex min-h-9 items-center gap-2 rounded-xl px-3 text-sm font-medium transition-colors",
-                item.isActive
-                  ? "bg-territory-brand/15 text-territory-on-image"
-                  : "text-territory-on-image/70 hover:bg-territory-on-image/[0.06] hover:text-territory-on-image",
-              );
-              const content = (
-                <>
-                  <Icon className="h-4 w-4 shrink-0" />
-                  <span>{item.label}</span>
-                </>
-              );
-
-              return view ? (
-                <button
-                  key={item.label}
-                  type="button"
-                  onClick={() => handleViewChange(view)}
-                  className={className}
-                  aria-pressed={item.isActive}
-                  aria-controls="community-primary-content"
-                >
-                  {content}
-                </button>
-              ) : item.href?.startsWith("#") ? (
-                <a key={item.label} href={item.href} className={className}>
-                  {content}
-                </a>
-              ) : item.href ? (
-                <Link key={item.label} to={item.href} className={className}>
-                  {content}
-                </Link>
-              ) : (
-                <span key={item.label} className={className} aria-disabled="true">
-                  {content}
-                </span>
-              );
-            })}
-          </div>
-        </section>
-
-        <div className="sm:hidden" data-community-mobile-primary-nav="true">
-          <div
-            className={cn(
-              "grid gap-1.5",
-              hasSecondaryModuleLinks ? "grid-cols-4" : "grid-cols-3",
+          <h1 className="min-w-0 flex-1 text-[1.375rem] font-medium leading-tight tracking-[-0.01em] text-territory-ink sm:text-2xl">
+            {titleControl ?? (
+              <span className="line-clamp-2 leading-[1.2]">
+                {communityTitle}
+              </span>
             )}
-          >
-            {primaryModuleLinks.map((item) => (
-              <ModuleNavLink
-                key={item.key}
-                item={item}
-                onViewChange={handleViewChange}
-                labelClassName="max-w-none whitespace-nowrap"
-                className={cn(
-                  "inline-flex min-h-12 min-w-0 flex-col items-center justify-center gap-1 overflow-hidden rounded-lg border px-1 text-[0.625rem] font-semibold leading-none transition-colors min-[360px]:text-[0.6875rem] min-[480px]:min-h-11 min-[480px]:flex-row min-[480px]:gap-1.5 min-[480px]:px-2",
-                  item.isActive
-                    ? "border-territory-brand/40 bg-territory-brand/15 text-territory-brand-strong"
-                    : "border-territory-border bg-territory-surface text-territory-muted hover:text-territory-ink",
-                )}
-              />
-            ))}
-            {hasSecondaryModuleLinks ? (
-              <button
-                type="button"
-                data-community-sections-trigger="true"
-                onClick={() => setMobileSectionsExpanded((current) => !current)}
-              className={cn(
-                "inline-flex min-h-12 min-w-0 flex-col items-center justify-center gap-1 overflow-hidden rounded-lg border border-territory-border bg-territory-surface px-1 text-[0.625rem] font-semibold leading-none text-territory-muted transition-colors hover:text-territory-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-territory-focus min-[360px]:text-[0.6875rem] min-[480px]:min-h-11 min-[480px]:flex-row min-[480px]:gap-1.5 min-[480px]:px-2",
-                (mobileSectionsExpanded || isEmbeddedModule) &&
-                  "border-territory-brand/35 bg-territory-brand/10 text-territory-brand-strong",
-              )}
-              aria-expanded={mobileSectionsExpanded}
-              aria-controls={mobileSectionsId}
+          </h1>
+          {mode === "public" ? (
+            <Link
+              to={loginHref}
+              className="inline-flex min-h-11 shrink-0 items-center rounded-full bg-primary px-5 text-[0.9375rem] font-medium text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
             >
+              Participar
+            </Link>
+          ) : (
+            <button
+              type="button"
+              onClick={handleShareCommunity}
+              aria-label="Convidar amigos"
+              className={HEADER_ICON_BUTTON}
+            >
+              <UserPlus
+                className="h-[1.375rem] w-[1.375rem]"
+                aria-hidden="true"
+              />
+            </button>
+          )}
+          {moduleLinks.length > 1 ? (
+            <button
+              type="button"
+              data-community-sections-trigger="true"
+              onClick={() => setSectionsExpanded((current) => !current)}
+              aria-label="Outras partes do bairro"
+              aria-expanded={sectionsExpanded}
+              aria-controls={sectionsId}
+              className={cn(HEADER_ICON_BUTTON, "-mr-2.5")}
+            >
+              {sectionsExpanded ? (
+                <X className="h-[1.375rem] w-[1.375rem]" aria-hidden="true" />
+              ) : (
                 <LayoutGrid
-                  className="h-3.5 w-3.5 shrink-0"
+                  className="h-[1.375rem] w-[1.375rem]"
                   aria-hidden="true"
                 />
-                <span>Seções</span>
-              </button>
-            ) : null}
-          </div>
-          {hasSecondaryModuleLinks && mobileSectionsExpanded ? (
+              )}
+            </button>
+          ) : null}
+          {sectionsExpanded ? (
             <nav
-              id={mobileSectionsId}
+              id={sectionsId}
               data-community-sections-menu="true"
-              className="mt-2 grid grid-cols-2 gap-1.5 rounded-2xl border border-territory-border bg-territory-raised p-2 shadow-territory-highlight"
-              aria-label="Outras seções da comunidade"
+              aria-label="Outras partes do bairro"
+              className="absolute right-0 top-full z-30 mt-1 w-64 max-w-full rounded-2xl border border-territory-border bg-territory-surface p-1.5 shadow-xl shadow-black/10"
             >
-              {secondaryModuleLinks.map((item) => (
+              {moduleLinks.map((item) => (
                 <ModuleNavLink
                   key={item.key}
                   item={item}
                   onViewChange={handleViewChange}
                   onNavigate={handleModuleNavigate}
                   className={cn(
-                    "flex min-h-11 min-w-0 items-center gap-2 rounded-xl px-2.5 text-xs font-medium transition-colors hover:bg-territory-brand/10 hover:text-territory-ink",
+                    "flex min-h-12 w-full min-w-0 items-center gap-3 rounded-xl px-3 text-base transition-colors hover:bg-territory-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-territory-focus",
                     item.isActive
-                      ? "bg-territory-brand/12 text-territory-brand-strong"
-                      : "text-territory-muted",
+                      ? "font-medium text-territory-brand"
+                      : "text-territory-ink",
                   )}
                 />
               ))}
             </nav>
           ) : null}
-        </div>
-
-        <div className="hidden gap-2 overflow-x-auto pb-1 sm:flex xl:hidden [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          {moduleLinks.map((item) => (
-            <ModuleNavLink
-              key={item.key}
-              item={item}
-              onViewChange={handleViewChange}
-              className={cn(
-                "inline-flex min-h-10 shrink-0 items-center gap-2 rounded-full border px-4 text-xs font-semibold transition-colors",
-                item.isActive
-                  ? "border-territory-brand/40 bg-territory-brand/15 text-territory-brand-strong"
-                  : "border-territory-border bg-territory-surface text-territory-muted hover:text-territory-ink",
-              )}
-            />
-          ))}
-        </div>
-
-        <div className="hidden gap-2 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] sm:grid sm:grid-cols-2 sm:overflow-visible sm:pb-0 xl:hidden [&::-webkit-scrollbar]:hidden">
-          {focusShortcutLinks.map((item) => {
-            const Icon = item.icon;
-            const view = item.view;
-            const className = cn(
-              "group flex min-h-14 min-w-[13.5rem] items-center gap-3 rounded-2xl border px-3 py-2.5 text-territory-ink shadow-territory-highlight backdrop-blur transition-colors hover:border-territory-brand/30 hover:bg-territory-brand/[0.06] sm:min-w-0",
-              item.isActive
-                ? "border-territory-brand/35 bg-territory-brand/12"
-                : "border-territory-border bg-territory-raised",
-            );
-            const content = (
-              <>
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-territory-brand/12 text-territory-brand-strong transition-colors group-hover:bg-territory-brand/20">
-                  <Icon className="h-4 w-4" />
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-semibold">
-                    {item.label}
-                  </span>
-                  <span className="block truncate text-xs text-territory-muted">
-                    {item.detail}
-                  </span>
-                </span>
-                <ChevronRight className="h-4 w-4 shrink-0 text-territory-muted" />
-              </>
-            );
-
-            return view ? (
-              <button
-                key={item.label}
-                type="button"
-                onClick={() => handleViewChange(view)}
-                className={className}
-                aria-pressed={item.isActive}
-                aria-controls="community-primary-content"
-              >
-                {content}
-              </button>
-            ) : item.href?.startsWith("#") ? (
-              <a key={item.label} href={item.href} className={className}>
-                {content}
-              </a>
-            ) : item.href ? (
-              <Link key={item.label} to={item.href} className={className}>
-                {content}
-              </Link>
-            ) : (
-              <span key={item.label} className={className} aria-disabled="true">
-                {content}
-              </span>
-            );
-          })}
-        </div>
+        </header>
 
         <div
           id="community-primary-content"
-          className={cn(
-            "grid min-w-0 gap-4 xl:col-start-1 xl:row-start-2",
-            (isEmbeddedModule || selectedView !== "feed") && "xl:col-span-2",
-          )}
+          className={cn("min-w-0")}
           aria-live="polite"
           data-community-module-content={
             isEmbeddedModule ? activeSection : undefined
           }
         >
-          <div className="order-1 min-w-0 space-y-4 xl:space-y-2">
+          <div className="min-w-0 space-y-3">
+            {!isEmbeddedModule && !isCommunitySocialView(selectedView) ? (
+              <button
+                type="button"
+                onClick={() => handleViewChange("feed")}
+                className="-ml-1.5 inline-flex min-h-11 items-center gap-1 rounded-lg px-1 text-base font-medium text-territory-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-territory-focus"
+              >
+                <ChevronLeft className="h-5 w-5" aria-hidden="true" />
+                Voltar ao mural
+              </button>
+            ) : null}
+            {!isEmbeddedModule && isCommunitySocialView(selectedView) ? (
+              <CommunityFeedContextNavigation
+                activeContextTab={
+                  tabsChangeView ? selectedView : feedContextTab
+                }
+                onContextTabChange={
+                  tabsChangeView ? handleViewChange : handleFeedContextTabChange
+                }
+                controls={
+                  tabsChangeView
+                    ? "community-primary-content"
+                    : "community-feed-context-panel"
+                }
+              />
+            ) : null}
             {selectedView === "feed" ? (
               children ? (
                 children
@@ -1801,14 +1592,8 @@ export function CommunityOverviewSurface({
                       id="feed"
                       communityName={communityTitle}
                       onOpenCreatePost={handleOpenComposer}
-                      className="xl:p-3"
                     />
                   ) : null}
-
-                  <CommunityFeedContextNavigation
-                    activeContextTab={feedContextTab}
-                    onContextTabChange={handleFeedContextTabChange}
-                  />
 
                   <div
                     id="community-feed-context-panel"
@@ -1817,53 +1602,52 @@ export function CommunityOverviewSurface({
                   >
                     {feedContextTab === "feed" ? (
                       <>
-                        <SurfacePanel className="p-2.5">
-                          <div className="mb-3 flex min-w-0 items-center gap-2">
-                            <div className="relative min-w-0 flex-1">
-                              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-territory-muted" />
-                              <input
-                                type="search"
-                                value={feedSearchText}
-                                onChange={(event) =>
-                                  handleFeedSearchTextChange(event.target.value)
-                                }
-                                placeholder={
-                                  COMMUNITY_FEED_COPY.searchPlaceholder
-                                }
-                                aria-label={COMMUNITY_FEED_COPY.searchAriaLabel}
-                                className="min-h-11 w-full min-w-0 rounded-full border border-territory-border bg-territory-raised py-2 pl-9 pr-3 text-sm text-territory-ink outline-none transition-colors placeholder:text-territory-muted focus-visible:border-primary/50 focus-visible:ring-2 focus-visible:ring-primary/40"
-                              />
-                            </div>
-                            {isFeedSearching ? (
-                              <button
-                                type="button"
-                                onClick={() => handleFeedSearchTextChange("")}
-                                aria-label={
-                                  COMMUNITY_FEED_COPY.clearSearchAriaLabel
-                                }
-                                className="flex min-h-11 shrink-0 items-center rounded-full border border-territory-border bg-territory-raised px-3 text-xs font-semibold text-territory-muted transition-colors hover:text-territory-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-                              >
-                                {COMMUNITY_FEED_COPY.clearSearchLabel}
-                              </button>
-                            ) : null}
-                          </div>
-                          <p role="status" aria-live="polite" className="sr-only">
-                            {isFeedSearching
-                              ? `${displayPosts.length} publicações encontradas para "${feedSearchText.trim()}"`
-                              : ""}
-                          </p>
-                          <CommunityPostSortControls
-                            value={postSort}
-                            onChange={setPostSort}
+                        <div
+                          className={cn(
+                            "space-y-3",
+                            openSubject && "community-subject",
+                          )}
+                          data-subject={openSubject ?? undefined}
+                          data-screen-subject={openSubject ?? undefined}
+                        >
+                          {isFeedSearching ? null : (
+                            <CommunityHill
+                              subjects={subjects}
+                              activeId={openSubject}
+                              onSelect={(id) =>
+                                setTypeFilter(id ?? ALL_POST_TYPES)
+                              }
+                              hasMore={Boolean(displayHasNextPage)}
+                            />
+                          )}
+                          {openSubject && openInvite ? (
+                            <SubjectBand
+                              subject={openSubject}
+                              icon={
+                                getPostTypeIcon(openSubject) ?? MessageCircle
+                              }
+                              title={openInvite.title}
+                              description={openInvite.description}
+                              actionLabel={openInvite.action}
+                              onAction={onRequireLogin}
+                            />
+                          ) : null}
+                          <CommunityFeedToolbar
+                            searchText={feedSearchText}
+                            onSearchTextChange={handleFeedSearchTextChange}
+                            resultsCount={displayPosts.length}
+                            sort={postSort}
+                            onSortChange={setPostSort}
+                            onShowAll={
+                              openSubject
+                                ? () => setTypeFilter(ALL_POST_TYPES)
+                                : undefined
+                            }
                           />
                           {displayLoadingFeed ? (
-                            <div className="mt-3 space-y-2">
-                              {[0, 1, 2].map((index) => (
-                                <div
-                                  key={index}
-                                  className="h-32 animate-pulse rounded-2xl border border-territory-border bg-territory-raised"
-                                />
-                              ))}
+                            <div>
+                              <PostCardSkeleton />
+                              <PostCardSkeleton />
                             </div>
                           ) : displayFeedError ? (
                             <p className="rounded-xl border border-destructive/20 bg-destructive/10 px-3 py-4 text-sm text-destructive">
@@ -1872,121 +1656,21 @@ export function CommunityOverviewSurface({
                                 "tente novamente em instantes."}
                             </p>
                           ) : displayPosts.length === 0 ? (
-                            <p className="rounded-xl border border-dashed border-territory-border bg-territory-raised px-3 py-8 text-center text-sm text-territory-muted">
+                            <p className="px-3 py-10 text-center text-base text-territory-muted">
                               {isFeedSearching
                                 ? `Nenhuma publicação encontrada para "${feedSearchText.trim()}" nas publicações já carregadas deste território.`
                                 : "Nenhuma publicação pública encontrada neste território."}
                             </p>
                           ) : (
-                            <div className="space-y-3">
-                              {sortedDisplayPosts.map((post) => {
-                                const Icon = getPublicPostTypeIcon(post.type);
-                                const avatarUrl = getPublicPostAvatar(post);
-                                const summary = getPublicPostSummary(post);
-                                const postImages = getPublicPostImages(post);
-                                return (
-                                  <article
-                                    id={`post-${post.id}`}
-                                    tabIndex={-1}
-                                    key={post.id}
-                                    data-feed-post-id={post.id}
-                                    className="rounded-xl border border-territory-border bg-territory-raised px-3 py-2.5 shadow-territory-highlight [content-visibility:auto] [contain-intrinsic-size:0_520px]"
-                                  >
-                                    <div className="flex min-w-0 items-start gap-3">
-                                      <span className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full border border-territory-border bg-territory-brand/12 text-territory-brand-strong">
-                                        {avatarUrl ? (
-                                          <SafeImage
-                                            src={avatarUrl}
-                                            alt=""
-                                            className="h-full w-full object-cover"
-                                            loading="lazy"
-                                          />
-                                        ) : (
-                                          <Icon className="h-4 w-4" />
-                                        )}
-                                      </span>
-                                      <div className="min-w-0 flex-1">
-                                        <p className="truncate text-xs font-semibold text-territory-ink">
-                                          {getPublicPostAuthor(post)}
-                                          <span className="mx-1.5 font-normal text-territory-muted/60">
-                                            •
-                                          </span>
-                                          <span className="font-normal text-territory-muted">
-                                            {getPublicPostRole(post)}
-                                          </span>
-                                        </p>
-                                        <p className="mt-0.5 text-[0.68rem] text-territory-muted">
-                                          {formatPublicPostDate(
-                                            post.created_at,
-                                          )}{" "}
-                                          atrás
-                                        </p>
-                                      </div>
-                                      <button
-                                        type="button"
-                                        onClick={onRequireLogin}
-                                        className="px-1 text-lg leading-none text-territory-muted hover:text-territory-ink"
-                                        aria-label="Mais opções"
-                                      >
-                                        •••
-                                      </button>
-                                    </div>
-                                    <div className="mt-1.5">
-                                      <span className="inline-flex min-h-4 items-center rounded px-1.5 text-[0.61rem] font-medium text-territory-brand-strong ring-1 ring-inset ring-territory-brand/20">
-                                        {getPublicPostTypeLabel(post.type)}
-                                      </span>
-                                      <h3 className="mt-1 text-[0.92rem] font-semibold leading-[1.15rem] text-territory-ink">
-                                        {getPublicPostTitle(post)}
-                                      </h3>
-                                      {summary ? (
-                                        <p className="mt-0.5 text-[0.7rem] leading-4 text-territory-muted">
-                                          {summary}
-                                        </p>
-                                      ) : null}
-                                      {postImages.length > 0 ? (
-                                        <ImageGallery
-                                          images={postImages}
-                                          className="mt-2"
-                                        />
-                                      ) : null}
-                                    </div>
-                                    <div className="mt-1.5 flex items-center gap-6 border-t border-territory-border pt-1.5 text-[0.7rem] text-territory-muted">
-                                      <button
-                                        type="button"
-                                        onClick={onRequireLogin}
-                                        className="inline-flex items-center gap-1.5 hover:text-territory-ink"
-                                      >
-                                        <MessageCircle className="h-3.5 w-3.5" />
-                                        {sanitizePostCount(post.comments_count)}
-                                      </button>
-                                      <button
-                                        type="button"
-                                        onClick={onRequireLogin}
-                                        className="inline-flex items-center gap-1.5 hover:text-territory-ink"
-                                      >
-                                        <Heart className="h-3.5 w-3.5" />
-                                        {sanitizePostCount(post.likes_count)}
-                                      </button>
-                                      <button
-                                        type="button"
-                                        onClick={() => handleSharePost(post.id)}
-                                        className="inline-flex items-center gap-1.5 hover:text-territory-ink"
-                                      >
-                                        <Share2 className="h-3.5 w-3.5" />
-                                        Compartilhar
-                                      </button>
-                                      <button
-                                        type="button"
-                                        onClick={onRequireLogin}
-                                        className="ml-auto inline-flex items-center hover:text-territory-ink"
-                                        aria-label="Salvar publicação"
-                                      >
-                                        <Bookmark className="h-3.5 w-3.5" />
-                                      </button>
-                                    </div>
-                                  </article>
-                                );
-                              })}
+                            <div>
+                              {shownPosts.map((post) => (
+                                <PublicPostArticle
+                                  key={post.id}
+                                  post={post}
+                                  onRequireLogin={onRequireLogin}
+                                  onShare={handleSharePost}
+                                />
+                              ))}
                             </div>
                           )}
 
@@ -1997,7 +1681,7 @@ export function CommunityOverviewSurface({
                                 variant="outline"
                                 onClick={loadMore}
                                 disabled={displayIsFetchingNextPage}
-                                className="rounded-xl border-territory-border bg-territory-raised text-territory-ink hover:bg-territory-brand/10"
+                                className="min-h-11 rounded-xl px-5 text-base"
                               >
                                 {displayIsFetchingNextPage
                                   ? "Carregando..."
@@ -2005,22 +1689,24 @@ export function CommunityOverviewSurface({
                               </Button>
                             </div>
                           ) : null}
-                        </SurfacePanel>
+                        </div>
                       </>
                     ) : feedContextTab === "groups" ? (
                       <CommunityGroupsPreview
                         id="feed-groups-tab"
-                        className="p-3 sm:p-4"
+                        className="border-0 p-0"
                         groups={displayGroups}
                         loading={displayLoadingGroups}
                         actionHref={communityUrls.groups}
-                        groupHref={(group) => communityUrls.groupDetail(group.id)}
+                        groupHref={(group) =>
+                          communityUrls.groupDetail(group.id)
+                        }
                       />
                     ) : (
                       <CommunityDiscussionsPreview
                         id="feed-discussions-tab"
-                        className="p-3 sm:p-4"
-                        title="Discussões da comunidade"
+                        className="border-0 p-0"
+                        title="Conversas da comunidade"
                         posts={trendingDiscussions}
                         loading={displayLoadingFeed}
                         onSelectPost={handleSelectDiscussionPost}
@@ -2031,7 +1717,7 @@ export function CommunityOverviewSurface({
               )
             ) : selectedView === "groups" ? (
               (children ?? (
-                <SurfacePanel id="groups-view" className="p-3 sm:p-4">
+                <SurfacePanel id="groups-view" className="border-0 p-0">
                   <div className="mb-4 flex min-w-0 items-start justify-between gap-3">
                     <div className="min-w-0">
                       <h2 className="text-base font-semibold text-territory-ink">
@@ -2090,10 +1776,10 @@ export function CommunityOverviewSurface({
                       onOpenCreatePost={handleOpenComposer}
                     />
                   ) : null}
-                  <SurfacePanel id="discussions-view" className="p-3 sm:p-4">
+                  <SurfacePanel id="discussions-view" className="border-0 p-0">
                     <div className="mb-4">
                       <h2 className="text-base font-semibold text-territory-ink">
-                        Discussões da comunidade
+                        Conversas da comunidade
                       </h2>
                       <p className="mt-1 text-sm leading-5 text-territory-muted">
                         Perguntas, recomendações e assuntos com participação dos
@@ -2122,7 +1808,7 @@ export function CommunityOverviewSurface({
                     ) : (
                       <EmptyCommunityState
                         icon={MessageCircle}
-                        title="Nenhuma discussão publicada"
+                        title="Nenhuma conversa publicada"
                         description="As conversas públicas desta comunidade aparecerão aqui."
                       />
                     )}
@@ -2206,62 +1892,55 @@ export function CommunityOverviewSurface({
         </div>
 
         {!isEmbeddedModule && selectedView === "feed" ? (
-          <div className="min-w-0 space-y-4 xl:col-start-2 xl:row-start-2 xl:space-y-3">
-            <SurfacePanel id="eventos" className="p-3">
-              <SectionHeader
-                title="Próximos eventos"
-                actionHref={fullEventsEnabled ? moduleUrls.events : undefined}
-                actionLabel={fullEventsEnabled ? "Ver todos" : undefined}
-              />
-              {!communityEventsPreviewEnabled ? (
-                <EmptyCommunityState
-                  icon={CalendarDays}
-                  title="Módulo de eventos aguardando ativação"
-                  description="A agenda já está prevista na página, mas a prévia comunitária de eventos segue desligada no launch scope."
+          <aside
+            aria-label="Também no bairro"
+            className={cn(
+              "mt-6 min-w-0 space-y-5 xl:mt-0",
+              // No celular, os eventos fecham o mural, não as outras abas.
+              feedContextTab !== "feed" && "hidden xl:block",
+            )}
+          >
+            {communityEventsPreviewEnabled && displayEvents.length > 0 ? (
+              <SurfacePanel id="eventos">
+                <SectionHeader
+                  title="Próximos eventos"
+                  actionHref={fullEventsEnabled ? moduleUrls.events : undefined}
+                  actionLabel={fullEventsEnabled ? "Ver todos" : undefined}
                 />
-              ) : displayLoadingEvents ? (
-                <div className="space-y-2">
-                  {[0, 1].map((index) => (
-                    <div
-                      key={index}
-                      className="h-20 animate-pulse rounded-xl border border-territory-border bg-territory-raised"
-                    />
-                  ))}
-                </div>
-              ) : displayEvents.length > 0 ? (
-                <div className="space-y-2">
+                <div className="divide-y divide-territory-border">
                   {displayEvents.map((event) => (
                     <EventPreviewItem key={event.id} event={event} />
                   ))}
                 </div>
-              ) : (
-                <EmptyCommunityState
-                  icon={CalendarDays}
-                  title="Nenhum evento público nesta comunidade"
-                  description="Quando eventos aprovados existirem para este território, eles aparecem aqui em modo de leitura."
-                  ctaHref={fullEventsEnabled ? moduleUrls.events : undefined}
-                  ctaLabel={fullEventsEnabled ? "Abrir eventos" : undefined}
-                />
-              )}
-            </SurfacePanel>
+              </SurfacePanel>
+            ) : null}
 
-            <SurfacePanel className="xl:hidden">
-              <SectionHeader title="Anúncio local" />
-              {loadingAd ? (
-                <div className="h-24 animate-pulse rounded-xl border border-territory-border bg-territory-raised" />
-              ) : campaign ? (
+            {displayGroups.length > 0 ? (
+              <SurfacePanel className="hidden xl:block">
+                <SectionHeader title="Grupos" />
+                <div className="divide-y divide-territory-border">
+                  {displayGroups.map((group) => (
+                    <GroupPreviewItem
+                      key={group.id}
+                      group={group}
+                      href={communityUrls.groupDetail(group.id)}
+                    />
+                  ))}
+                </div>
+              </SurfacePanel>
+            ) : null}
+
+            {campaign ? (
+              <SurfacePanel>
+                <SectionHeader title="Anúncio local" />
                 <SponsoredAdCard
                   campaign={campaign}
                   variant="compact"
-                  className="border-territory-brand/20 bg-territory-brand/10 text-territory-ink"
+                  className="border-territory-border bg-territory-raised text-territory-ink"
                 />
-              ) : (
-                <p className="rounded-xl border border-dashed border-territory-border bg-territory-raised px-3 py-4 text-sm text-territory-muted">
-                  Nenhuma campanha patrocinada ativa para este território.
-                </p>
-              )}
-            </SurfacePanel>
-          </div>
+              </SurfacePanel>
+            ) : null}
+          </aside>
         ) : null}
       </main>
     </div>
