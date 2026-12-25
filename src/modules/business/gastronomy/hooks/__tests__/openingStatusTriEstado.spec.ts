@@ -68,7 +68,7 @@ describe("tri-estado horario gastronomia (onda 22)", () => {
     expect(closed.dotColor).toBe("yellow");
   });
 
-  it("superficies nao apagam null: card, menu, badge RPC, marcador hero", () => {
+  it("superficies nao apagam null: card, menu, badge RPC, mapa do bairro", () => {
     const card = read(
       "src/modules/business/gastronomy/components/GastronomyCard.tsx",
     );
@@ -93,11 +93,6 @@ describe("tri-estado horario gastronomia (onda 22)", () => {
     expect(badge).toContain("isOpen === null");
     expect(badge).toContain("Horário não informado");
 
-    const hero = read(
-      "src/app/features/business-landing/sections/EmpresasHeroSection.tsx",
-    );
-    expect(hero).toContain('"pending"');
-    expect(hero).not.toContain('business.isOpen ? "active" : "inactive"');
     const neighborhood = read("src/core/business/components/NeighborhoodMap.tsx");
     expect(neighborhood).toContain("isOpen?: boolean | null");
     expect(neighborhood).toContain("'pending'");

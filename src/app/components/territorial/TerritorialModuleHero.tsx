@@ -10,7 +10,8 @@ export interface TerritorialModuleHeroProps {
   module: string;
   title: string;
   description: string;
-  backgroundImage: string;
+  /** Só a visão geral mostra foto. */
+  backgroundImage?: string;
   backgroundImageSrcSet?: string;
   navItems: readonly TerritoryModuleNavItem[];
 }

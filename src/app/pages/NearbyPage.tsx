@@ -1,4 +1,5 @@
 import { getActiveNearbyProviderIds } from "@/app/config/nearbyProviderScope";
+import { PublicModuleFrame } from "@/app/components/territorial";
 import NearbyExperiencePage from "@/core/nearby/pages/NearbyPage";
 import { SEO } from "@/shared/components/seo/SEO";
 import {
@@ -25,7 +26,13 @@ export default function NearbyPage({
           url={buildAppModulePath(APP_MODULE_SLUGS.nearby)}
         />
       )}
-      <NearbyExperiencePage providerIds={getActiveNearbyProviderIds()} />
+      {embedded ? (
+        <NearbyExperiencePage providerIds={getActiveNearbyProviderIds()} />
+      ) : (
+        <PublicModuleFrame view="nearby">
+          <NearbyExperiencePage providerIds={getActiveNearbyProviderIds()} />
+        </PublicModuleFrame>
+      )}
     </>
   );
 }

@@ -46,7 +46,10 @@ describe("Territory Home ownership", () => {
   });
 
   it("keeps hero navigation limited to active MVP surfaces without paused presentation API", () => {
-    const portal = read("src/app/pages/TerritoryPortalPage.tsx");
+    const portal = [
+      "src/app/pages/TerritoryPortalPage.tsx",
+      "src/app/components/territorial/territoryModuleViews.ts",
+    ].map(read).join("\n");
     const hero = read("src/app/components/territorial/TerritorialModuleHero.tsx");
     const navigation = read("src/app/components/territorial/TerritoryModuleNav.tsx");
     const barrel = read("src/app/components/territorial/index.ts");

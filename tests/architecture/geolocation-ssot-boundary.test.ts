@@ -44,19 +44,14 @@ describe("browser geolocation SSOT boundary", () => {
     expect(source).toContain('value={address.longitude ?? ""}');
   });
 
-  it("keeps the public Business hero GPS lazy and user-triggered", () => {
-    const hero = readFileSync(
-      resolve(
-        repoRoot,
-        "src/app/features/business-landing/sections/EmpresasHeroSection.tsx",
-      ),
+  it("keeps the public Business directory free of automatic GPS", () => {
+    const page = readFileSync(
+      resolve(repoRoot, "src/app/pages/EmpresasLandingPage.tsx"),
       "utf8",
     );
 
-    expect(hero).toContain("location: {");
-    expect(hero).toContain("enabled: true");
-    expect(hero).not.toContain("userLocationMarker={{ enabled: true, autoAdd: true }}");
-    expect(hero).not.toContain("autoAdd: true");
+    expect(page).not.toContain("userLocationMarker");
+    expect(page).not.toContain("GeolocationService");
   });
 
   it("keeps interactive ride and delivery GPS precise and without IP fallback", () => {

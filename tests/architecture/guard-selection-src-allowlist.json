@@ -1,6 +1,6 @@
 {
  "ceilings": {
-  "src/app": 21,
+  "src/app": 22,
   "src/core": 267,
   "src/resto": 21,
   "src/modules/business": 87,
@@ -14,6 +14,10 @@
   },
   {
    "path": "src/app/components/auth/PasswordInput.spec.tsx",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/app/components/territorial/PublicModuleFrame.spec.tsx",
    "reason": "diagnostics-only"
   },
   {

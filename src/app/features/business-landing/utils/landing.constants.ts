@@ -1,7 +1,5 @@
 import {
-  CheckCircle2,
   Clock3,
-  Grid2x2,
   ShieldCheck,
   Star,
   Truck,
@@ -24,17 +22,4 @@ export const QUICK_FILTERS: readonly QuickFilter[] = [
   { id: "recommended", label: "Recomendadas", icon: Star },
   { id: "whatsapp", label: "WhatsApp", icon: MessageCircle },
   { id: "delivery", label: "Entrega no bairro", icon: Truck },
-] as const;
-
-export const HERO_TRUST_ITEMS = [
-  "Empresas verificadas pela equipe Achegue-se.",
-  "Recomendações reais de moradores do bairro.",
-  "Avaliações públicas e transparentes.",
-  "Negócios que apoiam a comunidade.",
-] as const;
-
-export const HERO_BADGES = [
-  { id: "territory", label: "Território ativo", icon: Grid2x2 },
-  { id: "public", label: "Leitura pública", icon: CheckCircle2 },
-  { id: "community", label: "Moradores recomendam", icon: Star },
 ] as const;

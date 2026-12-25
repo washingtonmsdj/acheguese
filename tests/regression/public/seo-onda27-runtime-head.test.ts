@@ -123,7 +123,7 @@ describe("SEO onda 27 — experiencia embutida nao emite head standalone", () =>
   it("precedente: BuscaPage embutida tambem nao emite o <SEO>", () => {
     const busca = readFileSync("src/app/pages/BuscaPage.tsx", "utf8");
     expect(busca).toContain("embedded = false");
-    expect(busca).toContain("{!embedded ? (");
+    expect(busca).toContain("if (embedded) return content;");
   });
 
   it("portal nao tem Helmet proprio: o head e do TerritorialSEO do layout", () => {

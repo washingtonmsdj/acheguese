@@ -63,6 +63,7 @@ describe("active MVP copy regression", () => {
     const territoryHome = [
       read("src/app/pages/TerritoryHomePage.tsx"),
       read("src/app/pages/TerritoryPortalPage.tsx"),
+      read("src/app/components/territorial/territoryModuleViews.ts"),
     ].join("\n");
     expect(territoryHome).toContain(
       "Empresas, mapa, busca e o que está perto de você",

@@ -7,4 +7,4 @@
  * @sealed Não importar de outros módulos verticais.
  */
 
-export { EmpresasLandingLayout } from "./pages/EmpresasLandingLayout";
+export { TerritoryBusinessDirectory } from "./pages/TerritoryBusinessDirectory";

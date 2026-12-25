@@ -9,7 +9,8 @@
 
 import { Helmet } from "react-helmet-async";
 import { Link } from "react-router-dom";
-import { ArrowRight, MapPin } from "lucide-react";
+import { AchegueMark } from "@/shared/components/branding/AchegueMark";
+import "@/core/community-feed/styles/communityIdentity.css";
 
 interface TerritoryCityEntryProps {
   cityName: string;
@@ -44,30 +45,26 @@ export function TerritoryCityEntry({
         />
       </Helmet>
 
-      <main tabIndex={-1} data-skip-target className="mx-auto flex min-h-[70vh] w-[min(100%_-_2.5rem,34rem)] flex-col items-start justify-center gap-5 py-16">
-        <span className="inline-flex items-center gap-2 rounded-full border border-territory-border bg-territory-surface px-3 py-1 text-[0.6875rem] font-semibold uppercase tracking-[0.12em] text-territory-muted">
-          <MapPin aria-hidden="true" className="h-3.5 w-3.5" />
-          {cityName}
-        </span>
-
-        <div className="space-y-3">
-          <h1 className="font-heading text-[2rem] font-bold leading-[1.08] tracking-[-0.03em] text-territory-ink">
+      <main tabIndex={-1} data-skip-target className="community-scope min-h-[100dvh] bg-territory-surface">
+        <div className="mx-auto flex w-[min(100%_-_2rem,34rem)] flex-col gap-5 py-8">
+          <Link to="/" className="flex min-h-11 items-center gap-2 text-xl font-medium" aria-label="Achegue-se — início">
+            <AchegueMark className="h-7 w-7 fill-territory-brand" />
+            achegue-se
+          </Link>
+          <h1 className="mt-6 text-balance text-[2rem] font-semibold leading-[1.12] tracking-[-0.02em]">
             Por enquanto, {communityTarget}.
           </h1>
-          <p className="text-sm leading-relaxed text-territory-muted">
-            O Achegue-se começou por um território só, formado por {memberList}.
-            Os demais bairros de {cityName} entram aos poucos, conforme forem
-            integrados.
+          <p className="text-territory-muted-strong">
+            O Achegue-se começou por um território só: {memberList}. Os outros
+            bairros de {cityName} entram aos poucos.
           </p>
+          <Link
+            to={communityPath}
+            className="flex min-h-12 items-center justify-center rounded-full bg-territory-brand px-6 py-3 text-center font-semibold !text-[hsl(var(--on-brand))] hover:bg-territory-brand-strong"
+          >
+            Ir para {communityTarget}
+          </Link>
         </div>
-
-        <Link
-          to={communityPath}
-          className="inline-flex min-h-11 items-center gap-2 rounded-territory bg-territory-sun px-5 text-sm font-semibold text-territory-ink transition-colors hover:brightness-95"
-        >
-          Ir para {communityTarget}
-          <ArrowRight aria-hidden="true" className="h-4 w-4" />
-        </Link>
       </main>
     </>
   );

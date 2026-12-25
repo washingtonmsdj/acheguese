@@ -37,7 +37,7 @@ test.describe("mobile public surfaces (ondas 9-12 routes at 360px)", () => {
     await expectMobilePublicSurface(page, {
       path: "/mapa",
       expectedUrlPart: "/mapa",
-      readyPattern: /Explore o território/i,
+      readyPattern: /Buscar no mapa|lugares|Mapa/i,
       mainSelector: "main#main-content",
     });
     await expect(
@@ -55,10 +55,10 @@ test.describe("mobile public surfaces (ondas 9-12 routes at 360px)", () => {
       mainSelector: "main#main-content",
     });
     await expect(
-      page.getByRole("button", { name: /Usar endereço/i }),
+      page.getByRole("button", { name: "Buscar", exact: true }),
     ).toBeVisible({ timeout: 30_000 });
     await expect(
-      page.getByRole("button", { name: /Usar GPS/i }),
+      page.getByRole("button", { name: /Usar minha localização/i }),
     ).toBeVisible({ timeout: 30_000 });
   });
 

@@ -1,5 +1,9 @@
 import { useParams } from "react-router-dom";
-import { LAUNCH_URLS } from "@/core/routing/config/territory";
+import {
+  LAUNCH_CITY_PATH,
+  LAUNCH_COMMUNITY_TERRITORY_PATH,
+  LAUNCH_URLS,
+} from "@/core/routing/config/territory";
 import { isReservedSlug } from "@/core/routing/reservedSlugs";
 import { useTerritorialContextOptional } from "@/core/routing/components/TerritorialLayout";
 import { gastronomyPublicRoutes } from "@/core/verticals/gastronomy/routes/gastronomyPublicRoutes";
@@ -76,7 +80,14 @@ export function useFriendlyModuleUrls(): FriendlyModuleUrls {
     );
   }
 
-  return buildTerritorialUrls(cityBasePath, null);
+  // A cidade de lançamento ainda não tem portal próprio (TerritoryCityEntry):
+  // sem território na URL, os atalhos levam ao território que está no ar.
+  return buildTerritorialUrls(
+    cityBasePath === LAUNCH_CITY_PATH
+      ? LAUNCH_COMMUNITY_TERRITORY_PATH
+      : cityBasePath,
+    null,
+  );
 }
 
 function buildTerritorialUrls(

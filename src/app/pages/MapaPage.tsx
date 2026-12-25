@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   getActiveMapLayerProviderIds,
@@ -12,6 +13,7 @@ import {
 import type {
   MapLayerProviderRuntime,
 } from "@/core/maps/providers/types";
+import { PublicModuleFrame } from "@/app/components/territorial";
 import { ModulePageLoader } from "@/shared/components/loading/PageLoader";
 import { SEO } from "@/shared/components/seo/SEO";
 import {
@@ -55,11 +57,14 @@ export default function MapaPage({
     />
   );
 
+  const frame = (content: ReactNode) =>
+    embedded ? content : <PublicModuleFrame view="map">{content}</PublicModuleFrame>;
+
   if (providerIds.length > 0 && isLoading) {
     return (
       <>
         {head}
-        <ModulePageLoader />
+        {frame(<ModulePageLoader />)}
       </>
     );
   }
@@ -67,11 +72,13 @@ export default function MapaPage({
   return (
     <>
       {head}
-      <MapaPageV4
-        {...props}
-        providers={providers}
-        nearbyEnabled={isPlatformCapabilityEnabled("nearby")}
-      />
+      {frame(
+        <MapaPageV4
+          {...props}
+          providers={providers}
+          nearbyEnabled={isPlatformCapabilityEnabled("nearby")}
+        />,
+      )}
     </>
   );
 }

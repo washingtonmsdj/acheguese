@@ -175,7 +175,7 @@ describe("BuscaPage", () => {
     renderPage("/ba/salvador/pituba/busca?q=pizzaria");
 
     expect(
-      screen.getByRole("searchbox", { name: "O que você procura por aqui?" }),
+      screen.getByRole("searchbox", { name: "O que você procura?" }),
     ).toHaveValue("pizzaria");
     expect(
       screen.queryByRole("button", { name: /Eventos/i }),

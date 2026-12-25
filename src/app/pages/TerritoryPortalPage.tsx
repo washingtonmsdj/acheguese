@@ -1,11 +1,15 @@
 import { EntityStatus } from "@/shared/types/enums";
 import { lazy, Suspense, useMemo, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Home, Map, Navigation, Search, Star, Store } from "lucide-react";
+import { Navigation, Star } from "lucide-react";
 
 import { BrandMark, PublicBrandHeader } from "@/app/components/navigation/PublicBrandHeader";
 import type { ResolvedTerritory } from "@/core/routing/hooks/useResolveTerritoryFromUrl";
-import { TerritorialModuleHero, type TerritoryModuleNavItem } from "@/app/components/territorial";
+import {
+  TERRITORY_MODULE_COPY,
+  TerritorialModuleHero,
+  buildTerritoryModuleNavItems,
+} from "@/app/components/territorial";
 import { useBusinessList } from "@/modules/business/hooks/useBusinessList";
 import { useBusinessUrls } from "@/modules/business/hooks/useBusinessUrls";
 import { getBusinessUrl, normalizeRealBusinessEntry } from "@/app/features/business-landing/utils";
@@ -143,55 +147,15 @@ export default function TerritoryPortalPage({
     search: `Busca em ${territoryName}`,
   }[activeView];
 
-  const moduleNavItems: readonly TerritoryModuleNavItem[] = [
-    {
-      id: "home",
-      label: "Visão geral",
-      href: urls.home,
-      icon: Home,
-    },
-    {
-      id: "map",
-      label: "Mapa",
-      href: urls.map,
-      icon: Map,
-    },
-    {
-      id: "business",
-      label: "Empresas",
-      href: urls.business,
-      icon: Store,
-    },
-    {
-      id: "nearby",
-      label: "Perto de mim",
-      href: urls.nearby,
-      icon: Navigation,
-    },
-    {
-      id: "search",
-      label: "Buscar",
-      href: urls.search,
-      icon: Search,
-    },
-  ];
-
-  const heroTitle = {
-    home: territoryName,
-    business: "Empresas",
-    nearby: "Perto de mim",
-    map: "Mapa",
-    search: "Buscar",
-  }[activeView];
-  const heroDescription = activeView === "business"
-    ? "Comércio e serviços de quem é daqui."
-    : activeView === "nearby"
-      ? "O que tem na sua volta, do mais perto para o mais longe."
-      : activeView === "map"
-        ? "Cada casinha é um lugar. Toque para conhecer."
-        : activeView === "search"
-          ? "Empresas, serviços e lugares do território."
-          : "Empresas, mapa, busca e o que está perto de você, em um só lugar.";
+  const moduleNavItems = buildTerritoryModuleNavItems(urls);
+  const { title: heroTitle, description: heroDescription } =
+    activeView === "home"
+      ? {
+          title: territoryName,
+          description:
+            "Empresas, mapa, busca e o que está perto de você, em um só lugar.",
+        }
+      : TERRITORY_MODULE_COPY[activeView];
 
   const handleSearchSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();

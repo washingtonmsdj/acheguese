@@ -112,7 +112,7 @@ describe("SEO onda 28 — experiencia embutida nao emite head standalone", () =>
 
   it("BuscaPage aceita `embedded` e so emite o <SEO> fora do portal", () => {
     expect(busca).toContain("embedded = false");
-    expect(busca).toContain("{!embedded ? (");
+    expect(busca).toContain("if (embedded) return content;");
     expect(busca).toContain('title="Busca"');
   });
 

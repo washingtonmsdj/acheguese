@@ -24,11 +24,11 @@ test.describe("discovery public routes", () => {
 
     await expectRouteReady(page, {
       expectedUrlPart: "/mapa",
-      // Cópia real do MapaPageV4 servido: título da região + convite a
-      // explorar o território. Tiles do mapa dependem de rede externa
+      // Casca real servida: título da moldura e busca do mapa. Tiles do
+      // mapa dependem de rede externa
       // e NÃO fazem parte do contrato — a casca é o que a rota deve
       // sempre entregar.
-      readyPattern: /Explore o território/i,
+      readyPattern: /Buscar no mapa|lugares|Mapa/i,
       mainSelector: "main#main-content",
     });
     await expect(
@@ -51,10 +51,10 @@ test.describe("discovery public routes", () => {
       mainSelector: "main#main-content",
     });
     await expect(
-      page.getByRole("button", { name: /Usar endereço/i }),
+      page.getByRole("button", { name: "Buscar", exact: true }),
     ).toBeVisible({ timeout: 30_000 });
     await expect(
-      page.getByRole("button", { name: /Usar GPS/i }),
+      page.getByRole("button", { name: /Usar minha localização/i }),
     ).toBeVisible({ timeout: 30_000 });
   });
 

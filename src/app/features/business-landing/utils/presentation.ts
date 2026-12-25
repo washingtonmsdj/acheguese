@@ -10,7 +10,6 @@ import { resolveVerifiedSeal } from "@/core/business/dataProvenance";
 import type { Business as CoreBusiness } from "@/core/business/types/Business";
 import type {
   Business,
-  BusinessHighlight,
   BusinessSortOption,
 } from "../sections/types";
 
@@ -153,66 +152,6 @@ export function normalizeRealBusinessEntry(business: CoreBusiness): Business {
     createdAt: business.created_at,
     isFeatured: business.is_featured,
   };
-}
-
-export function buildBusinessHighlights(
-  businesses: readonly Business[],
-): BusinessHighlight[] {
-  const used = new Set<string>();
-  const pushHighlight = (
-    source: Business | undefined,
-    label: string,
-    description: string,
-    tone: BusinessHighlight["tone"],
-    target: BusinessHighlight[],
-  ) => {
-    if (!source || used.has(source.id)) return;
-    used.add(source.id);
-    target.push({ business: source, label, description, tone });
-  };
-
-  const highlights: BusinessHighlight[] = [];
-  const sortedByRecommendations = [...businesses].sort(
-    (left, right) =>
-      right.neighborRecs - left.neighborRecs ||
-      right.favoritesCount - left.favoritesCount ||
-      compareNearbyRating(left.rating, right.rating),
-  );
-  const sortedVerified = [...businesses].sort(
-    (left, right) =>
-      Number(right.is_verified) - Number(left.is_verified) ||
-      compareNearbyRating(left.rating, right.rating) ||
-      right.reviews - left.reviews,
-  );
-  const sortedRecent = [...businesses].sort((left, right) => {
-    const leftTime = left.createdAt ? new Date(left.createdAt).getTime() : 0;
-    const rightTime = right.createdAt ? new Date(right.createdAt).getTime() : 0;
-    return rightTime - leftTime;
-  });
-
-  pushHighlight(
-    sortedByRecommendations.find((business) => business.neighborRecs > 0) ?? sortedByRecommendations[0],
-    "Mais recomendada",
-    "Negocio com mais sinais de confianca da comunidade.",
-    "emerald",
-    highlights,
-  );
-  pushHighlight(
-    sortedVerified.find((business) => business.is_verified) ?? sortedVerified[0],
-    "Verificada",
-    "Perfil com validacao publica e operacao mais confiavel.",
-    "cyan",
-    highlights,
-  );
-  pushHighlight(
-    sortedRecent.find((business) => business.createdAt) ?? sortedRecent[0],
-    "Nova no bairro",
-    "Novo perfil em ascensao na vitrine local.",
-    "teal",
-    highlights,
-  );
-
-  return highlights;
 }
 
 export function sortBusinesses(

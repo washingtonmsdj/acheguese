@@ -130,17 +130,16 @@ describe("Federated Search ownership", () => {
     const page = read("src/app/pages/BuscaPage.tsx");
     const territoryPortal = read("src/app/pages/TerritoryPortalPage.tsx");
 
-    expect(appShell).toContain(
-      "const isStandaloneGlobalSearchRoute = pathname === `/${MODULE_SLUGS.search}`;",
-    );
-    // 4 usos: declaração, hideGlobalSidebar, usesTerritoryVivoShell e
-    // hideSidebarChildOwnsMain (marco main do filho, a11y A1).
-    expect(appShell.match(/isStandaloneGlobalSearchRoute/g)?.length).toBe(4);
+    // Os quatro módulos públicos sem território dividem a mesma moldura.
+    expect(appShell).toContain("const PUBLIC_MODULE_PATHS = new Set<string>(");
+    expect(appShell).toContain("MODULE_SLUGS.search,");
+    // 5 usos: declaração, hideGlobalSidebar, rolagem do documento, barra de
+    // abas e hideSidebarChildOwnsMain (marco main do filho, a11y A1).
+    expect(appShell.match(/isPublicModuleRoute/g)?.length).toBe(5);
     expect(appShell).not.toContain('pathname === "/busca"');
     expect(appShell).not.toContain('pathname === "/buscar"');
-    expect(page).toContain("{!embedded ? (");
-    expect(page).toContain("<TerritoryTopbar");
-    expect(page).toContain('className="min-h-[100dvh] text-territory-ink"');
+    expect(page).toContain("if (embedded) return content;");
+    expect(page).toContain('<PublicModuleFrame view="search">{content}</PublicModuleFrame>');
     expect(territoryPortal).toContain("<TerritorySearchExperience embedded />");
   });
 

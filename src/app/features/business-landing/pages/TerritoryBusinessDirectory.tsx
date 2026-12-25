@@ -15,13 +15,17 @@ import { getBusinessCategorySubject } from "@/shared/taxonomy/businessCategoryId
 import "@/core/community-feed/styles/communityIdentity.css";
 import "./TerritoryBusinessDirectory.css";
 
+// "Mais próximas" fica em Perto de mim: aqui não há de onde medir a distância.
 const BUSINESS_SORT_OPTIONS: readonly { value: BusinessSortOption; label: string }[] = [
   { value: "relevance", label: "Mais relevantes" },
   { value: "recommendations", label: "Mais recomendadas" },
   { value: "rating", label: "Melhor avaliadas" },
-  { value: "distance", label: "Mais próximas" },
   { value: "recent", label: "Mais recentes" },
 ];
+
+function isBusinessSortOption(value: string): value is BusinessSortOption {
+  return BUSINESS_SORT_OPTIONS.some((option) => option.value === value);
+}
 
 interface TerritoryBusinessDirectoryProps {
   businesses: readonly Business[];
@@ -176,7 +180,10 @@ export function TerritoryBusinessDirectory({
           <span className="sr-only">Ordenar empresas</span>
           <select
             value={sortBy}
-            onChange={(event) => onSortChange(event.target.value as BusinessSortOption)}
+            onChange={(event) => {
+              const { value } = event.target;
+              if (isBusinessSortOption(value)) onSortChange(value);
+            }}
           >
             {BUSINESS_SORT_OPTIONS.map((option) => (
               <option value={option.value} key={option.value}>{option.label}</option>

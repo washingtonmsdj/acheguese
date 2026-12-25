@@ -58,7 +58,7 @@ describe("SEO onda 23 — paginas publicas do AppLayout sem Helmet e orfa privad
 
   it("BuscaPage emite SEO so fora do portal territorial (embedded nao duplica)", () => {
     const source = read("src/app/pages/BuscaPage.tsx");
-    expect(source).toContain("{!embedded ? (");
+    expect(source).toContain("if (embedded) return content;");
     expect(source).toContain('title="Busca"');
     expect(source).toContain(
       "url={buildAppModulePath(APP_MODULE_SLUGS.search)}",

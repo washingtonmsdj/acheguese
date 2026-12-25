@@ -34,6 +34,15 @@ import { AppTopbar } from "./navigation/AppTopbar";
 import { TerritoryAdaptiveNavigation } from "./territory-vivo";
 
 const MESSAGING_INBOX_PATH = messagingRoutes.inbox();
+/** Módulos públicos sem território na URL: usam a moldura PublicModuleFrame. */
+const PUBLIC_MODULE_PATHS = new Set<string>(
+  [
+    MODULE_SLUGS.business,
+    MODULE_SLUGS.map,
+    MODULE_SLUGS.nearby,
+    MODULE_SLUGS.search,
+  ].map((slug) => `/${slug}`),
+);
 const CHILD_OWNED_MAIN_ROUTES = new Set<string>([
   MESSAGING_INBOX_PATH,
   TERMS_OF_SERVICE_PATH,
@@ -61,13 +70,15 @@ export function AppLayoutSidebar() {
     pathSegments[0] === MODULE_SLUGS.business &&
     pathSegments[1] !== "cadastrar";
   const isBusinessRegistrationRoute = pathname === "/empresas/cadastrar";
-  const isStandaloneGlobalSearchRoute = pathname === `/${MODULE_SLUGS.search}`;
+  const isPublicModuleRoute = PUBLIC_MODULE_PATHS.has(
+    pathname.replace(/\/+$/, ""),
+  );
   const isAccountOverview = pathname === ACCOUNT_PATHS.home;
   const accountUsesSettingsShell = ACCOUNT_SETTINGS_SHELL_PATHS.has(pathname);
 
   const hideGlobalSidebar =
     pathname === "/" ||
-    isStandaloneGlobalSearchRoute ||
+    isPublicModuleRoute ||
     isBarePublicTerritorialRoute ||
     isTerritoryPortalModuleRoute ||
     isTerritoryBusinessDetailRoute ||
@@ -79,7 +90,7 @@ export function AppLayoutSidebar() {
   const childOwnsMainLandmark = CHILD_OWNED_MAIN_ROUTES.has(pathname);
   const useDocumentScrollPublicShell =
     pathname === "/" ||
-    isStandaloneGlobalSearchRoute ||
+    isPublicModuleRoute ||
     isBarePublicTerritorialRoute ||
     isTerritoryPortalModuleRoute ||
     isTerritoryBusinessDetailRoute ||
@@ -87,6 +98,7 @@ export function AppLayoutSidebar() {
     isBusinessRegistrationRoute;
   const hideMobileBottomNav =
     pathname === "/" ||
+    isPublicModuleRoute ||
     isBarePublicTerritorialRoute ||
     isTerritoryPortalModuleRoute ||
     isTerritoryBusinessDetailRoute ||
@@ -128,14 +140,14 @@ export function AppLayoutSidebar() {
     );
   }
 
-  // Portal territorial, detalhe de empresa e busca standalone declaram o
+  // Portal territorial, detalhe de empresa e módulos públicos declaram o
   // proprio <main> (portal/detalhe com data-skip-target): o wrapper do
   // layout vira <div> sem id para nao aninhar landmark nem duplicar o alvo
   // do skip link global.
   const hideSidebarChildOwnsMain =
     isTerritoryPortalModuleRoute ||
     isTerritoryBusinessDetailRoute ||
-    isStandaloneGlobalSearchRoute;
+    isPublicModuleRoute;
   const HideSidebarContentElement = hideSidebarChildOwnsMain ? "div" : "main";
 
   if (hideGlobalSidebar) {

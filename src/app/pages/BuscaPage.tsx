@@ -35,8 +35,8 @@ import {
   TerritorySectionHeading,
   TerritoryState,
   TerritorySurface,
-  TerritoryTopbar,
 } from "@/app/components/territory-vivo";
+import { PublicModuleFrame } from "@/app/components/territorial";
 import { isProductModuleEnabled } from "@/app/config/lifecycleRegistry";
 import type { ProductModuleKey } from "@/app/config/productModuleRegistry";
 import { getActiveSearchProviderBuckets } from "@/app/config/searchProviderScope";
@@ -46,8 +46,11 @@ import type { TerritoryFilter } from "@/core/location/types";
 import { mapEntityProjection } from "@/core/maps";
 import type { MapMarker } from "@/core/maps/types/core";
 import { compareNearbyRating } from "@/core/nearby/utils/nearbyRating";
-import { useUnifiedNotifications } from "@/core/notifications/useUnifiedNotifications";
 import { professionalPublicRoutes } from "@/core/professional/routes/professionalPublicRoutes";
+import {
+  LAUNCH_CITY_PATH,
+  LAUNCH_COMMUNITY_TERRITORY_PATH,
+} from "@/core/routing/config/territory";
 import {
   TERRITORY_RESOLVE_STATUS,
   useResolveTerritoryFromUrl,
@@ -63,7 +66,6 @@ import type {
   SearchDocument,
 } from "@/core/search";
 import { useGlobalSearch } from "@/core/search/hooks/useGlobalSearch";
-import { useSessionContext } from "@/core/session";
 import { useBusinessNavigation } from "@/modules/business/hooks/useBusinessNavigation";
 import { BusinessLogo } from "@/shared/components/ui/business-logo";
 import { SEO } from "@/shared/components/seo/SEO";
@@ -77,6 +79,12 @@ import "@/core/community-feed/styles/communityIdentity.css";
 import "./BuscaPage.css";
 import { EntityStatus } from "@/shared/types/enums";
 import { cn } from "@/shared/utils/cn";
+
+/** O serviço sugere sem acento, que é como ele busca; na tela vai com acento. */
+const SUGGESTION_LABELS: Record<string, string> = {
+  "salao de beleza": "salão de beleza",
+  farmacia: "farmácia",
+};
 
 const TerritoryMapPreview = lazy(
   () => import("@/app/components/territory-vivo/TerritoryMapPreview"),
@@ -182,8 +190,6 @@ export default function BuscaPage({ embedded = false }: { embedded?: boolean } =
     territorySlug?: string;
   }>();
   const { active } = usePublicBrowsingCity();
-  const { user } = useSessionContext();
-  const { unreadCount } = useUnifiedNotifications();
   const { navigateToBusiness } = useBusinessNavigation();
   const [activeFilter, setActiveFilter] = useState<SearchCategory>("all");
   const [sortOrder, setSortOrder] = useState<"relevance" | "name">(
@@ -262,17 +268,18 @@ export default function BuscaPage({ embedded = false }: { embedded?: boolean } =
 
   const stateSlug = state ?? active.state;
   const citySlug = city ?? active.city;
-  const territoryBase = buildPublicTerritoryBaseUrlFromInput(
+  const cityBase = buildPublicTerritoryBaseUrlFromInput(
     stateSlug,
     citySlug,
     territorySlug,
   );
+  // A cidade de lançamento ainda não tem portal: sem território na URL, os
+  // atalhos levam ao território que está no ar.
+  const territoryBase =
+    cityBase === LAUNCH_CITY_PATH ? LAUNCH_COMMUNITY_TERRITORY_PATH : cityBase;
   const territoryName = territorySlug
     ? moduleTerritory.displayLabel || titleCase(territorySlug)
     : moduleTerritory.displayLabel || titleCase(citySlug);
-  const contextLabel = territorySlug
-    ? `${titleCase(citySlug)}, ${stateSlug.toLocaleUpperCase("pt-BR")}`
-    : `${stateSlug.toLocaleUpperCase("pt-BR")} · visão ampla da cidade`;
 
   const moduleUrls = useMemo(
     () => ({
@@ -525,48 +532,8 @@ export default function BuscaPage({ embedded = false }: { embedded?: boolean } =
     setQuery(nextQuery);
     setSearchParams(nextQuery ? { q: nextQuery } : {});
   };
-  // Embutida no portal territorial, a página do portal já é dona do landmark <main>.
-  const ContentElement = embedded ? "div" : "main";
-
-  return (
-    <div className="min-h-[100dvh] text-territory-ink">
-      {!embedded ? (
-        <SEO title="Busca" url={buildAppModulePath(APP_MODULE_SLUGS.search)} />
-      ) : null}
-      {!embedded ? (
-        <TerritoryTopbar
-          territoryName={territoryName}
-          contextLabel={contextLabel}
-          isAuthenticated={Boolean(user)}
-          unreadCount={unreadCount}
-          searchHref={moduleUrls.search}
-          searchLabel="O que você procura por aqui?"
-          flushDesktop
-        />
-      ) : null}
-
-      <ContentElement
-        id={embedded ? undefined : "main-content"}
-        tabIndex={embedded ? undefined : -1}
-        className={
-          embedded
-            ? "busca-page"
-            : "busca-page community-scope w-full max-w-[58rem] px-5 pb-24 pt-4 sm:px-6 sm:pt-5 lg:px-5 lg:pb-10"
-        }
-      >
-        {!embedded ? (
-          <header className="relative">
-            <div className="pr-0 md:pr-0">
-              <h1 className="font-heading text-[2rem] font-semibold leading-[1.1] tracking-[-0.02em] text-territory-ink sm:text-4xl">
-                Busca
-              </h1>
-              <p className="mt-2 hidden text-[0.9375rem] leading-6 text-territory-muted sm:block sm:text-base">
-                Encontre empresas no seu território.
-              </p>
-            </div>
-          </header>
-        ) : null}
-
+  const content = (
+    <div className="busca-page">
         <form className="busca-field" role="search" onSubmit={handleSearchSubmit}>
           <Search aria-hidden="true" />
           <input
@@ -690,8 +657,17 @@ export default function BuscaPage({ embedded = false }: { embedded?: boolean } =
             Ver no mapa
           </Link>
         ) : null}
-      </ContentElement>
     </div>
+  );
+
+  // Embutida no portal territorial, a página do portal já é dona da moldura e do head.
+  if (embedded) return content;
+
+  return (
+    <>
+      <SEO title="Busca" url={buildAppModulePath(APP_MODULE_SLUGS.search)} />
+      <PublicModuleFrame view="search">{content}</PublicModuleFrame>
+    </>
   );
 }
 
@@ -835,7 +811,7 @@ function SuggestionGroup({
             onClick={() => onSelect(item)}
             className="min-h-11 rounded-full bg-territory-raised px-4 text-territory-ink hover:text-territory-brand"
           >
-            {item}
+            {SUGGESTION_LABELS[item] ?? item}
           </button>
         ))}
       </div>
