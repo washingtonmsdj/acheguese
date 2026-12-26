@@ -183,4 +183,25 @@ describe("useCadastroForm", () => {
       replace: true,
     });
   });
+
+  it("falha do servidor ao enviar o e-mail não marca o campo E-mail como errado", async () => {
+    vi.mocked(AuthService.signUp).mockRejectedValueOnce(
+      Object.assign(new Error("Error sending confirmation email"), { status: 500 }),
+    );
+    const { result } = renderHook(() => useCadastroForm());
+    fillAccount(result);
+    acceptTerms(result);
+
+    await act(async () => {
+      await result.current.submit();
+    });
+
+    expect(result.current.form.getFieldState("email").error).toBeUndefined();
+    expect(mocks.toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        description: expect.stringContaining("Não conseguimos enviar o e-mail agora"),
+      }),
+    );
+    expect(mocks.navigate).not.toHaveBeenCalled();
+  });
 });

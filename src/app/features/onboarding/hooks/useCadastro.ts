@@ -9,7 +9,10 @@ import {
   prepareAuthenticatedEmailSignup,
   prepareEmailSignupConfirmation,
 } from "@/core/auth/utils/authJourney";
-import { getAuthErrorMessage } from "@/core/auth/utils/authMessages";
+import {
+  getAuthErrorMessage,
+  isAuthServiceUnavailableError,
+} from "@/core/auth/utils/authMessages";
 import { checkPasswordCompromise } from "@/core/auth/utils/compromisedPassword";
 import { TERMS_OF_SERVICE_VERSION } from "@/core/legal/termsOfService";
 import { PublicIdentityService } from "@/core/public-identity";
@@ -170,7 +173,11 @@ export function useCadastroForm(requestedRedirect = "/") {
       } catch (error: unknown) {
         const message = getAuthErrorMessage(error, "Tente novamente.");
         const raw = extractErrorMessage(error, "");
-        const field = resolveCadastroServerErrorField(raw);
+        // Falha do servidor nunca acusa um campo: "Error sending confirmation
+        // email" fala de e-mail, mas o e-mail digitado está certo.
+        const field = isAuthServiceUnavailableError(error)
+          ? null
+          : resolveCadastroServerErrorField(raw);
 
         // Uma falha deve ter um único owner visual. Erros que pertencem a um
         // campo ficam junto ao campo; a faixa geral é reservada a falhas sem

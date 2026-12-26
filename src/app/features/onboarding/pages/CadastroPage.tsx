@@ -293,7 +293,8 @@ export default function CadastroPage() {
                         <FormControl>
                           <Input
                             {...field}
-                            autoComplete="username"
+                            // "off": com "username" o navegador põe aqui o e-mail salvo.
+                            autoComplete="off"
                             autoCapitalize="none"
                             spellCheck={false}
                             disabled={authBusy}

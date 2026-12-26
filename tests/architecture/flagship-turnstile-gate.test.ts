@@ -33,7 +33,7 @@ describe("porta do Turnstile: indisponível declarado, fail-closed", () => {
     expect(widget).toContain('role="alert"');
     expect(widget).toContain("Não conseguimos carregar a verificação de segurança");
     expect(widget).toContain("Nada foi");
-    expect(widget).toContain("acesso segue bloqueado até ela responder");
+    expect(widget).toContain("Se você abriu o link dentro de outro aplicativo");
     expect(widget).toContain("Tentar carregar a verificação novamente");
     expect(widget).toContain("inline-flex min-h-11 items-center");
     expect(widget).toContain('aria-describedby="turnstile-unavailable-hint"');

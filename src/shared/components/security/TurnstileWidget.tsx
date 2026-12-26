@@ -180,7 +180,7 @@ export function TurnstileWidget({
     <div className={className} data-testid="turnstile-widget">
       <div ref={containerRef} aria-busy={status === "loading"} />
       {status === "loading" ? (
-        <p role="status" aria-live="polite" className="text-xs text-territory-muted">
+        <p role="status" aria-live="polite" className="text-sm text-territory-muted">
           Carregando a verificação de segurança… não presuma que ela já foi
           concluída.
         </p>
@@ -189,16 +189,17 @@ export function TurnstileWidget({
         <div role="alert" className="flex flex-col items-center gap-2">
           <p
             id="turnstile-unavailable-hint"
-            className="text-xs text-territory-muted"
+            className="text-center text-sm text-territory-muted"
           >
             Não conseguimos carregar a verificação de segurança. Nada foi
-            enviado e o acesso segue bloqueado até ela responder.
+            enviado. Se você abriu o link dentro de outro aplicativo, abra no
+            Chrome ou no Safari.
           </p>
           <button
             type="button"
             onClick={retry}
             aria-describedby="turnstile-unavailable-hint"
-            className="inline-flex min-h-11 items-center justify-center rounded-lg border border-territory-border bg-territory-surface px-4 text-sm font-bold text-territory-ink transition-colors hover:bg-territory-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/35"
+            className="inline-flex min-h-11 items-center justify-center rounded-full border border-territory-border bg-territory-surface px-5 text-sm font-semibold text-territory-ink transition-colors hover:bg-territory-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/35"
           >
             Tentar carregar a verificação novamente
           </button>

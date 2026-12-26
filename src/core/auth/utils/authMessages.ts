@@ -66,6 +66,11 @@ export function getAuthErrorMessage(
 
   const { message: errorMessage } = getErrorDetails(error);
 
+  // O provedor responde 5xx quando não consegue entregar o e-mail do Auth.
+  if (/error sending .*(?:e-?mail|otp)/i.test(errorMessage)) {
+    return "Não conseguimos enviar o e-mail agora. O problema é nosso, não do seu e-mail. Tente de novo mais tarde.";
+  }
+
   if (isAuthServiceUnavailableError(error)) {
     return "O serviço de acesso está temporariamente indisponível. Tente novamente em instantes.";
   }
@@ -84,10 +89,6 @@ export function getAuthErrorMessage(
 
   if (isAuthRateLimitError(error)) {
     return "Muitas tentativas. Aguarde um pouco antes de tentar novamente.";
-  }
-
-  if (/error sending confirmation email/i.test(errorMessage)) {
-    return "Não foi possível enviar o e-mail de confirmação agora. Tente novamente em instantes.";
   }
 
   if (/user already registered/i.test(errorMessage)) {
