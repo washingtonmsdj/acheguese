@@ -2,10 +2,8 @@ import { useId, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { useMutation } from "@tanstack/react-query";
 
+import { BUSINESS_CLAIM_MESSAGE_LIMITS } from "@/core/business/constants/businessClaimLimits";
 import { BusinessClaimService } from "@/core/business/services/BusinessClaimService";
-
-const MIN_MESSAGE_LENGTH = 10;
-const MAX_MESSAGE_LENGTH = 1000;
 
 interface BusinessClaimSectionProps {
   businessId: string;
@@ -37,7 +35,7 @@ export function BusinessClaimSection({
   const trimmedLength = message.trim().length;
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (trimmedLength < MIN_MESSAGE_LENGTH || claim.isPending) return;
+    if (trimmedLength < BUSINESS_CLAIM_MESSAGE_LIMITS.min || claim.isPending) return;
     claim.mutate();
   };
 
@@ -65,7 +63,7 @@ export function BusinessClaimSection({
                 id={messageId}
                 value={message}
                 rows={3}
-                maxLength={MAX_MESSAGE_LENGTH}
+                maxLength={BUSINESS_CLAIM_MESSAGE_LIMITS.max}
                 aria-describedby={hintId}
                 onChange={(event) => setMessage(event.target.value)}
               />
@@ -79,7 +77,7 @@ export function BusinessClaimSection({
               <button
                 className="bd-order-button"
                 type="submit"
-                disabled={trimmedLength < MIN_MESSAGE_LENGTH || claim.isPending}
+                disabled={trimmedLength < BUSINESS_CLAIM_MESSAGE_LIMITS.min || claim.isPending}
               >
                 {claim.isPending ? "Enviando…" : "Enviar pedido"}
               </button>
