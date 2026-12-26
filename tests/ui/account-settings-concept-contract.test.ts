@@ -49,7 +49,7 @@ describe("account settings concept contract", () => {
     expect(appUrls).toContain("ACCOUNT_PATHS.home");
     expect(appUrls).toContain("ACCOUNT_PATHS.accessibility");
     expect(accountRoutes).toContain("ACCOUNT_PATHS.addresses");
-    expect(appLayout).toContain("ACCOUNT_SETTINGS_SHELL_PATHS");
+    expect(appLayout).toContain("usesAccountSettingsShell(pathname)");
     expect(shell).toContain("ACCOUNT_PATHS.profiles");
     expect(overview).toContain("ACCOUNT_PATHS.access");
     expect(preferences).toContain("ACCOUNT_PATHS.accessibility");
@@ -276,7 +276,7 @@ describe("account settings concept contract", () => {
   });
 
   it("scopes exclusive shell ownership to every migrated account route", () => {
-    expect(appLayout).toContain("ACCOUNT_SETTINGS_SHELL_PATHS");
+    expect(appLayout).toContain("usesAccountSettingsShell(pathname)");
     expect(appLayout).toContain("accountUsesSettingsShell");
     expect(appLayout).toContain("{accountUsesSettingsShell ? null : <AppPageHeader />}");
     expect(appLayout).not.toContain("conceptAccountPreview");

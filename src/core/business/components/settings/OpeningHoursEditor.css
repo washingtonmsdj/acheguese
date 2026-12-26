@@ -29,10 +29,10 @@
 }
 .opening-hours-editor__heading select {
   min-width: 0;
-  flex: 0 1 160px;
+  flex: 0 0 11rem;
+  width: 11rem;
   min-height: 44px;
-  max-width: 10.75rem;
-  padding: 6px 8px;
+  padding: 6px 12px;
   border: 1px solid hsl(var(--territory-border));
   color: hsl(var(--territory-ink));
   border-radius: var(--radius-md);
@@ -108,11 +108,6 @@
   .opening-hours-editor__day {
     row-gap: 0;
     padding-block: 6px;
-  }
-  .opening-hours-editor__heading select {
-    flex-basis: 145px;
-    max-width: 11.5rem;
-    min-width: 10.75rem;
   }
   .opening-hours-editor__times {
     grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);

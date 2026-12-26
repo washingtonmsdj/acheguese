@@ -92,7 +92,8 @@ export function LocationFields({ locationId, onChange }: LocationFieldsProps) {
   const hasMunicipalNeighborhoods = neighborhoods.some(
     (item) => item.type === LocationType.NEIGHBORHOOD,
   );
-  const localityLabel = hasMunicipalNeighborhoods ? "Bairro" : "Distrito";
+  const localityLabel =
+    hasMunicipalNeighborhoods || neighborhoods.length === 0 ? "Bairro" : "Bairro ou distrito";
 
   return (
     <div className="space-y-4">

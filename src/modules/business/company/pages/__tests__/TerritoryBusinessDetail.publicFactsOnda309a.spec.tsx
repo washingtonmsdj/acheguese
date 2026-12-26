@@ -67,6 +67,8 @@ describe("TerritoryBusinessDetail — fatos públicos provados (onda 309A)", () 
     });
     expect(container.textContent).not.toContain("Entrada acessível");
     // id e rótulo são a mesma facilidade: aparece uma vez.
+    // (o atalho de acessibilidade do site não é informação da empresa)
+    container.querySelector("[data-accessibility-entry]")?.remove();
     expect(container.textContent?.match(/Acessibilidade/g)).toHaveLength(1);
   });
 

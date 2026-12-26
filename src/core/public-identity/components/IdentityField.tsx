@@ -101,9 +101,9 @@ export function IdentityField({
               onSuggestionSelect(suggestion);
               checkDebounced(suggestion);
             }}
-            className="text-xs text-primary underline underline-offset-2"
+            className="min-h-11 text-sm font-medium text-primary underline underline-offset-2"
           >
-            Usar sugestao: {result.suggestion}
+            Usar sugestão: {result.suggestion}
           </button>
         )}
         <IdentityUrlPreview url={urlPreview} />

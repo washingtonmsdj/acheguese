@@ -207,7 +207,7 @@ export default function ContaPreferenciasPage() {
                       )}
                     >
                       <span className="block text-sm font-semibold">{option.label}</span>
-                      <span className={cn("mt-0.5 block text-xs", selected ? "text-territory-on-brand/90" : "text-territory-muted")}>
+                      <span className={cn("mt-0.5 block text-[0.8125rem]", selected ? "text-territory-on-brand/90" : "text-territory-muted")}>
                         {option.description}
                       </span>
                     </button>
@@ -223,7 +223,7 @@ export default function ContaPreferenciasPage() {
               control={
                 <span
                   className={cn(
-                    "inline-flex min-h-8 items-center gap-1.5 rounded-full px-2.5 text-xs font-semibold",
+                    "inline-flex min-h-8 items-center gap-1.5 rounded-full px-2.5 text-[0.8125rem] font-semibold",
                     prefersReducedMotion
                       ? "bg-territory-brand/10 text-territory-brand"
                       : "bg-territory-raised text-territory-muted",

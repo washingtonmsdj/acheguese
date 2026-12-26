@@ -905,7 +905,7 @@ export default function ContaSegurancaPage() {
                 icon={<GoogleProviderMark />}
                 title="Acesso com Google"
                 value={googleDescription}
-                meta={<span className={`rounded-full px-2 py-1 text-xs font-semibold ${googleStatusClass}`}>{googleStatusLabel}</span>}
+                meta={<span className={`rounded-full px-2 py-1 text-[0.8125rem] font-semibold ${googleStatusClass}`}>{googleStatusLabel}</span>}
                 action={providersError ? (
                   <button type="button" className="inline-flex min-h-9 items-center gap-1 text-sm font-semibold text-territory-brand underline-offset-4 hover:underline" onClick={() => void refreshProviders()}>
                     Tentar novamente <RefreshCw className="h-4 w-4" aria-hidden="true" />
@@ -953,7 +953,7 @@ export default function ContaSegurancaPage() {
                 <div className="flex flex-wrap items-center gap-2">
                   <h2 className="font-heading text-base font-semibold text-territory-ink">Autenticação em duas etapas</h2>
                   {!mfaLoading && isMFAStatusResolved ? (
-                    <span className={`rounded-full px-2 py-1 text-xs font-semibold ${isMFAEnabled ? "bg-success/15 text-success" : "bg-destructive/10 text-destructive"}`}>
+                    <span className={`rounded-full px-2 py-1 text-[0.8125rem] font-semibold ${isMFAEnabled ? "bg-success/15 text-success" : "bg-destructive/10 text-destructive"}`}>
                       {isMFAEnabled ? "Ativada" : "Não ativada"}
                     </span>
                   ) : !mfaLoading && mfaError ? (

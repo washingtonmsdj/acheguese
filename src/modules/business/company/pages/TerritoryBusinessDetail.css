@@ -344,6 +344,17 @@ html:not(.light) .bd-page {
   padding-block: 1.75rem;
   scroll-margin-top: calc(var(--bd-header) + 3rem);
 }
+.bd-accessibility {
+  order: 99;
+  grid-column: 1 / -1;
+  justify-self: center;
+  align-self: center;
+  min-height: 2.75rem;
+  margin-top: 1rem;
+  padding-inline: 1rem;
+  color: hsl(var(--territory-muted-strong));
+  font-size: 0.875rem;
+}
 .bd-section + .bd-section,
 .bd-side .bd-section {
   border-top: 1px solid hsl(var(--territory-border));

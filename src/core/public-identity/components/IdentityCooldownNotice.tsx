@@ -26,10 +26,10 @@ export function IdentityCooldownNotice({ cooldown, isLoading }: IdentityCooldown
 
   return (
     <div
-      className="flex items-start gap-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800"
+      className="flex items-start gap-2 rounded-2xl bg-territory-warning/10 p-4 text-sm text-territory-warning"
       role="alert"
     >
-      <Clock className="h-3.5 w-3.5 mt-0.5 shrink-0" aria-hidden="true" />
+      <Clock className="h-4 w-4 mt-0.5 shrink-0" aria-hidden="true" />
       <span>
         {message}
         {nextDate && ` (${nextDate})`}.

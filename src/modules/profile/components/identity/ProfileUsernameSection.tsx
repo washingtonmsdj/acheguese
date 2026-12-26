@@ -27,10 +27,8 @@ export function ProfileUsernameSection({
   const newUrl = username ? buildPublicProfileUrl(username) : '';
 
   return (
-    <div className="rounded-lg border bg-card p-4 space-y-3">
-      <p className="text-[0.8125rem] font-semibold text-territory-muted">
-        Identidade pública
-      </p>
+    <div className="space-y-4">
+      <h2 className="text-lg">Seu link</h2>
 
       <ProfileIdentityField
         value={username}

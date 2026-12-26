@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { MapPin, Menu, Search } from "lucide-react";
 import { AUTH_PATHS } from "@/core/auth/constants/authFlow";
 import { AchegueMark } from "@/shared/components/branding/AchegueMark";
+import { AccessibilityTrigger } from "@/shared/components/accessibility/AccessibilityTrigger";
 import "@/app/pages/TerritoryPortalPage.css";
 
 export function BrandMark() {
@@ -60,6 +61,7 @@ export function PublicBrandHeader({
         <nav aria-label="Navegação principal">
           <Link to={urls.business}>Empresas</Link>
           <Link to="/como-funciona">Como funciona</Link>
+          <AccessibilityTrigger />
         </nav>
         {tools ? <div className="pt-tools">{tools}</div> : null}
         <Link className="pt-login" to={accountHref ?? AUTH_PATHS.login}>
@@ -75,6 +77,7 @@ export function PublicBrandHeader({
             <Link to={urls.nearby}>Perto de mim</Link>
             <Link to={urls.search}>Busca</Link>
             <Link to="/como-funciona">Como funciona</Link>
+            <AccessibilityTrigger />
           </nav>
         </details>
       </div>

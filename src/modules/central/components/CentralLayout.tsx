@@ -7,6 +7,7 @@ import { CentralNavigation } from "@/modules/central/components/CentralNavigatio
 import { CentralHeader } from "@/modules/central/components/CentralHeader";
 import { BottomNav } from "@/core/navigation/BottomNav";
 import type { TerritoryNavigationModeId } from "@/core/navigation/territoryNavigationModes";
+import { AccessibilityTrigger } from "@/shared/components/accessibility/AccessibilityTrigger";
 import { businessManagementRoutes } from "@/core/business/utils/businessManagementRoutes";
 
 /**
@@ -46,6 +47,7 @@ export function CentralLayout({
             <CentralHeader billingEnabled={billingEnabled} brand={brand} showNavigation={!businessWorkspace} />
             <main id="main-content" tabIndex={-1} className={businessWorkspace ? "flex-1 min-w-0 w-full" : "flex-1 p-4 md:p-6 pb-20 md:pb-6 w-full"}>
               <Outlet />
+              <AccessibilityTrigger className="mx-auto mt-4 flex min-h-11 items-center px-4 text-sm text-territory-muted-strong underline-offset-4 hover:underline" />
             </main>
           </div>
         </div>

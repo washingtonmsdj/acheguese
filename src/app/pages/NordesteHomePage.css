@@ -278,7 +278,7 @@
   flex-direction: column;
   gap: 0.6rem;
 }
-.nh-footer-links a {
+.nh-footer-links :is(a, button) {
   display: inline-flex;
   min-height: 2rem;
   align-items: center;
@@ -287,7 +287,7 @@
   color: hsl(var(--territory-on-image));
   transition: color 150ms ease;
 }
-.nh-footer-links a:hover { color: hsl(var(--territory-on-image)); }
+.nh-footer-links :is(a, button):hover { color: hsl(var(--territory-on-image)); }
 
 .nh-footer-place {
   font-size: 0.85rem;

@@ -165,7 +165,7 @@ export function ChangePasswordForm({
         />
         {confirmPasswordValue.length > 0 && !errors.confirmNewPassword ? (
           <p
-            className={`flex items-center gap-1.5 text-xs font-semibold ${passwordsMatch ? "text-territory-success" : "text-destructive"}`}
+            className={`flex items-center gap-1.5 text-[0.8125rem] font-semibold ${passwordsMatch ? "text-territory-success" : "text-destructive"}`}
             aria-live="polite"
           >
             {passwordsMatch ? <CheckCircle2 className="h-4 w-4" aria-hidden="true" /> : null}
@@ -185,7 +185,7 @@ export function ChangePasswordForm({
           {passwordRequirements.map((requirement) => (
             <li
               key={requirement.id}
-              className={`flex items-start gap-2 text-xs ${requirement.satisfied ? "text-territory-success" : "text-territory-muted"}`}
+              className={`flex items-start gap-2 text-[0.8125rem] ${requirement.satisfied ? "text-territory-success" : "text-territory-muted"}`}
             >
               <span
                 className={`mt-1 h-2 w-2 shrink-0 rounded-full ${requirement.satisfied ? "bg-territory-success" : "bg-territory-border"}`}

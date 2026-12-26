@@ -5,7 +5,7 @@ import { Navigate, Outlet, useLocation } from "react-router-dom";
 
 import { MfaStepUpGate } from "@/core/auth/components/MfaStepUpGate";
 import { messagingRoutes } from "@/core/messaging/routes/messagingRoutes";
-import { ACCOUNT_SETTINGS_SHELL_PATHS } from "@/core/routing/config/account";
+import { usesAccountSettingsShell } from "@/core/routing/config/account";
 import { PrivacySettingsService } from "@/core/privacy/services/PrivacySettingsService";
 import { useSessionContext } from "@/core/session";
 
@@ -93,7 +93,7 @@ export function ProtectedRoute({
   const protectedRouteOwnsMainLandmark =
     location.pathname === MESSAGING_INBOX_PATH ||
     location.pathname.startsWith(`${MESSAGING_INBOX_PATH}/`) ||
-    ACCOUNT_SETTINGS_SHELL_PATHS.has(location.pathname);
+    usesAccountSettingsShell(location.pathname);
 
   const deletionStatusQuery = useQuery({
     queryKey: ["deletion-status", user?.id],

@@ -80,7 +80,7 @@ export function MultiProfileSwitcher({ compact = false }: { compact?: boolean })
         <button aria-label={`Trocar perfil: ${effectiveProfile.display_name}`} className="flex min-h-11 items-center gap-2 px-2.5 py-1.5 rounded-xl border border-border hover:bg-muted/50 transition-colors max-w-[180px]">
           <Avatar className="h-6 w-6 flex-shrink-0">
             <AvatarImage src={effectiveProfile.avatar_url || undefined} />
-            <AvatarFallback className="text-xs">{getInitials(effectiveProfile.display_name)}</AvatarFallback>
+            <AvatarFallback className="text-[0.8125rem]">{getInitials(effectiveProfile.display_name)}</AvatarFallback>
           </Avatar>
           <div className={compact ? "hidden sm:flex items-center gap-1 min-w-0" : "flex items-center gap-1 min-w-0"}>
             <Icon className={`h-3 w-3 flex-shrink-0 ${color}`} />
@@ -103,7 +103,7 @@ export function MultiProfileSwitcher({ compact = false }: { compact?: boolean })
         )}
         {isContextual && (
           <>
-            <DropdownMenuLabel className="text-xs text-amber-600 dark:text-amber-400 flex items-center gap-1.5 font-normal">
+            <DropdownMenuLabel className="text-[0.8125rem] text-amber-600 dark:text-amber-400 flex items-center gap-1.5 font-normal">
               <Zap className="h-3 w-3" />
               Contexto automático do módulo
             </DropdownMenuLabel>
@@ -138,7 +138,7 @@ export function MultiProfileSwitcher({ compact = false }: { compact?: boolean })
             >
               <Avatar className="h-6 w-6 flex-shrink-0">
                 <AvatarImage src={profile.avatar_url || undefined} />
-                <AvatarFallback className="text-xs">{getInitials(profile.display_name)}</AvatarFallback>
+                <AvatarFallback className="text-[0.8125rem]">{getInitials(profile.display_name)}</AvatarFallback>
               </Avatar>
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-1">

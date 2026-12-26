@@ -90,7 +90,7 @@
 .nh-page .nh-footer-grid {
   border-top: 0;
 }
-.nh-page .nh-footer :is(.nh-footer-tagline, .nh-footer-heading, .nh-footer-links a, .nh-footer-place) {
+.nh-page .nh-footer :is(.nh-footer-tagline, .nh-footer-heading, .nh-footer-links :is(a, button), .nh-footer-place) {
   color: hsl(var(--territory-muted-strong));
 }
 .nh-page .nh-footer :is(.nh-footer-heading, .nh-footer-place strong) {
@@ -102,7 +102,7 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 0 1rem;
   }
-  .nh-page .nh-footer-links a {
+  .nh-page .nh-footer-links :is(a, button) {
     min-height: 2.75rem;
   }
 }
@@ -576,4 +576,11 @@ html:not(.light) .nh-page .nh-circuit {
 .nh-page input::placeholder {
   color: hsl(var(--territory-muted));
   opacity: 1;
+}
+
+/* acessibilidade: ícone no celular; na tela larga o atalho está na faixa de cima */
+@media (min-width: 761px), (max-width: 359px) {
+  .nh-page .nh-a11y-toggle {
+    display: none;
+  }
 }

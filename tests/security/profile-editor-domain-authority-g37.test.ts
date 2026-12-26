@@ -65,7 +65,7 @@ describe("Driver operational authority", () => {
     expect(types).not.toContain("current_location?:");
     expect(types).not.toContain("last_location_update?:");
     expect(editor).not.toContain('label="Disponível para corridas"');
-    expect(editor).toContain("Disponibilidade operacional");
+    expect(editor).toContain("Você liga e desliga no painel do motorista.");
     expect(driverService).not.toContain("static async updateAvailability");
     expect(driverService).not.toContain("static async updateLocation");
     expect(driverService).not.toContain(".select('*')");

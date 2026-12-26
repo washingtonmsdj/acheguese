@@ -184,6 +184,11 @@ input[type="reset"] {
   top: 0;
 }
 
+/* Cabeçalho, menu ou rodapé com "Acessibilidade": o botão flutuante sai de cima do conteúdo. */
+body:has([data-accessibility-entry]) [data-accessibility-fab] {
+  display: none;
+}
+
 /* Botão flutuante de acessibilidade no celular: desce onde não há barra de
  * abas (telas de conta e portal do território) e sobe quando o aviso de cookies está aberto. */
 @media (max-width: 767px) {

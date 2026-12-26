@@ -293,7 +293,7 @@ export function ProfileLinksManager({ profileId }: ProfileLinksManagerProps) {
                   onCheckedChange={() => handleTogglePublic(link.id, link.is_public)}
                   aria-label="Público"
                 />
-                <span className="text-xs text-muted-foreground w-16">
+                <span className="text-[0.8125rem] text-muted-foreground w-16">
                   {link.is_public ? 'Público' : 'Privado'}
                 </span>
               </div>

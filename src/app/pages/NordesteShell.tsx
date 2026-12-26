@@ -4,6 +4,7 @@ import { AUTH_PATHS } from "@/core/auth/constants/authFlow";
 import { ACCOUNT_PATHS } from "@/core/routing/config/account";
 import { LAUNCH_CITY_PATH, LAUNCH_URLS } from "@/core/routing/config/territory";
 import { PRIVACY_POLICY_PATH } from "@/shared/constants/legal";
+import { AccessibilityTrigger } from "@/shared/components/accessibility/AccessibilityTrigger";
 import { useTheme } from "@/shared/hooks/useTheme";
 import { BrandMark, SmartLink } from "./NordesteUi";
 import { AREA_SUBJECT, areaPath, NORDESTE_HOME, type AreaSlug } from "./nordeste/areas";
@@ -116,7 +117,7 @@ export function NordesteShell({ current, crumb, children }: { current: ShellCurr
                 )}
               </ol>
             </nav>
-            <SmartLink href={ACCOUNT_PATHS.accessibility} className="nh-topbar-link">Acessibilidade</SmartLink>
+            <AccessibilityTrigger className="nh-topbar-link" />
           </div>
         </div>
 
@@ -162,6 +163,9 @@ export function NordesteShell({ current, crumb, children }: { current: ShellCurr
                 </Link>
               </div>
             ) : null}
+            <AccessibilityTrigger className="nh-theme-toggle nh-a11y-toggle" label="Acessibilidade">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="4.5" r="1.6" /><path d="M5 8.5c4.5 1.4 9.5 1.4 14 0M12 9.5V14M12 14l-3 6.5M12 14l3 6.5" /></svg>
+            </AccessibilityTrigger>
             <button
               type="button"
               className="nh-theme-toggle"
@@ -253,7 +257,7 @@ export function NordesteShell({ current, crumb, children }: { current: ShellCurr
               <SmartLink href="/sobre">Sobre</SmartLink>
               <SmartLink href="/contato">Contato</SmartLink>
               <SmartLink href={PRIVACY_POLICY_PATH}>Privacidade</SmartLink>
-              <SmartLink href={ACCOUNT_PATHS.accessibility}>Acessibilidade</SmartLink>
+              <AccessibilityTrigger />
             </nav>
           </div>
 

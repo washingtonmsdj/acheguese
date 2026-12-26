@@ -146,8 +146,9 @@ html:not(.light) .pt-page {
   padding: 0.5rem;
   box-shadow: 0 1rem 2.5rem hsl(222 28% 12% / 0.16);
 }
-.pt-mobile-menu nav a {
+.pt-mobile-menu nav :is(a, button) {
   display: flex;
+  justify-content: flex-start;
   min-height: 2.75rem;
   align-items: center;
   border-radius: 0.75rem;
@@ -155,7 +156,7 @@ html:not(.light) .pt-page {
   font-size: 1rem;
   font-weight: 500;
 }
-.pt-mobile-menu nav a:hover {
+.pt-mobile-menu nav :is(a, button):hover {
   background: hsl(var(--territory-raised));
 }
 
@@ -379,13 +380,13 @@ html:not(.light) .pt-page {
     display: flex;
     gap: 1.5rem;
   }
-  .pt-header-inner > nav a {
+  .pt-header-inner > nav :is(a, button) {
     display: flex;
     min-height: 2.75rem;
     align-items: center;
     font-weight: 500;
   }
-  .pt-header-inner > nav a:hover {
+  .pt-header-inner > nav :is(a, button):hover {
     color: hsl(var(--territory-brand));
   }
   .pt-location {

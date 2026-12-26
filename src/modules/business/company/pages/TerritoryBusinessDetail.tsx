@@ -47,6 +47,7 @@ import type {
   OpenStatus,
   Product,
 } from "@/modules/business/company/sections/types";
+import { AccessibilityTrigger } from "@/shared/components/accessibility/AccessibilityTrigger";
 import { AchegueMark } from "@/shared/components/branding/AchegueMark";
 import { scrollBehavior } from "@/shared/components/motion/reducedMotion";
 import { SafeLink } from "@/shared/components/security/SafeLink";
@@ -673,6 +674,8 @@ export function TerritoryBusinessDetail({
               )}
             </section>
           ) : null}
+
+          <AccessibilityTrigger className="bd-accessibility" />
         </div>
       </main>
 

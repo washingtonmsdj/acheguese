@@ -18,7 +18,7 @@ import { messagingRoutes } from "@/core/messaging/routes/messagingRoutes";
 import { BottomNav } from "@/core/navigation/BottomNav";
 import {
   ACCOUNT_PATHS,
-  ACCOUNT_SETTINGS_SHELL_PATHS,
+  usesAccountSettingsShell,
 } from "@/core/routing/config/account";
 import { MODULE_SLUGS } from "@/core/routing/utils/territoryUrls";
 import { classifyTerritorialShellPath } from "@/core/routing/utils/territoryVivoShell";
@@ -54,7 +54,7 @@ export function AppLayoutSidebar() {
     pathname.replace(/\/+$/, ""),
   );
   const isAccountOverview = pathname === ACCOUNT_PATHS.home;
-  const accountUsesSettingsShell = ACCOUNT_SETTINGS_SHELL_PATHS.has(pathname);
+  const accountUsesSettingsShell = usesAccountSettingsShell(pathname);
   const isConversationRoute =
     pathname.startsWith(`${MESSAGING_INBOX_PATH}/`) && pathSegments.length >= 3;
 

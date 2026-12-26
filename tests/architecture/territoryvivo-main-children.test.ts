@@ -47,7 +47,7 @@ describe("TerritoryVivo: filhos donos do marco main", () => {
     // Gate de sessao/delecao nas rotas settings e loading/guard do hub:
     // sem isso a tela ficava sem <main> e sem alvo de skip.
     expect(read("src/core/routing/components/ProtectedRoute.tsx")).toContain(
-      "ACCOUNT_SETTINGS_SHELL_PATHS.has(location.pathname)",
+      "usesAccountSettingsShell(location.pathname)",
     );
     // Espera, falha e perfil ausente: NoticeLoading e NoticePage são <main>.
     const hub = read("src/modules/profile/pages/ContaHubPage.tsx");
@@ -56,9 +56,11 @@ describe("TerritoryVivo: filhos donos do marco main", () => {
   });
 
   it("editar perfil e perfil publico: main do filho, sem id duplicado", () => {
-    // Shell declara div#main-content; filho declara <main> sem id.
-    // Editar: 4 estados (negado/404/erro/checking) + coluna resolvida.
-    expect(mainCount("src/modules/profile/pages/ContaEditarPerfilPage.tsx")).toBe(5);
+    // Editar: espera, falha e formulario usam a moldura da conta, dona do <main>.
+    expect(mainCount("src/modules/profile/pages/ContaEditarPerfilPage.tsx")).toBe(0);
+    expect(
+      read("src/modules/profile/pages/ContaEditarPerfilPage.tsx").match(/<AccountSettingsShell\b/g),
+    ).toHaveLength(3);
     // Perfil publico: loading/erro/404 na rota + pagina resolvida.
     expect(
       read("src/core/routing/components/ProfilePublicRoute.tsx").match(

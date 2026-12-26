@@ -5,7 +5,7 @@
   "src/modules/business": 71,
   "src/modules/mobility": 122,
   "src/resto": 19,
-  "src/shared": 34
+  "src/shared": 35
  },
  "entries": [
   {
@@ -2074,6 +2074,10 @@
   },
   {
    "path": "src/shared/accessibility/__tests__/preferences.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/shared/components/accessibility/AccessibilityMenu.spec.tsx",
    "reason": "diagnostics-only"
   },
   {

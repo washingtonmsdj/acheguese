@@ -74,23 +74,23 @@ export function IdentityImpactNotice({
 
   const isInfo = config.variant === "info";
   const baseClass = isInfo
-    ? "border-blue-200 bg-blue-50 text-blue-800"
-    : "border-amber-200 bg-amber-50 text-amber-800";
+    ? "bg-territory-raised text-territory-muted-strong"
+    : "bg-territory-warning/10 text-territory-warning";
   const Icon = isInfo ? Info : AlertTriangle;
 
   return (
     <div
-      className={`space-y-2 rounded-md border px-3 py-2.5 text-xs ${baseClass}`}
+      className={`space-y-2 rounded-2xl p-4 text-sm ${baseClass}`}
       role="note"
       aria-label={hasChange ? config.changeMessage : config.persistentMessage}
     >
       <div className="flex items-start gap-2">
-        <Icon className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+        <Icon className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
         <span>{hasChange ? config.changeMessage : config.persistentMessage}</span>
       </div>
 
       {hasChange && originalUrl && newUrl && (
-        <div className="flex flex-wrap items-center gap-1.5 pl-5 font-mono text-[11px]">
+        <div className="flex flex-wrap items-center gap-1.5 break-all pl-6 text-sm">
           <span className="opacity-60 line-through">{originalUrl}</span>
           <ArrowRight className="h-3 w-3 shrink-0" aria-hidden="true" />
           <span className="font-semibold">{newUrl}</span>

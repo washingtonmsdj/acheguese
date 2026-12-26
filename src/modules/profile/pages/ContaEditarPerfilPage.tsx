@@ -13,7 +13,7 @@
  */
 
 import { canVehicleCarryPassengers } from "@/core/mobility/core/VehicleServicePolicy";
-import { useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { useAuth } from "@/core/auth/hooks/useAuth";
 import { useProfileEditor } from "@/core/profiles";
 import { useAppUrls } from "@/core/routing/hooks/useAppUrls";
@@ -22,7 +22,6 @@ import { Input } from "@/shared/components/ui/input";
 import { Textarea } from "@/shared/components/ui/textarea";
 import { Label } from "@/shared/components/ui/label";
 import { Switch } from "@/shared/components/ui/switch";
-import { Separator } from "@/shared/components/ui/separator";
 import {
   Select,
   SelectContent,
@@ -30,8 +29,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/shared/components/ui/select";
-import { ArrowLeft, Loader2, Save, ShieldAlert } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
+import { AccountSettingsShell } from "@/modules/profile/components/AccountSettingsShell";
+import { ACCOUNT_PATHS } from "@/core/routing/config/account";
 import { ProfileUsernameSection } from "@/modules/profile/components/identity/ProfileUsernameSection";
 import { LocationFields } from "@/modules/profile/components/edit-form/LocationFields";
 import { useProfileUsernameSaveGuard } from "@/modules/profile/components/identity/useProfileUsernameSaveGuard";
@@ -64,7 +65,7 @@ function Field({
     <div className="space-y-1.5">
       <Label htmlFor={id}>{label}</Label>
       {children}
-      {hint && <p className="text-[0.8125rem] text-territory-muted">{hint}</p>}
+      {hint && <p className="text-sm text-territory-muted">{hint}</p>}
     </div>
   );
 }
@@ -81,27 +82,33 @@ function ToggleRow({
   onChange: (v: boolean) => void;
 }) {
   return (
-    <div className="flex flex-col gap-3 rounded-2xl border border-border/60 bg-muted/20 p-3 sm:flex-row sm:items-center sm:justify-between">
-      <div className="space-y-1">
-        <p className="text-sm font-medium">{label}</p>
-        {description && (
-          <p className="text-[0.8125rem] text-territory-muted">{description}</p>
-        )}
-      </div>
+    <label className="flex min-h-14 cursor-pointer items-center justify-between gap-4">
+      <span className="min-w-0">
+        <span className="block font-medium">{label}</span>
+        {description ? (
+          <span className="block text-sm text-territory-muted-strong">{description}</span>
+        ) : null}
+      </span>
       <Switch
         checked={checked}
         onCheckedChange={onChange}
+        aria-label={label}
         className="shrink-0"
       />
-    </div>
+    </label>
   );
 }
 
 function SectionTitle({ children }: { children: React.ReactNode }) {
+  return <h2 className="text-lg">{children}</h2>;
+}
+
+function SideNote({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <p className="text-[0.8125rem] font-semibold text-territory-muted pt-2">
-      {children}
-    </p>
+    <div className="rounded-2xl bg-territory-raised p-4">
+      <p className="font-medium">{title}</p>
+      <div className="mt-0.5 text-sm text-territory-muted-strong">{children}</div>
+    </div>
   );
 }
 
@@ -304,13 +311,9 @@ function ProfessionalSection({
         />
       </Field>
 
-      <div className="rounded-2xl bg-territory-raised p-3">
-        <p className="text-sm font-medium">Cobertura territorial</p>
-        <p className="mt-1 text-[0.8125rem] text-territory-muted">
-          Bairros e áreas de atendimento são gerenciados pela cobertura canônica
-          do perfil profissional, não por texto livre neste editor de identidade.
-        </p>
-      </div>
+      <SideNote title="Cobertura territorial">
+        Os bairros que você atende ficam na área de cobertura do perfil profissional.
+      </SideNote>
 
       <Field id="availability_notes" label="Disponibilidade">
         <Textarea
@@ -368,7 +371,7 @@ function ProfessionalSection({
 
       <ToggleRow
         label="Atende remotamente"
-        description="Aceita clientes fora da area de atendimento presencial"
+        description="Aceita clientes fora da área de atendimento presencial"
         checked={data.accepts_remote ?? false}
         onChange={(v) => set("accepts_remote", v)}
       />
@@ -376,7 +379,7 @@ function ProfessionalSection({
       <Field
         id="professional_visibility"
         label="Visibilidade do perfil profissional"
-        hint="Controla se o perfil aparece no marketplace público."
+        hint="Controla se o perfil aparece para todo mundo."
       >
         <Select
           value={data.visibility ?? "public_listed"}
@@ -391,8 +394,8 @@ function ProfessionalSection({
             <SelectValue placeholder="Selecione a visibilidade" />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="public_listed">Público listado</SelectItem>
-            <SelectItem value="public_unlisted">Público não listado</SelectItem>
+            <SelectItem value="public_listed">Público</SelectItem>
+            <SelectItem value="public_unlisted">Só com o link</SelectItem>
             <SelectItem value="private">Privado</SelectItem>
           </SelectContent>
         </Select>
@@ -530,13 +533,9 @@ function DriverSection({
         />
       </Field>
 
-      <div className="rounded-2xl bg-territory-raised p-3">
-        <p className="text-sm font-medium">Disponibilidade operacional</p>
-        <p className="mt-1 text-[0.8125rem] text-territory-muted">
-          Online, disponível e localização ao vivo são controlados pela área de
-          trabalho do motorista e pelo broker de Mobilidade, não por este editor.
-        </p>
-      </div>
+      <SideNote title="Ficar online">
+        Você liga e desliga no painel do motorista.
+      </SideNote>
     </div>
   );
 }
@@ -605,7 +604,7 @@ export default function ContaEditarPerfilPage() {
       }
 
       toast.success("Perfil atualizado");
-      navigate("/conta");
+      navigate(ACCOUNT_PATHS.profiles);
     } catch (err: unknown) {
       const errMessage = getFriendlyErrorMessage(err, "Erro ao salvar");
       const errCode = getErrorDetails(err).code || undefined;
@@ -623,131 +622,51 @@ export default function ContaEditarPerfilPage() {
       onSave: doSave,
     });
 
-  if (state === "denied") {
+  if (state === "checking" || (state !== "denied" && state !== "not_found" && state !== "error" && !profile)) {
     return (
-      <main className="max-w-xl mx-auto px-4 py-16 text-center space-y-4">
-        <ShieldAlert className="h-12 w-12 mx-auto text-destructive" />
-        <h2 className="text-lg font-semibold">Acesso negado</h2>
-        <p className="text-sm text-territory-muted">
-          Você não tem permissão para editar este perfil.
-        </p>
-        <Button variant="outline" onClick={() => navigate("/conta")}>
-          Voltar
-        </Button>
-      </main>
+      <AccountSettingsShell title="Editar perfil" backTo={ACCOUNT_PATHS.profiles}>
+        <div role="status" aria-label="Carregando o perfil" className="space-y-5">
+          {[0, 1, 2].map((item) => (
+            <div key={item} className="space-y-2">
+              <div className="h-4 w-28 animate-pulse rounded-full bg-territory-raised" />
+              <div className="h-12 animate-pulse rounded-xl bg-territory-raised" />
+            </div>
+          ))}
+        </div>
+      </AccountSettingsShell>
     );
   }
 
-  if (state === "not_found") {
+  if (state === "denied" || state === "not_found" || state === "error" || !profile) {
+    const notice =
+      state === "denied"
+        ? { title: "Este perfil não é seu", detail: "Só quem cuida do perfil pode editar." }
+        : state === "not_found"
+          ? { title: "Perfil não encontrado", detail: "Ele pode ter sido removido." }
+          : {
+              title: "Não foi possível abrir o perfil",
+              detail: error ?? "Seus dados continuam salvos. Tente de novo em instantes.",
+            };
     return (
-      <main className="max-w-xl mx-auto px-4 py-16 text-center space-y-4">
-        <ShieldAlert className="h-12 w-12 mx-auto text-territory-muted" />
-        <h2 className="text-lg font-semibold">Perfil não encontrado</h2>
-        <p className="text-sm text-territory-muted">
-          O perfil solicitado não está disponível para edição neste contexto.
-        </p>
-        <Button variant="outline" onClick={() => navigate("/conta")}>
-          Voltar
-        </Button>
-      </main>
-    );
-  }
-
-  if (state === "error") {
-    return (
-      <main className="max-w-xl mx-auto px-4 py-16 text-center space-y-4">
-        <ShieldAlert className="h-12 w-12 mx-auto text-destructive" />
-        <h2 className="text-lg font-semibold">Falha ao carregar edição</h2>
-        <p className="text-sm text-territory-muted">
-          {error ?? "Não foi possível carregar o agregado canônico de edição."}
-        </p>
-        <Button variant="outline" onClick={() => navigate("/conta")}>
-          Voltar
-        </Button>
-      </main>
-    );
-  }
-
-  if (state === "checking" || !profile) {
-    return (
-      <main className="max-w-xl mx-auto px-4 py-8 text-center space-y-3">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto" />
-        <p className="text-sm text-territory-muted">
-          Verificando permissões...
-        </p>
-      </main>
+      <AccountSettingsShell title="Editar perfil" backTo={ACCOUNT_PATHS.profiles}>
+        <section role="alert" className="rounded-3xl bg-territory-raised p-6">
+          <h2 className="text-xl">{notice.title}</h2>
+          <p className="mt-1 text-territory-muted-strong">{notice.detail}</p>
+          <Button className="mt-5 min-h-12 rounded-full px-6" onClick={() => navigate(ACCOUNT_PATHS.profiles)}>
+            Ver meus perfis
+          </Button>
+        </section>
+      </AccountSettingsShell>
     );
   }
 
   return (
-    <div className="territory-vivo min-h-[100dvh] bg-territory-canvas text-territory-ink">
-      <div className="mx-auto max-w-[1180px] px-3 pb-24 pt-3 sm:px-6 sm:pb-10 sm:pt-5 lg:px-8">
-        <div className="sticky top-0 z-20 -mx-3 mb-4 border-b border-territory-border bg-territory-canvas/95 px-3 py-3 backdrop-blur sm:static sm:mx-0 sm:mb-6 sm:border-0 sm:bg-transparent sm:px-0 sm:py-0">
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
-              <Button
-                variant="ghost"
-                size="icon"
-                className="h-10 w-10 shrink-0 rounded-full"
-                onClick={() => navigate("/conta")}
-              >
-                <ArrowLeft className="h-5 w-5" />
-              </Button>
-              <div className="min-w-0">
-                <p className="text-[11px] font-semibold text-territory-muted sm:text-xs">
-                  Editor de identidade
-                </p>
-                <h1 className="truncate text-lg font-bold tracking-tight text-territory-ink sm:text-2xl">
-                  Editar perfil
-                </h1>
-                <p className="truncate text-[0.8125rem] text-territory-muted">
-                  {profile.display_name} | {getProfileTypeLabel(profile)}
-                </p>
-              </div>
-            </div>
-
-            <div className="hidden shrink-0 gap-2 sm:flex">
-              <Button variant="outline" onClick={() => navigate("/conta")}>
-                Cancelar
-              </Button>
-              <Button
-                className="gap-2"
-                onClick={handleSave}
-                disabled={saving || extLoading}
-              >
-                {saving ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <Save className="h-4 w-4" />
-                )}
-                Salvar
-              </Button>
-            </div>
-          </div>
-        </div>
-
-        <div className="grid gap-4 lg:grid-cols-[260px_minmax(0,1fr)] lg:gap-5">
-          <aside className="hidden lg:block">
-            <div className="sticky top-6 space-y-3 rounded-territory-highlight bg-territory-raised p-4">
-              <p className="text-sm font-semibold text-territory-ink">
-                Nesta tela
-              </p>
-              <div className="space-y-2 text-sm text-territory-muted">
-                <p>Identidade pública</p>
-                <p>Contato exibido</p>
-                <p>Visibilidade</p>
-                {editableUsername !== null && <p>URL pública</p>}
-                {profileType !== "personal" && <p>Dados cadastrais</p>}
-              </div>
-              <Separator />
-              <div className="rounded-2xl bg-muted/50 p-3 text-[0.8125rem] leading-5 text-territory-muted">
-                Endereço residencial, cobertura e estado operacional ficam nos
-                módulos responsáveis, não neste editor de identidade.
-              </div>
-            </div>
-          </aside>
-
-          <main className="space-y-4 sm:space-y-5">
+    <AccountSettingsShell
+      title="Editar perfil"
+      description={`${profile.display_name}, ${getProfileTypeLabel(profile).toLocaleLowerCase("pt-BR")}`}
+      backTo={ACCOUNT_PATHS.profiles}
+    >
+          <div className="max-w-2xl">
             <section className="acc-section">
               <div className="space-y-4">
                 <SectionTitle>Informações básicas</SectionTitle>
@@ -762,21 +681,21 @@ export default function ContaEditarPerfilPage() {
                   />
                 </Field>
 
-                <Field id="bio" label="Bio">
+                <Field id="bio" label="Apresentação">
                   <Textarea
                     id="bio"
                     value={baseForm.bio ?? ""}
                     onChange={(e) => setBaseField("bio", e.target.value)}
                     rows={3}
-                    placeholder="Conte um pouco sobre você ou seu negócio"
+                    placeholder="Conte um pouco sobre você"
                   />
                 </Field>
 
                 {profileType === "personal" && (
                   <Field
                     id="short_bio"
-                    label="Bio curta social"
-                    hint="Resumo curto para identidade social (máx. 280)"
+                    label="Frase curta"
+                    hint="Até 280 caracteres. Aparece junto do seu nome."
                   >
                     <Textarea
                       id="short_bio"
@@ -785,12 +704,12 @@ export default function ContaEditarPerfilPage() {
                         setBaseField("short_bio", e.target.value.slice(0, 280))
                       }
                       rows={2}
-                      placeholder="Quem é você na sua comunidade e território"
+                      placeholder="Ex: moro em Santa Cruz e faço bolos"
                     />
                   </Field>
                 )}
 
-                <Field id="website" label="Website">
+                <Field id="website" label="Site">
                   <Input
                     id="website"
                     type="url"
@@ -801,22 +720,21 @@ export default function ContaEditarPerfilPage() {
                 </Field>
 
                 {profileType !== "personal" && (
-                  <Field id="location_id" label="Bairro (canônico)">
-                    <LocationFields
+                  <fieldset className="m-0 border-0 p-0 pt-2">
+                      <legend className="mb-3 p-0 font-medium">Bairro</legend>
+                      <LocationFields
                       locationId={baseForm.location_id ?? null}
                       onChange={(locationId) =>
                         setBaseField("location_id", locationId ?? undefined)
                       }
                     />
-                  </Field>
+                  </fieldset>
                 )}
 
                 {profileType === "personal" && (
-                  <Field
-                    id="main_territory_location_id"
-                    label="Território principal"
-                  >
-                    <LocationFields
+                  <fieldset className="m-0 border-0 p-0 pt-2">
+                      <legend className="mb-3 p-0 font-medium">Seu bairro</legend>
+                      <LocationFields
                       locationId={baseForm.main_territory_location_id ?? null}
                       onChange={(locationId) =>
                         setBaseField(
@@ -825,45 +743,27 @@ export default function ContaEditarPerfilPage() {
                         )
                       }
                     />
-                  </Field>
+                  </fieldset>
                 )}
 
-                {profileType === "personal" && (
-                  <div className="rounded-2xl bg-territory-raised p-3">
-                    <p className="text-sm font-medium">Participação e grupos</p>
-                    <p className="mt-1 text-[0.8125rem] text-territory-muted">
-                      A participação em grupos é vinculada automaticamente pela
-                      sua atuação em comunidades e organizações.
-                    </p>
-                  </div>
-                )}
+                <SideNote title="Endereço da sua casa">
+                  Não aparece no perfil e fica em outra tela.{" "}
+                  <Link className="font-medium text-territory-brand underline underline-offset-2" to={appUrls.profile.addresses}>
+                    Abrir endereços
+                  </Link>
+                </SideNote>
 
-                <div className="rounded-2xl bg-territory-raised p-3">
-                  <p className="text-sm font-medium">
-                    Endereço de entrega não é salvo aqui
-                  </p>
-                  <p className="mt-1 text-[0.8125rem] text-territory-muted">
-                    Esta tela edita apenas identidade pública, como bio e
-                    visibilidade de localização. Endereço completo de entrega é
-                    restrito e fica somente em Configurações operacionais.
-                  </p>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="mt-3 w-full sm:w-auto"
-                    onClick={() => navigate(appUrls.profile.addresses)}
-                  >
-                    Abrir configurações operacionais
-                  </Button>
-                </div>
+              </div>
+            </section>
 
+            <section className="acc-section">
+              <div className="space-y-4">
                 <SectionTitle>Contato público</SectionTitle>
 
                 <Field
                   id="contact_email"
                   label="E-mail de contato"
-                  hint="Diferente do e-mail de login"
+                  hint="Pode ser diferente do e-mail que você usa para entrar."
                 >
                   <Input
                     id="contact_email"
@@ -885,19 +785,24 @@ export default function ContaEditarPerfilPage() {
                   />
                 </Field>
 
+              </div>
+            </section>
+
+            <section className="acc-section">
+              <div className="space-y-4">
                 <SectionTitle>Visibilidade</SectionTitle>
 
                 <ToggleRow
                   label="Perfil público"
-                  description="Aparece em buscas e na URL /u/:username"
+                  description="Aparece nas buscas e tem um link próprio."
                   checked={isEffectivelyPublicProfile(baseForm.is_public)}
                   onChange={(v) => setBaseField("is_public", v)}
                 />
                 {profileType === "personal" && (
                   <Field
                     id="public_location_visibility"
-                    label="Localização pública"
-                    hint="Cidade/bairro público é derivado do endereço residencial canônico."
+                    label="O que mostrar do seu endereço"
+                    hint="Rua e número nunca aparecem."
                   >
                     <Select
                       value={resolvePublicLocationVisibility(baseForm.public_location_visibility)}
@@ -913,13 +818,13 @@ export default function ContaEditarPerfilPage() {
                       </SelectTrigger>
                       <SelectContent>
                         <SelectItem value="hidden">
-                          Ocultar localização
+                          Nada
                         </SelectItem>
                         <SelectItem value="city_only">
-                          Mostrar somente cidade/UF
+                          Só a cidade
                         </SelectItem>
                         <SelectItem value="district">
-                          Mostrar bairro + cidade/UF
+                          Bairro e cidade
                         </SelectItem>
                       </SelectContent>
                     </Select>
@@ -943,7 +848,7 @@ export default function ContaEditarPerfilPage() {
             {extLoading ? (
               <div className="acc-section flex items-center gap-2 text-sm text-territory-muted">
                 <Loader2 className="h-4 w-4 animate-spin" />
-                Carregando dados específicos...
+                Carregando…
               </div>
             ) : (
               <>
@@ -980,30 +885,24 @@ export default function ContaEditarPerfilPage() {
               </>
             )}
 
-            <div className="sticky bottom-0 -mx-3 flex gap-3 border-t border-territory-border bg-territory-canvas/95 px-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] pt-3 backdrop-blur sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:px-0 sm:pb-8 sm:pt-0">
+            <div className="sticky bottom-0 z-10 -mx-4 flex gap-2 border-t border-territory-border bg-territory-canvas px-4 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] pt-3 sm:-mx-6 sm:px-6 lg:static lg:mx-0 lg:justify-end lg:px-0">
               <Button
-                variant="outline"
-                className="h-11 flex-1 rounded-2xl"
-                onClick={() => navigate("/conta")}
+                variant="secondary"
+                className="min-h-12 rounded-full px-6"
+                onClick={() => navigate(ACCOUNT_PATHS.profiles)}
               >
                 Cancelar
               </Button>
               <Button
-                className="h-11 flex-1 gap-2 rounded-2xl"
+                className="min-h-12 flex-1 gap-2 rounded-full px-8 lg:flex-none"
                 onClick={handleSave}
                 disabled={saving || extLoading}
               >
-                {saving ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <Save className="h-4 w-4" />
-                )}
-                Salvar
+                {saving ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : null}
+                {saving ? "Salvando…" : "Salvar"}
               </Button>
             </div>
-          </main>
-        </div>
-      </div>
-    </div>
+          </div>
+    </AccountSettingsShell>
   );
 }

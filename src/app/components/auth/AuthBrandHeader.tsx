@@ -4,6 +4,7 @@ import { AuthConceptIcon } from "@/app/components/auth/AuthConceptIcon";
 import { NeighborhoodHill } from "@/shared/components/branding/NeighborhoodHill";
 import { AUTH_PATHS } from "@/core/auth/constants/authFlow";
 import { AchegueMark } from "@/shared/components/branding/AchegueMark";
+import { AccessibilityTrigger } from "@/shared/components/accessibility/AccessibilityTrigger";
 import { SUPPORT_PATH } from "@/shared/constants/legal";
 
 import "@/core/community-feed/styles/communityIdentity.css";
@@ -73,6 +74,7 @@ export function AuthBrandHeader({
           <Link to={SUPPORT_PATH} className="rounded px-1 py-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/35">
             Ajuda
           </Link>
+          <AccessibilityTrigger className="rounded px-1 py-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/35" />
           {hasSecondaryAction ? (
             <Link
               to={secondaryHref!}

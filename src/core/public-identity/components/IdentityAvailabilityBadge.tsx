@@ -16,7 +16,7 @@ interface IdentityAvailabilityBadgeProps {
 const STATUS_CONFIG = {
   available: {
     icon: CheckCircle,
-    className: 'text-green-600',
+    className: 'text-territory-success',
     label: (r: AvailabilityResult) => r.message ?? IDENTITY_MESSAGES.available,
   },
   taken: {
@@ -58,8 +58,8 @@ export function IdentityAvailabilityBadge({
 }: IdentityAvailabilityBadgeProps) {
   if (isChecking) {
     return (
-      <span className="flex items-center gap-1 text-xs text-muted-foreground">
-        <Loader2 className="h-3 w-3 animate-spin" />
+      <span className="flex items-center gap-1.5 text-sm text-muted-foreground">
+        <Loader2 className="h-4 w-4 animate-spin" />
         {IDENTITY_MESSAGES.checking}
       </span>
     );
@@ -72,11 +72,11 @@ export function IdentityAvailabilityBadge({
 
   return (
     <span
-      className={`flex items-center gap-1 text-xs ${config.className}`}
+      className={`flex items-center gap-1.5 text-sm ${config.className}`}
       role="status"
       aria-live="polite"
     >
-      <Icon className="h-3 w-3" aria-hidden="true" />
+      <Icon className="h-4 w-4" aria-hidden="true" />
       {config.label(result)}
     </span>
   );

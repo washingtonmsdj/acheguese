@@ -258,7 +258,7 @@ function ConsentHistoryItem({ record }: { record: ConsentHistoryRecord }) {
 
 function LinkRow({ icon, title, description, onClick }: { icon: ReactNode; title: string; description?: string; onClick: () => void }) {
   return (
-    <button type="button" onClick={onClick} className="flex min-h-14 w-full items-center gap-3 border-b border-territory-border text-left last:border-b-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-territory-brand">
+    <button type="button" onClick={onClick} className="flex min-h-14 w-full items-center gap-3 border-b py-2.5 border-territory-border text-left last:border-b-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-territory-brand">
       <span className="flex h-8 w-8 shrink-0 items-center justify-center text-territory-ink lg:text-territory-brand">{icon}</span>
       <span className="min-w-0 flex-1">
         <span className="block text-sm font-semibold text-territory-ink">{title}</span>

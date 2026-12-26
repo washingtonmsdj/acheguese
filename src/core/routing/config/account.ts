@@ -17,7 +17,7 @@ export const ACCOUNT_PATHS = {
   profileSettings: "/conta/perfil/configuracoes",
 } as const;
 
-export const ACCOUNT_SETTINGS_SHELL_PATHS = new Set<string>([
+const ACCOUNT_SETTINGS_SHELL_PATHS = new Set<string>([
   ACCOUNT_PATHS.home,
   ACCOUNT_PATHS.security,
   ACCOUNT_PATHS.notifications,
@@ -27,3 +27,11 @@ export const ACCOUNT_SETTINGS_SHELL_PATHS = new Set<string>([
   ACCOUNT_PATHS.favorites,
   ACCOUNT_PATHS.profileSettings,
 ]);
+
+/** Telas que trazem a própria moldura da conta (sem o cabeçalho e as abas do site). */
+export function usesAccountSettingsShell(pathname: string): boolean {
+  return (
+    ACCOUNT_SETTINGS_SHELL_PATHS.has(pathname) ||
+    pathname.startsWith(`${ACCOUNT_PATHS.home}/editar/`)
+  );
+}

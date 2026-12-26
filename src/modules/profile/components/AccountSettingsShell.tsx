@@ -172,7 +172,7 @@ export function AccountSettingsShell({
   const showDedicatedMobileEyebrow = eyebrow !== "Minha conta";
 
   return (
-    <div className="min-h-[100dvh] bg-territory-canvas text-territory-ink lg:flex">
+    <div data-accessibility-entry className="min-h-[100dvh] bg-territory-canvas text-territory-ink lg:flex">
       <aside className="hidden w-60 shrink-0 border-r border-territory-border px-4 py-5 lg:sticky lg:top-0 lg:block lg:h-[100dvh] lg:overflow-y-auto">
         <BrandLink className="mb-6 px-2" />
         <nav aria-label="Configurações da conta">
