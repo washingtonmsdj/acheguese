@@ -19,6 +19,10 @@
 --   * authenticated continua sem EXECUTE nas funcoes private de midia;
 --   * search_path segue fixo na definicao das funcoes.
 --
+-- Os mesmos comandos ja foram executados a mao em producao em 25/12/2026, com
+-- autorizacao do dono (upload de duas fotos conferido em seguida). Reaplicar
+-- por esta migracao nao muda nada: ela e idempotente.
+--
 -- Reversao: ALTER FUNCTION ... SECURITY INVOKER nas duas funcoes.
 
 BEGIN;

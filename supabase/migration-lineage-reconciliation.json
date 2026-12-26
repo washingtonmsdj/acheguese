@@ -803,7 +803,7 @@
     {
       "version": "20261225220000",
       "file": "20261225220000_media_guard_triggers_run_as_owner.sql",
-      "reason": "Dono da empresa nao consegue adicionar foto na galeria (42501 medido em producao em 25/12/2026). Nunca aplicada em producao - migracao forward, aplicar pelo fluxo #660 depois da revisao do dono."
+      "reason": "Dono da empresa nao consegue adicionar foto na galeria (42501 medido em producao em 25/12/2026). Comandos executados a mao no SQL Editor em 25/12/2026 com autorizacao do dono e galeria conferida no site; sem registro no historico remoto, entao segue pendente no fluxo #660. Reaplicar e idempotente."
     }
   ]
 }
