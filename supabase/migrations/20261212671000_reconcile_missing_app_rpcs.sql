@@ -24,8 +24,8 @@ BEGIN;
 -- existe em produção (medido em 26/12/2026) e não pode travar as outras
 -- seis funções: increment_promotion_usage nasce em plpgsql, que só
 -- resolve a tabela na chamada — sem ela, chamar falha com "relation does
--- not exist", como toda leitura administrativa de promoções. Nenhum
--- CREATE TABLE inventado.
+-- not exist", como toda leitura administrativa de promoções. Nenhuma
+-- criação de tabela é inventada aqui.
 DO $$
 BEGIN
   IF to_regclass('public.banners') IS NULL THEN

@@ -427,9 +427,6 @@ const FK_EMBED_TARGETS: Record<string, string> = {
 
 // Problemas de coluna tolerados, um a um, com motivo. Qualquer problema
 // fora desta lista — ou um item dela que suma — quebra a trava.
-// - banners.view_count/click_count: contrato das RPCs increment_banner_*
-//   criadas na onda 12 (a função grava as colunas; o snapshot de tipos da
-//   tabela drift não as lista).
 // - ride_requests.actual_fare: ambiguidade documentada G104 — as migrações
 //   pendentes G73/G74 leem ride.actual_fare e o snapshot não o expõe; o doc
 //   g104 proíbe assumir que existe ou que foi removido.
@@ -449,8 +446,6 @@ const FK_EMBED_TARGETS: Record<string, string> = {
 //   passenger_trust_level/passenger_completed_rides, que não existem em
 //   profiles nem na linhagem; sem consumidor vivo encontrado.
 const KNOWN_COLUMN_PROBLEMS = [
-  "banners.click_count",
-  "banners.view_count",
   "driver_data.current_lat",
   "driver_data.current_lng",
   "driver_data.status",
