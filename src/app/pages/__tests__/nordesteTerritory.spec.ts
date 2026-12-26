@@ -59,6 +59,13 @@ describe("conteúdo por território", () => {
     expect(ACTIVE_CONTENT.places.length).toBeGreaterThan(0);
   });
 
+  it("não publica número de apartamento, que pode ser a casa do titular", () => {
+    const withApartment = ACTIVE_CONTENT.businesses.filter((business) =>
+      /(?:^|[\s,])(?:ap|apto|apartamento)\.?\s/iu.test(business.address),
+    );
+    expect(withApartment.map((business) => business.id)).toEqual([]);
+  });
+
   it("não publica cadastro cujo nome é o nome civil completo do titular", () => {
     // Só os ids: repetir os nomes aqui publicaria o que a regra protege.
     const withheld = [8, 273, 274, 276, 281, 287, 288];

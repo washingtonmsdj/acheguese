@@ -12,7 +12,12 @@ interface IdentityUrlPreviewProps {
 
 /** Troca as partes ainda não escolhidas (":uf/:cidade/:territorio") por reticências. */
 const readableUrl = (url: string) =>
-  url.replace(/^https?:\/\//, "").replace(/(?:\/:[^/]+)+/, "/…");
+  url
+    .replace(/^https?:\/\//, "")
+    .split("/")
+    .map((part) => (part.startsWith(":") ? "…" : part))
+    .filter((part, index, parts) => part !== "…" || parts[index - 1] !== "…")
+    .join("/");
 
 export function IdentityUrlPreview({ url, label = 'URL pública' }: IdentityUrlPreviewProps) {
   if (!url) return null;

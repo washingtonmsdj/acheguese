@@ -4,7 +4,7 @@
  * Filtros: empresas só com status "validada"; lugares sem fonte única, sem registros
  * históricos/extintos; endereços sem trechos "a confirmar"; descrições internas omitidas;
  * cadastros cujo nome é o nome civil completo do titular ficam fora até ele pedir para entrar
- * (ids em nordesteTerritory.spec.ts).
+ * (ids em nordesteTerritory.spec.ts); número de apartamento não é publicado.
  * Chave estável: `id` do space.
  *
  * Contrato do produtor de horário (onda 17): o gerador emite este import e o
@@ -759,7 +759,7 @@ export const BUSINESSES: readonly TerritoryBusiness[] = [
     "category": "Comércio varejista de bebidas",
     "group": "mercado",
     "hood": "chapada-do-rio-vermelho",
-    "address": "Rua São Pedro, 142, Quadra 017, Lote 011, AP A1 e 101",
+    "address": "Rua São Pedro, 142",
     "phone": "(27) 98811-8344",
     "instagram": "",
     "website": ""
@@ -1177,7 +1177,7 @@ export const BUSINESSES: readonly TerritoryBusiness[] = [
     "category": "Salão de beleza",
     "group": "beleza",
     "hood": "nordeste-de-amaralina",
-    "address": "Rua Reinaldo de Matos, 10 B, ap 101, 1º andar, final de linha (em frente à Escola Professor Bernardino Moreira)",
+    "address": "Rua Reinaldo de Matos, 10 B, final de linha (em frente à Escola Professor Bernardino Moreira)",
     "phone": "(71) 98248-9627",
     "instagram": "",
     "website": ""
