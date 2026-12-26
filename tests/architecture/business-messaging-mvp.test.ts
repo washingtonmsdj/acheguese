@@ -181,7 +181,7 @@ describe("Business Messaging boundary", () => {
     expect(cta).toContain('label="Mensagem"');
     expect(companyPage).toContain('isPlatformCapabilityEnabled("messaging")');
     expect(companyPage).toContain(
-      "messagingEnabled && activeProfile?.id !== business.profile_id",
+      "messagingEnabled && activeProfile?.id !== business.profile_id && isClaimable !== true",
     );
     expect(companyPage).toContain("openBusinessDirectConversation");
     expect(companyPage).toContain("institutionalBusinessDataId");

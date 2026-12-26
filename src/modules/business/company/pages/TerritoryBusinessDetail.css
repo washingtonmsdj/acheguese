@@ -374,6 +374,9 @@ html:not(.light) .bd-page {
 .bd-content #localizacao {
   order: 4;
 }
+.bd-content .bd-claim {
+  order: 4;
+}
 .bd-content #avaliacoes {
   order: 5;
 }
@@ -395,6 +398,48 @@ html:not(.light) .bd-page {
   line-height: 1.6;
   overflow-wrap: anywhere;
   white-space: pre-line;
+}
+.bd-claim .bd-secondary,
+.bd-claim form {
+  margin-top: 1rem;
+}
+.bd-claim form {
+  display: grid;
+  gap: 0.5rem;
+}
+.bd-claim label {
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+.bd-claim textarea {
+  width: 100%;
+  border: 1px solid hsl(var(--territory-border));
+  border-radius: 0.875rem;
+  background: hsl(var(--territory-canvas));
+  padding: 0.75rem 0.875rem;
+  color: inherit;
+  font-size: 1rem;
+  line-height: 1.5;
+  resize: vertical;
+}
+.bd-claim form p,
+.bd-claim-contact {
+  color: hsl(var(--territory-muted-strong));
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+.bd-claim form p[role="alert"] {
+  color: hsl(var(--bd-no));
+}
+.bd-claim .bd-order-button {
+  justify-self: start;
+}
+.bd-claim .bd-claim-contact {
+  margin-top: 1rem;
+}
+.bd-claim-contact a {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
 }
 .bd-tags,
 .bd-social,

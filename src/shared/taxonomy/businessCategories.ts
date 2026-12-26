@@ -46,6 +46,10 @@ export const BUSINESS_SUBCATEGORIES: Record<BusinessCategory, readonly string[]>
     "Marmitaria",
     "Bar",
     "Comida regional",
+    "Acarajé",
+    "Açaí",
+    "Churrascaria",
+    "Comida japonesa",
     "Delivery de comida",
   ],
   mercado: [
@@ -56,6 +60,8 @@ export const BUSINESS_SUBCATEGORIES: Record<BusinessCategory, readonly string[]>
     "Açougue",
     "Peixaria",
     "Atacado",
+    "Bebidas",
+    "Água e gás",
     "Produtos naturais",
   ],
   farmacia: [
@@ -76,6 +82,9 @@ export const BUSINESS_SUBCATEGORIES: Record<BusinessCategory, readonly string[]>
     "Laboratório",
     "Exames",
     "Estética",
+    "Oftalmologia",
+    "Ótica",
+    "Clínica veterinária",
   ],
   educacao: [
     "Escola",
@@ -103,6 +112,8 @@ export const BUSINESS_SUBCATEGORIES: Record<BusinessCategory, readonly string[]>
     "Marcenaria",
     "Serralheria",
     "Beleza e estética",
+    "Casa lotérica",
+    "Associação",
     "Pet shop",
   ],
   lazer: [
@@ -118,7 +129,12 @@ export const BUSINESS_SUBCATEGORIES: Record<BusinessCategory, readonly string[]>
   ],
   outros: [
     "Loja",
+    "Loja de variedades",
+    "Centro comercial",
+    "Materiais de construção",
+    "Iluminação",
     "Vestuário",
+    "Moda infantil",
     "Calçados",
     "Eletrônicos",
     "Móveis",
@@ -126,6 +142,7 @@ export const BUSINESS_SUBCATEGORIES: Record<BusinessCategory, readonly string[]>
     "Papelaria",
     "Livraria",
     "Presentes",
+    "Perfumaria e cosméticos",
     "Outro segmento",
   ],
 } as const;

@@ -59,6 +59,13 @@ describe("conteúdo por território", () => {
     expect(ACTIVE_CONTENT.places.length).toBeGreaterThan(0);
   });
 
+  it("não publica cadastro cujo nome é o nome civil completo do titular", () => {
+    // Só os ids: repetir os nomes aqui publicaria o que a regra protege.
+    const withheld = [8, 273, 274, 276, 281, 287, 288];
+    const published = new Set(ACTIVE_CONTENT.businesses.map((business) => business.id));
+    expect(withheld.filter((id) => published.has(id))).toEqual([]);
+  });
+
   it("todo pacote aponta para um território ativo existente", () => {
     for (const [id, pack] of Object.entries(CONTENT_PACKS)) {
       expect(pack.territoryId).toBe(id);

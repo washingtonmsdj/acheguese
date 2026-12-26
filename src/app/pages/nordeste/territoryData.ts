@@ -2,7 +2,9 @@
  * Dados do território — GERADO, não editar à mão.
  * Origem: exportação do space achegue-se-complexo-do-nordeste-de-amaralina (10/12/2026).
  * Filtros: empresas só com status "validada"; lugares sem fonte única, sem registros
- * históricos/extintos; endereços sem trechos "a confirmar"; descrições internas omitidas.
+ * históricos/extintos; endereços sem trechos "a confirmar"; descrições internas omitidas;
+ * cadastros cujo nome é o nome civil completo do titular ficam fora até ele pedir para entrar
+ * (ids em nordesteTerritory.spec.ts).
  * Chave estável: `id` do space.
  *
  * Contrato do produtor de horário (onda 17): o gerador emite este import e o
@@ -178,17 +180,6 @@ export const BUSINESSES: readonly TerritoryBusiness[] = [
     "phone": "(71) 3460-8700",
     "instagram": "@oficialatakarejo",
     "website": "https://atakarejo.com.br/"
-  },
-  {
-    "id": 276,
-    "name": "Aurizio dos Santos Moraes Neto — Bebidas",
-    "category": "Comércio varejista de bebidas",
-    "group": "mercado",
-    "hood": "chapada-do-rio-vermelho",
-    "address": "Rua Coreia do Sul, 440",
-    "phone": "(71) 99291-5958",
-    "instagram": "",
-    "website": ""
   },
   {
     "id": 206,
@@ -510,17 +501,6 @@ export const BUSINESSES: readonly TerritoryBusiness[] = [
     "website": ""
   },
   {
-    "id": 8,
-    "name": "Edmilson Almeida Ferreira do Mercadinho",
-    "category": "Mercadinho",
-    "group": "mercado",
-    "hood": "santa-cruz",
-    "address": "Rua Onze de Novembro, 816, Loja Térreo",
-    "phone": "(71) 98623-2787",
-    "instagram": "",
-    "website": ""
-  },
-  {
     "id": 140,
     "name": "Educandário Maria Peixoto",
     "category": "Escola particular",
@@ -730,17 +710,6 @@ export const BUSINESSES: readonly TerritoryBusiness[] = [
     "website": ""
   },
   {
-    "id": 287,
-    "name": "Jario Santos da Silva (Hortifruti)",
-    "category": "Hortifruti",
-    "group": "mercado",
-    "hood": "vale-das-pedrinhas",
-    "address": "Rua Raimundo Viana, 439, Loja Térreo",
-    "phone": "(71) 99218-9947",
-    "instagram": "",
-    "website": ""
-  },
-  {
     "id": 237,
     "name": "Kairós Smartphone Assistência Técnica",
     "category": "Assistência técnica de celular",
@@ -859,17 +828,6 @@ export const BUSINESSES: readonly TerritoryBusiness[] = [
     "address": "Rua do Areal, 327, Santa Cruz",
     "phone": "(71) 99272-6401",
     "instagram": "@luxuosa_boutiique01",
-    "website": ""
-  },
-  {
-    "id": 274,
-    "name": "Mauricio Nunes dos Santos — Bar",
-    "category": "Bar e petiscos",
-    "group": "comer",
-    "hood": "chapada-do-rio-vermelho",
-    "address": "Rua da Índia, 64",
-    "phone": "(71) 99306-3315",
-    "instagram": "",
     "website": ""
   },
   {
@@ -1104,17 +1062,6 @@ export const BUSINESSES: readonly TerritoryBusiness[] = [
     "website": ""
   },
   {
-    "id": 273,
-    "name": "Renata Vitoria Neris dos Santos — Restaurante",
-    "category": "Restaurante e marmita",
-    "group": "comer",
-    "hood": "chapada-do-rio-vermelho",
-    "address": "Rua Coreia do Sul, 95",
-    "phone": "(71) 99178-9301",
-    "instagram": "",
-    "website": ""
-  },
-  {
     "id": 239,
     "name": "RM Smart Cell",
     "category": "Assistência técnica de celular e acessórios",
@@ -1236,17 +1183,6 @@ export const BUSINESSES: readonly TerritoryBusiness[] = [
     "website": ""
   },
   {
-    "id": 281,
-    "name": "Suzane dos Santos Jesus — Bebidas",
-    "category": "Comércio varejista de bebidas",
-    "group": "mercado",
-    "hood": "chapada-do-rio-vermelho",
-    "address": "Rua Coreia do Sul, 215",
-    "phone": "(71) 8120-3367",
-    "instagram": "",
-    "website": ""
-  },
-  {
     "id": 120,
     "name": "Tony Cosméticos",
     "category": "Cosméticos",
@@ -1266,17 +1202,6 @@ export const BUSINESSES: readonly TerritoryBusiness[] = [
     "address": "Rua Reinaldo de Matos, 7, 1º andar",
     "phone": "(71) 99212-3057",
     "instagram": "@vitaldentclinicaodontologic",
-    "website": ""
-  },
-  {
-    "id": 288,
-    "name": "Wagno dos Santos Ribeiro (Variedades)",
-    "category": "Loja de variedades",
-    "group": "beleza",
-    "hood": "vale-das-pedrinhas",
-    "address": "Rua Raimundo Viana, 120",
-    "phone": "(71) 98724-7895",
-    "instagram": "",
     "website": ""
   },
   {

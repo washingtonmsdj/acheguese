@@ -29,6 +29,8 @@ import {
 } from "@/core/routing/utils/territoryUrls";
 import { buildGoogleMapsSearchUrl } from "@/shared/utils/contactLinks";
 import { openSafeExternalUrl } from "@/shared/utils/safeRedirect";
+import { BusinessClaimSection } from "@/modules/business/company/components/BusinessClaimSection";
+import { useBusinessClaimable } from "@/modules/business/company/hooks/useBusinessClaimable";
 import { TerritoryBusinessDetail } from "@/modules/business/company/pages/TerritoryBusinessDetail";
 import type {
   BusinessExtended,
@@ -90,6 +92,9 @@ export default function EmpresaDetailLandingPage(
   });
   const snapshotBusiness = (snapshot?.institutional.business as BusinessExtended | undefined) ?? null;
   const institutionalBusinessDataId = snapshot?.identity.businessId ?? undefined;
+  const { isClaimable, isChecking: isOwnerChecking } = useBusinessClaimable(
+    institutionalBusinessDataId,
+  );
   // Estado assíncrono com dono: a rota troca de empresa sem remontar a
   // página, então relacionadas/horário da empresa anterior nunca podem
   // aparecer na atual enquanto a busca dela não resolve — sem dono
@@ -370,12 +375,15 @@ export default function EmpresaDetailLandingPage(
 
   const business = snapshotBusiness;
   const institutional = snapshot.institutional;
+  // Escola pública só é assumida com prova oficial, pela página de Educação.
+  const isPublicSchool = business.subcategoria === "escola-publica";
   const products = normalizedProducts;
   const displayNearbyBusinesses = nearbyBusinesses;
   const openStatus = resolvedOpenStatus;
 
+  // Sem responsável não há quem leia: a mensagem ficaria sem resposta.
   const canMessageBusiness =
-    messagingEnabled && activeProfile?.id !== business.profile_id;
+    messagingEnabled && activeProfile?.id !== business.profile_id && isClaimable !== true;
 
   const handleMessage = async () => {
     if (!institutionalBusinessDataId) {
@@ -479,6 +487,17 @@ export default function EmpresaDetailLandingPage(
       />
 
       <TerritoryBusinessDetail
+        ownershipSection={
+          isClaimable && institutionalBusinessDataId && !isPublicSchool ? (
+            <BusinessClaimSection
+              key={institutionalBusinessDataId}
+              businessId={institutionalBusinessDataId}
+              businessName={business.name}
+              isAuthenticated={Boolean(user)}
+              loginHref={buildLoginPath(`${location.pathname}${location.search}`)}
+            />
+          ) : null
+        }
         business={business}
         institutional={institutional}
         products={products}
@@ -493,7 +512,7 @@ export default function EmpresaDetailLandingPage(
         territoryUrl={territoryUrl}
         businessDirectoryUrl={businessDirectoryUrl}
         isAuthenticated={Boolean(user)}
-        contactLoading={isContactLoading}
+        contactLoading={isContactLoading || (Boolean(user) && isOwnerChecking)}
         isFavorite={isFavorite}
         favoriteLoading={favoriteLoading}
         isRecommended={isRecommended}

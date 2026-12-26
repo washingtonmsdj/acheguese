@@ -49,6 +49,9 @@ vi.mock("@/modules/business/hooks/useBusinessRecommendation", () => ({
 vi.mock("@/modules/business/hooks/useBusinessProducts", () => ({
   useBusinessProducts: vi.fn(),
 }));
+vi.mock("@/modules/business/company/hooks/useBusinessClaimable", () => ({
+  useBusinessClaimable: () => ({ isClaimable: false, isChecking: false }),
+}));
 vi.mock("@/modules/business/public/hooks", () => ({
   usePublicBusinessSnapshot: vi.fn(),
 }));

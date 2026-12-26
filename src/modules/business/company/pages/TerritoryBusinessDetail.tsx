@@ -69,6 +69,8 @@ import "@/core/community-feed/styles/communityIdentity.css";
 import "./TerritoryBusinessDetail.css";
 
 interface TerritoryBusinessDetailProps {
+  /** Convite para o dono assumir, quando a empresa ainda não tem responsável. */
+  ownershipSection?: ReactNode;
   business: BusinessExtended;
   institutional: PublicSnapshotInstitutional;
   products: readonly Product[];
@@ -200,6 +202,7 @@ export function TerritoryBusinessDetail({
   onShare,
   onRoute,
   onMessage,
+  ownershipSection,
 }: TerritoryBusinessDetailProps) {
   const [activeSection, setActiveSection] = useState<SectionId>(readActiveSection);
   const [photoViewerOpen, setPhotoViewerOpen] = useState(false);
@@ -352,7 +355,7 @@ export function TerritoryBusinessDetail({
     navigation.scrollTo({ left: Math.max(0, nextLeft), behavior: scrollBehavior() });
   }, [activeSection]);
 
-  // Um botão principal só, na ordem: WhatsApp, entrar para ver, mensagem.
+  // Um botão principal só, na ordem: WhatsApp, entrar para ver, mensagem, telefone.
   // Enquanto o contato não chega, nenhum toque pode cair no botão errado.
   let primaryAction: ReactNode = null;
   if (whatsappHref) {
@@ -379,7 +382,14 @@ export function TerritoryBusinessDetail({
         <MessageCircle aria-hidden="true" /> Enviar mensagem
       </button>
     );
+  } else if (phoneHref) {
+    primaryAction = (
+      <SafeLink className="bd-order-button" href={phoneHref}>
+        <Phone aria-hidden="true" /> Ligar para {phone}
+      </SafeLink>
+    );
   }
+  const phoneIsPrimary = Boolean(phoneHref) && !whatsappHref && !contactLoading && !onMessage;
 
   return (
     <div
@@ -459,7 +469,7 @@ export function TerritoryBusinessDetail({
             </div>
             <div className="bd-actions">
               {primaryAction}
-              {phoneHref ? (
+              {phoneHref && !phoneIsPrimary ? (
                 <SafeLink className="bd-phone" href={phoneHref}>
                   <Phone aria-hidden="true" /> Ligar <span>{phone}</span>
                 </SafeLink>
@@ -644,6 +654,7 @@ export function TerritoryBusinessDetail({
                   : "A empresa ainda não informou o endereço. O mapa mostra o bairro."}
               </p>
             </section>
+            {ownershipSection}
           </aside>
 
           {relatedState === "error" || related.length > 0 ? (

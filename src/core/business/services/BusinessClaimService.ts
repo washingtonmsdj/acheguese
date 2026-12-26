@@ -70,6 +70,23 @@ function normalizeOfficialEvidenceUrls(
 }
 
 export const BusinessClaimService = {
+  /**
+   * A empresa ainda não tem responsável? Lê só a projeção pública; quem
+   * decide se o pedido entra continua sendo a regra do banco.
+   */
+  async isClaimable(businessId: string): Promise<boolean> {
+    const { data, error } = await supabase
+      .from("public_business_search")
+      .select("is_claimable")
+      .eq("id", businessId)
+      .maybeSingle();
+    if (error) {
+      logger.error("[BusinessClaimService] Failed to read claimability:", error);
+      throw new Error("Nao foi possivel consultar o responsavel da empresa.");
+    }
+    return data?.is_claimable === true;
+  },
+
   async requestClaim(
     input: BusinessClaimRequest,
   ): Promise<BusinessClaimRequestResult> {

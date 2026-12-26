@@ -423,7 +423,10 @@ describe("Business public reads SSOT ratchet (onda 16)", () => {
   it("public_business_search: leitores da view congelados", () => {
     // Quem le a view publica. Leitor novo deve justificar por que nao usa
     // a fachada BusinessService / queries canonicas.
+    // BusinessClaimService: a facade nao projeta is_claimable; quem pergunta
+    // se a empresa tem responsavel e o mesmo dono do pedido para assumir.
     expectRatchet(countByFile(fromTable("public_business_search")), {
+      "src/core/business/services/BusinessClaimService.ts": 1,
       "src/core/business/services/BusinessMapQueryService.ts": 1,
       "src/core/business/services/BusinessUrlService.ts": 3,
       "src/core/business/services/business.queries.ts": 4,
