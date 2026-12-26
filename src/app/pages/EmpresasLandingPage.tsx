@@ -222,7 +222,10 @@ export default function EmpresasLandingPage({
         launchTerritory.isLoading ||
         moduleTerritory.isLoading
       }
-      isError={isBusinessesError || launchTerritory.isError}
+      // Bairro que não carregou é falha, não "nenhuma empresa".
+      isError={
+        isBusinessesError || launchTerritory.isError || Boolean(moduleTerritory.error)
+      }
       createHref={createBusinessHref}
       guideHref={areaPath("comercio", { q: searchQuery.trim() || undefined })}
       mapHref={moduleUrls.map}

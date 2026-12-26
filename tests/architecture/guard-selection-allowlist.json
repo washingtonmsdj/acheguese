@@ -1,7 +1,7 @@
 {
  "ceilings": {
   "tests/architecture": 200,
-  "tests/security": 259
+  "tests/security": 260
  },
  "entries": [
   {
@@ -1514,6 +1514,10 @@
   },
   {
    "path": "tests/security/public-snapshot-rpc-security.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/public-snapshots-read-public-model.test.ts",
    "reason": "diagnostics-only"
   },
   {

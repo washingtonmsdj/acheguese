@@ -239,6 +239,7 @@ async function fulfillPostgrest(route: Route, rows: unknown[]): Promise<void> {
     contentType: "application/json; charset=utf-8",
     headers: {
       "access-control-allow-origin": "*",
+      "access-control-expose-headers": "Content-Range",
       "content-range": rows.length > 0 ? `0-${rangeEnd}/${rows.length}` : "*/0",
     },
     body: request.method() === "HEAD" ? undefined : JSON.stringify(body),

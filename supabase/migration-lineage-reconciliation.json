@@ -346,7 +346,8 @@
     "20261212683000",
     "20261212687000",
     "20261212692000",
-    "20261225220000"
+    "20261225220000",
+    "20261226120000"
   ],
   "applyOnMainPush": false,
   "additionalForwardMigrations": [
@@ -804,6 +805,11 @@
       "version": "20261225220000",
       "file": "20261225220000_media_guard_triggers_run_as_owner.sql",
       "reason": "Dono da empresa nao consegue adicionar foto na galeria (42501 medido em producao em 25/12/2026). Comandos executados a mao no SQL Editor em 25/12/2026 com autorizacao do dono e galeria conferida no site; sem registro no historico remoto, entao segue pendente no fluxo #660. Reaplicar e idempotente."
+    },
+    {
+      "version": "20261226120000",
+      "file": "20261226120000_public_snapshots_read_public_model.sql",
+      "reason": "Pagina publica de empresa responde 401 para visitante (medido em producao em 26/12/2026): 20261113090500 devolveu a leitura dos snapshots para business_data, fechada para anon. Volta a ler public_business_search, como em 20260826003019. Idempotente."
     }
   ]
 }
