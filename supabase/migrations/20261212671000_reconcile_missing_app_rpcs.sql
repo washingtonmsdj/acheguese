@@ -20,17 +20,24 @@ BEGIN;
 
 -- Tabelas de drift: banners e promotions são usadas pelo app mas não
 -- nasceram da linhagem (mesma classe das ondas 23/24 de pagamentos).
--- Sem a tabela, a migration falha nomeando a ausência — nenhum CREATE
--- TABLE inventado; com a tabela (banco real), as funções nascem.
+-- Sem banners, a migration falha nomeando a ausência. promotions não
+-- existe em produção (medido em 26/12/2026) e não pode travar as outras
+-- seis funções: increment_promotion_usage nasce em plpgsql, que só
+-- resolve a tabela na chamada — sem ela, chamar falha com "relation does
+-- not exist", como toda leitura administrativa de promoções. Nenhum
+-- CREATE TABLE inventado.
 DO $$
 BEGIN
   IF to_regclass('public.banners') IS NULL THEN
     RAISE EXCEPTION 'app_rpcs_reconcile_missing_table: public.banners';
   END IF;
-  IF to_regclass('public.promotions') IS NULL THEN
-    RAISE EXCEPTION 'app_rpcs_reconcile_missing_table: public.promotions';
-  END IF;
 END $$;
+
+-- banners existe em produção sem os dois contadores que as RPCs abaixo
+-- incrementam (medido em 26/12/2026); em SQL puro a função nem nasceria.
+ALTER TABLE public.banners
+  ADD COLUMN IF NOT EXISTS view_count integer NOT NULL DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS click_count integer NOT NULL DEFAULT 0;
 
 -- ---------------------------------------------------------------------------
 -- Contadores (escrita, definer): as leituras públicas que os
@@ -124,10 +131,11 @@ COMMENT ON FUNCTION public.increment_banner_clicks(UUID) IS
 -- Justificativa: incremento de uso de promoção chamado pela administração; guarda de admin e ACL estreitada na migration 20261212675000.
 CREATE OR REPLACE FUNCTION public.increment_promotion_usage(promotion_id UUID)
 RETURNS VOID
-LANGUAGE sql
+LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = public, pg_temp
 AS $$
+BEGIN
   UPDATE public.promotions
   SET usage_count = COALESCE(usage_count, 0) + 1
   WHERE id = promotion_id
@@ -136,6 +144,7 @@ AS $$
       OR usage_limit <= 0
       OR COALESCE(usage_count, 0) < usage_limit
     );
+END;
 $$;
 
 REVOKE ALL ON FUNCTION public.increment_promotion_usage(UUID) FROM PUBLIC;
@@ -156,6 +165,13 @@ COMMENT ON FUNCTION public.increment_promotion_usage(UUID) IS
 -- RETURNS TABLE. O app passava location_type no payload — chamador
 -- corrigido nesta onda, porque o PostgREST casa argumento por nome e a
 -- chamada falharia mesmo com a função existindo.
+-- As duas RPCs já existem em produção devolvendo confidence/distance_meters
+-- como numeric; o Postgres não troca tipo de retorno em CREATE OR REPLACE.
+-- São recriadas do zero (a de fallback primeiro, porque chama a outra) e
+-- recebem os mesmos grants logo abaixo, na mesma transação.
+DROP FUNCTION IF EXISTS public.resolve_point_to_location_with_fallback(DOUBLE PRECISION, DOUBLE PRECISION, TEXT);
+DROP FUNCTION IF EXISTS public.resolve_point_to_location(DOUBLE PRECISION, DOUBLE PRECISION, TEXT);
+
 -- security-authority: public-rpc public.resolve_point_to_location
 -- Justificativa: leitura pública invoker de território ativo por contenção de ponto, RLS vale.
 CREATE OR REPLACE FUNCTION public.resolve_point_to_location(

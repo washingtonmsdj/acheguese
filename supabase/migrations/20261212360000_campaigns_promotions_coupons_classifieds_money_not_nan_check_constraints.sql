@@ -48,12 +48,12 @@
 -- recusa >2 casas sem arredondar em silencio e o app.
 --
 -- Guardas de ausencia: promotions e coupons NAO nasceram da
--- linhagem de migrations (ondas 23/24). Se alguma delas nao
--- existir neste banco, a migration falha nomeando a ausencia de
--- proposito, antes de qualquer ALTER -- criar a tabela e decisao
--- separada do dono/admin, e nenhuma criacao de tabela e
--- inventada aqui. As demais tabelas nasceram da linhagem, sem
--- guarda.
+-- linhagem de migrations (ondas 23/24). coupons ausente continua
+-- falhando antes de qualquer ALTER. promotions ausente e o caso
+-- medido em producao em 26/12/2026: o bloco dela e pulado com aviso,
+-- as demais tabelas sao protegidas normalmente. Nenhuma criacao de
+-- tabela e inventada aqui. As demais tabelas nasceram da linhagem,
+-- sem guarda.
 --
 -- NOT VALID: vale para toda escrita nova sem travar o deploy se
 -- houver linha historica com NaN; o saneamento do legado segue o
@@ -66,10 +66,6 @@
 
 DO $$
 BEGIN
-  IF to_regclass('public.promotions') IS NULL THEN
-    RAISE EXCEPTION
-      'tabela public.promotions ausente neste banco: ela nao nasceu da linhagem de migrations (drift fora da linhagem) -- crie a tabela por decisao do admin antes de aplicar as CHECKs da onda 28';
-  END IF;
   IF to_regclass('public.coupons') IS NULL THEN
     RAISE EXCEPTION
       'tabela public.coupons ausente neste banco: ela nao nasceu da linhagem de migrations (drift fora da linhagem) -- crie a tabela por decisao do admin antes de aplicar as CHECKs da onda 28';
@@ -83,16 +79,26 @@ ALTER TABLE public.ad_campaigns
   ADD CONSTRAINT ad_campaigns_budget_spent_not_nan
     CHECK (budget_spent <> 'NaN'::numeric) NOT VALID;
 
-ALTER TABLE public.promotions
-  ADD CONSTRAINT promotions_discount_value_not_nan
-    CHECK (discount_value IS NULL
-           OR discount_value <> 'NaN'::numeric) NOT VALID,
-  ADD CONSTRAINT promotions_min_purchase_not_nan
-    CHECK (min_purchase IS NULL
-           OR min_purchase <> 'NaN'::numeric) NOT VALID,
-  ADD CONSTRAINT promotions_max_discount_not_nan
-    CHECK (max_discount IS NULL
-           OR max_discount <> 'NaN'::numeric) NOT VALID;
+DO $migration$
+BEGIN
+  IF to_regclass('public.promotions') IS NULL THEN
+    RAISE NOTICE
+      'public.promotions ausente neste banco: CHECKs anti-NaN da onda 28 nao se aplicam a ela';
+    RETURN;
+  END IF;
+
+  ALTER TABLE public.promotions
+    ADD CONSTRAINT promotions_discount_value_not_nan
+      CHECK (discount_value IS NULL
+             OR discount_value <> 'NaN'::numeric) NOT VALID,
+    ADD CONSTRAINT promotions_min_purchase_not_nan
+      CHECK (min_purchase IS NULL
+             OR min_purchase <> 'NaN'::numeric) NOT VALID,
+    ADD CONSTRAINT promotions_max_discount_not_nan
+      CHECK (max_discount IS NULL
+             OR max_discount <> 'NaN'::numeric) NOT VALID;
+END;
+$migration$;
 
 ALTER TABLE public.menu_promotions
   ADD CONSTRAINT menu_promotions_discount_value_not_nan

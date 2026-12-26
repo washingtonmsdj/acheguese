@@ -10,8 +10,9 @@
 # ciclo; a secao da onda 27, anti-NaN de mobilidade, e a da onda
 # 28, anti-NaN de campanhas/promocoes/cupons/classificados/
 # eventos, estao no fim).
-# Para promotions prova ainda a falha nomeando a ausencia
-# da tabela num banco sem ela (a tabela nao nasceu da linhagem).
+# Para promotions prova ainda que o banco sem a tabela (caso de
+# producao, medido em 26/12/2026) e pulado com aviso, sem travar a
+# fila (a tabela nao nasceu da linhagem).
 # Nao substitui o gate de lineage/producao: e prova de sintaxe e de
 # comportamento SQL antes do push, espelho do script de delivery.
 set -euo pipefail
@@ -167,19 +168,17 @@ SQL
 # ------------------------------------------------------------------
 # Onda 23: CHECKs de dinheiro de public.promotions (2026121221-22).
 # A tabela nao nasceu da linhagem de migrations: primeiro prova que
-# a migration falha nomeando a ausencia num banco sem a tabela,
-# depois o ciclo completo com stub minimo no banco principal.
+# as duas migrations avisam e seguem num banco sem a tabela, depois
+# o ciclo completo com stub minimo no banco principal.
 
 no_promotions_url="${DATABASE_URL%/*}/acheguese_ci_sem_promotions"
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 \
   -c "CREATE DATABASE acheguese_ci_sem_promotions"
 absence_log="$(mktemp)"
-if psql "$no_promotions_url" -v ON_ERROR_STOP=1 \
-     -f supabase/migrations/20261212210000_promotions_money_check_constraints.sql \
-     >"$absence_log" 2>&1; then
-  echo "migration de promotions aceitou banco sem a tabela promotions" >&2
-  exit 1
-fi
+psql "$no_promotions_url" -v ON_ERROR_STOP=1 \
+  -f supabase/migrations/20261212210000_promotions_money_check_constraints.sql \
+  -f supabase/migrations/20261212220000_validate_promotions_money_constraints.sql \
+  >"$absence_log" 2>&1
 grep -q 'public.promotions ausente' "$absence_log"
 
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
@@ -1033,7 +1032,8 @@ echo "mobility money check migrations postgres: OK"
 # Onda 28: CHECKs anti-NaN de dinheiro de campanhas, promocoes,
 # cupons, classificados e eventos (2026121236-37). promotions e
 # coupons nao nasceram da linhagem: primeiro prova que a migration
-# falha nomeando a ausencia num banco sem as duas tabelas. No banco
+# falha sem coupons e que so promotions ausente (caso de producao)
+# e pulada, protegendo as demais. No banco
 # principal os stubs de ad_campaigns (onda 21), promotions (onda
 # 23) e coupons (onda 24) ja existem; menu_promotions, classifieds
 # e events ganham stub minimo aqui. Ciclo: NaN passava pelas
@@ -1051,10 +1051,31 @@ onda28_absence_log="$(mktemp)"
 if psql "$no_tables_url" -v ON_ERROR_STOP=1 \
      -f supabase/migrations/20261212360000_campaigns_promotions_coupons_classifieds_money_not_nan_check_constraints.sql \
      >"$onda28_absence_log" 2>&1; then
-  echo "migration da onda 28 aceitou banco sem promotions/coupons" >&2
+  echo "migration da onda 28 aceitou banco sem coupons" >&2
   exit 1
 fi
+grep -q 'public.coupons ausente' "$onda28_absence_log"
+
+# Producao: tudo existe, menos promotions. Aplica e valida as 7 das
+# outras tabelas.
+psql "$no_tables_url" -v ON_ERROR_STOP=1 <<'SQL'
+CREATE TABLE public.coupons (id UUID, usos INTEGER, max_usos INTEGER);
+CREATE TABLE public.ad_campaigns (id UUID, budget_total NUMERIC(12,2), budget_spent NUMERIC(12,2));
+CREATE TABLE public.menu_promotions (id UUID, discount_value DECIMAL(10,2));
+CREATE TABLE public.classifieds (id UUID, price DECIMAL(10,2));
+CREATE TABLE public.events (id UUID, price DECIMAL(10,2));
+SQL
+psql "$no_tables_url" -v ON_ERROR_STOP=1 \
+  -f supabase/migrations/20261212360000_campaigns_promotions_coupons_classifieds_money_not_nan_check_constraints.sql \
+  -f supabase/migrations/20261212370000_validate_campaigns_promotions_coupons_classifieds_money_constraints.sql \
+  >"$onda28_absence_log" 2>&1
 grep -q 'public.promotions ausente' "$onda28_absence_log"
+without_promotions="$(psql "$no_tables_url" -v ON_ERROR_STOP=1 -t -A \
+  -c "SELECT count(*) FROM pg_constraint WHERE conname LIKE '%_not_nan' AND convalidated")"
+if [[ "$without_promotions" != "7" ]]; then
+  echo "esperava 7 constraints da onda 28 sem promotions, veio $without_promotions" >&2
+  exit 1
+fi
 
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
 CREATE TABLE public.menu_promotions (
@@ -1493,14 +1514,21 @@ echo "profiles catalog analytics money check migrations postgres: OK"
 # ------------------------------------------------------------------
 # Onda 30: CHECKs de dinheiro das entregas legadas
 # (delivery_requests) e do preco inicial dos programas de
-# educacao (2026121244-45). As duas tabelas nasceram da linhagem
-# (sem guarda de ausencia). delivery_requests nasceu sem nenhuma
+# educacao (2026121244-45). delivery_requests foi aposentada pela
+# linhagem: sem ela (caso de producao) o bloco e pulado e so a de
+# educacao e protegida. delivery_requests nasceu sem nenhuma
 # CHECK de dinheiro -- NaN e negativo sempre passaram;
 # education_programs.price_from nao tinha CHECK na linhagem
 # base (a CHECK >= 0 da lane de educacao nao barra NaN, e nao
 # faz parte deste script). Ciclo: auditoria aponta o historico,
 # VALIDATE falha com historico sujo, limpeza, VALIDATE fecha
 # 3/3.
+
+psql "$no_tables_url" -v ON_ERROR_STOP=1 \
+  -c "CREATE TABLE public.education_programs (id UUID, price_from DECIMAL(10,2))"
+psql "$no_tables_url" -v ON_ERROR_STOP=1 \
+  -f supabase/migrations/20261212440000_delivery_requests_education_money_check_constraints.sql \
+  -f supabase/migrations/20261212450000_validate_delivery_requests_education_money_constraints.sql
 
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
 CREATE TABLE public.delivery_requests (

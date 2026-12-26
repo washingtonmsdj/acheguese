@@ -16,6 +16,10 @@
 -- de private sem qualificação. Fixar `public, pg_temp` (convenção
 -- dominante da linhagem) preserva o comportamento atual e fecha a
 -- classe sem redefinir nenhum corpo: é só ALTER FUNCTION ... SET.
+--
+-- notify_upcoming_dpo_deadlines() está na linhagem, mas não existe em
+-- produção (medido em 26/12/2026). Sem a função não há o que fixar: ela é
+-- a única com guarda de ausência; qualquer outra ausente segue falhando.
 
 ALTER FUNCTION public.audit_education_lead_status_change() SET search_path = public, pg_temp;
 ALTER FUNCTION public.can_use_premium_link(uuid) SET search_path = public, pg_temp;
@@ -34,7 +38,13 @@ ALTER FUNCTION public.get_qr_code_analytics(uuid) SET search_path = public, pg_t
 ALTER FUNCTION public.get_user_journey(uuid, integer) SET search_path = public, pg_temp;
 ALTER FUNCTION public.log_role_change() SET search_path = public, pg_temp;
 ALTER FUNCTION public.log_slug_change() SET search_path = public, pg_temp;
-ALTER FUNCTION public.notify_upcoming_dpo_deadlines() SET search_path = public, pg_temp;
+DO $migration$
+BEGIN
+  IF to_regprocedure('public.notify_upcoming_dpo_deadlines()') IS NOT NULL THEN
+    ALTER FUNCTION public.notify_upcoming_dpo_deadlines() SET search_path = public, pg_temp;
+  END IF;
+END;
+$migration$;
 ALTER FUNCTION public.search_logs(log_level, uuid, text, timestamptz, timestamptz, integer, integer) SET search_path = public, pg_temp;
 ALTER FUNCTION public.set_cache(text, jsonb, integer, text) SET search_path = public, pg_temp;
 ALTER FUNCTION public.update_business_favorites_count() SET search_path = public, pg_temp;

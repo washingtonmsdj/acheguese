@@ -11,7 +11,8 @@
 --   chamador no app, nas Edge Functions ou em cron da linhagem.
 -- * notify_upcoming_dpo_deadlines() — SECURITY DEFINER que devolve
 --   pedidos ao DPO perto do prazo legal; job interno, nenhum chamador
---   de navegador na linhagem.
+--   de navegador na linhagem. Não existe em produção (medido em
+--   26/12/2026): por isso é a única com guarda de ausência.
 -- * work_opportunity_expiration_hours(work_opportunity_type) — helper
 --   puro de configuração; os únicos chamadores SQL são as rotinas de
 --   expiração (service_role). Nenhum chamador de navegador.
@@ -31,7 +32,13 @@
 -- cliente) e o helper education_jsonb_array_allowed, usado em CHECK.
 
 REVOKE EXECUTE ON FUNCTION public.aggregate_daily_metrics(date) FROM PUBLIC, anon, authenticated;
-REVOKE EXECUTE ON FUNCTION public.notify_upcoming_dpo_deadlines() FROM PUBLIC, anon, authenticated;
+DO $migration$
+BEGIN
+  IF to_regprocedure('public.notify_upcoming_dpo_deadlines()') IS NOT NULL THEN
+    REVOKE EXECUTE ON FUNCTION public.notify_upcoming_dpo_deadlines() FROM PUBLIC, anon, authenticated;
+  END IF;
+END;
+$migration$;
 REVOKE EXECUTE ON FUNCTION public.work_opportunity_expiration_hours(work_opportunity_type) FROM PUBLIC, anon, authenticated;
 REVOKE EXECUTE ON FUNCTION public.check_territorial_group_member() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE EXECUTE ON FUNCTION public.validate_post_location() FROM PUBLIC, anon, authenticated, service_role;

@@ -328,6 +328,7 @@
     "20261212650000",
     "20261212651000",
     "20261212652000",
+    "20261212655000",
     "20261212660000",
     "20261212661000",
     "20261212662000",
@@ -341,11 +342,10 @@
     "20261212673000",
     "20261212674000",
     "20261212675000",
-    "20261212687000",
-    "20261212692000",
     "20261212682000",
     "20261212683000",
-    "20261222100000",
+    "20261212687000",
+    "20261212692000",
     "20261225220000"
   ],
   "applyOnMainPush": false,
@@ -711,6 +711,11 @@
       "reason": "Integracao das ondas (12/12/2026, commit 45ee7ed): migration da lane de comunidade renumerada para o bloco 2026121265xxxx (mapa no relatorio integracao-final); nunca aplicada em producao - migracao forward."
     },
     {
+      "version": "20261212655000",
+      "file": "20261212655000_motorcycle_delivery_only_invariant.sql",
+      "reason": "Moto so faz entrega (22/12/2026): fecha no banco o que a tela ja cumpre. Nunca aplicada em producao - migracao forward, aplicar pelo fluxo #660 depois da revisao do dono."
+    },
+    {
       "version": "20261212660000",
       "file": "20261212660000_driver_registration_server_validation.sql",
       "reason": "Integracao das ondas (12/12/2026, commit 45ee7ed): migration da lane de motoboy/mobilidade renumerada para o bloco 2026121266xxxx (mapa no relatorio integracao-final); nunca aplicada em producao - migracao forward."
@@ -776,16 +781,6 @@
       "reason": "Phase Core validate:migrations: contadores publicos ride/banner via broker track-public-view (service_role-only), decrement_ride_seats exige autenticacao e increment_promotion_usage exige admin; nunca aplicada em producao - migracao forward."
     },
     {
-      "version": "20261212687000",
-      "file": "20261212687000_analytics_client_ip_trust_boundary.sql",
-      "reason": "Lane client-ip spoof (14/12/2026): analytics derivava a identidade de rede do primeiro x-forwarded-for, texto do cliente; passa a cf-connecting-ip unico fail-closed. Nunca aplicada em producao - migracao forward, aplicar pelo fluxo #660 apos probe do header no PostgREST."
-    },
-    {
-      "version": "20261212692000",
-      "file": "20261212692000_analytics_rate_limit_buckets_hardening.sql",
-      "reason": "Lane analytics rate limit baldes (14/12/2026): early-reject sem lock, prune indexado 1h/15min, IPv4-mapped normalizado e pre-checagem de posse de sessao antes da quota; empilhada sobre a migration client-ip renumerada 20261212687000 (cf-connecting-ip). Renumerada de 20261212687000 para 20261212692000 no lote QA (87000 ficou com clientip renumerado). Nunca aplicada em producao - migracao forward, aplicar pelo fluxo #660 apos probe do header."
-    },
-    {
       "version": "20261212682000",
       "file": "20261212682000_menu_promotions_write_domain_checks.sql",
       "reason": "Gastronomia promo admin (14/12/2026): checks de dominio na escrita de menu_promotions. Nunca aplicada em producao - migracao forward, aplicar pelo fluxo #660."
@@ -796,9 +791,14 @@
       "reason": "Gastronomia applicable-items fase 1 (14/12/2026): juncao menu_promotion_items. Nunca aplicada em producao - migracao forward, aplicar pelo fluxo #660 apos 82000."
     },
     {
-      "version": "20261222100000",
-      "file": "20261222100000_motorcycle_delivery_only_invariant.sql",
-      "reason": "Moto so faz entrega (22/12/2026): fecha no banco o que a tela ja cumpre. Nunca aplicada em producao - migracao forward, aplicar pelo fluxo #660 depois da revisao do dono."
+      "version": "20261212687000",
+      "file": "20261212687000_analytics_client_ip_trust_boundary.sql",
+      "reason": "Lane client-ip spoof (14/12/2026): analytics derivava a identidade de rede do primeiro x-forwarded-for, texto do cliente; passa a cf-connecting-ip unico fail-closed. Nunca aplicada em producao - migracao forward, aplicar pelo fluxo #660 apos probe do header no PostgREST."
+    },
+    {
+      "version": "20261212692000",
+      "file": "20261212692000_analytics_rate_limit_buckets_hardening.sql",
+      "reason": "Lane analytics rate limit baldes (14/12/2026): early-reject sem lock, prune indexado 1h/15min, IPv4-mapped normalizado e pre-checagem de posse de sessao antes da quota; empilhada sobre a migration client-ip renumerada 20261212687000 (cf-connecting-ip). Renumerada de 20261212687000 para 20261212692000 no lote QA (87000 ficou com clientip renumerado). Nunca aplicada em producao - migracao forward, aplicar pelo fluxo #660 apos probe do header."
     },
     {
       "version": "20261225220000",

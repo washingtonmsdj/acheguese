@@ -18,6 +18,11 @@
 --      administrativo) continua permitido, desde que nao esteja verificado
 --      para levar passageiro.
 --
+-- Ordem: roda ANTES de 20261212660000, que cria CHECKs NOT VALID de
+-- habilitacao. Linha antiga com habilitacao fora do formato e aceita ate o
+-- primeiro UPDATE; se o UPDATE abaixo viesse depois, ela derrubaria esta
+-- migration inteira (um caso medido em producao em 26/12/2026).
+--
 -- can_do_delivery nao muda: entrega pode ser feita de moto ou de carro.
 -- Entregas em curso nao sao afetadas. Reversao: remover trigger, funcao e
 -- constraint; os can_do_rides derrubados exigem revisao manual, de proposito.

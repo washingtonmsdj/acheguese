@@ -63,7 +63,7 @@ describe("moto só faz entrega", () => {
 
   it("o servidor é dono da regra: tabela, cadastro e despacho", () => {
     const migration = read(
-      "supabase/migrations/20261222100000_motorcycle_delivery_only_invariant.sql",
+      "supabase/migrations/20261212655000_motorcycle_delivery_only_invariant.sql",
     );
     expect(migration).toContain("BEFORE INSERT OR UPDATE ON public.driver_data");
     expect(migration).toContain("vehicle_type IS NOT DISTINCT FROM 'car'");

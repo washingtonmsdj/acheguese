@@ -500,11 +500,13 @@ describe("delivery rpc broker security", () => {
     );
 
     // A tabela promotions nao nasceu da linhagem: a migration NAO
-    // inventa um CREATE TABLE que poderia divergir da tabela real e
-    // falha nomeando a ausencia quando ela nao existe no banco.
+    // inventa um CREATE TABLE que poderia divergir da tabela real. Em
+    // producao ela nao existe: avisa e segue, sem travar a fila.
     expect(migration).not.toMatch(/\bCREATE TABLE\b/);
     expect(migration).toContain("to_regclass('public.promotions')");
-    expect(migration).toContain("tabela public.promotions ausente");
+    expect(migration).toContain("public.promotions ausente neste banco");
+    expect(migration).toContain("RAISE NOTICE");
+    expect(migration).not.toContain("RAISE EXCEPTION");
 
     // Saneamento do legado e guiado, nunca automatico: a migration
     // nao apaga nem zera linha historica por conta propria.
@@ -941,7 +943,7 @@ describe("delivery rpc broker security", () => {
     expect(ciScript).toContain("2026121236");
     expect(ciScript).toContain("2026121237");
     expect(ciScript).toContain(
-      "migration da onda 28 aceitou banco sem promotions/coupons",
+      "migration da onda 28 aceitou banco sem coupons",
     );
     expect(ciScript).toContain(
       "VALIDATE da onda 28 aceitou historico divergente",

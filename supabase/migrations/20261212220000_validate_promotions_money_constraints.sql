@@ -21,10 +21,10 @@
 -- Se ainda houver linha divergente, a migration falha nomeando a
 -- constraint e desfaz tudo (transacao): nada fica meio-validado e a
 -- protecao NOT VALID das escritas novas continua valendo ate a
--- limpeza. Constraint ausente tambem falha fechado, porque significa
--- que a migration 20261212210000 nao foi aplicada neste banco (ou a
--- tabela promotions nem existe nele -- ela nao nasceu da linhagem
--- de migrations). Reaplicar depois de validado e no-op
+-- limpeza. Constraint ausente com a tabela presente tambem falha
+-- fechado, porque significa que a migration 20261212210000 nao foi
+-- aplicada neste banco. Tabela ausente (caso de producao, medido em
+-- 26/12/2026) e pulada com aviso. Reaplicar depois de validado e no-op
 -- (convalidated ja true).
 
 DO $$
@@ -47,6 +47,13 @@ BEGIN
        'promotions_usage_count_within_limit')
     ) AS targets(table_name, constraint_name)
   LOOP
+    -- Tabela que nao existe neste banco nao tem linha para validar.
+    IF to_regclass(v_target.table_name) IS NULL THEN
+      RAISE NOTICE '% ausente neste banco: % nao se aplica',
+        v_target.table_name, v_target.constraint_name;
+      CONTINUE;
+    END IF;
+
     SELECT c.convalidated
       INTO v_validated
       FROM pg_constraint c

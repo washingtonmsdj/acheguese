@@ -161,15 +161,22 @@ describe("varredura de RPCs app x banco (onda 12)", () => {
     expect(migrationSql).toContain("OR COALESCE(usage_count, 0) < usage_limit");
   });
 
-  it("tabelas de drift têm guarda de ausência nomeada, sem CREATE TABLE inventado", () => {
+  it("banners ausente falha nomeada; promotions ausente (produção) não trava as outras funções", () => {
     expect(migrationSql).toContain(
       "app_rpcs_reconcile_missing_table: public.banners",
     );
-    expect(migrationSql).toContain(
+    expect(migrationSql).toContain("to_regclass('public.banners')");
+    expect(migrationSql).not.toContain(
       "app_rpcs_reconcile_missing_table: public.promotions",
     );
-    expect(migrationSql).toContain("to_regclass('public.banners')");
-    expect(migrationSql).toContain("to_regclass('public.promotions')");
+    // plpgsql só resolve a tabela na chamada: a função nasce sem ela.
+    expect(migrationSql).toMatch(
+      /FUNCTION public\.increment_promotion_usage\(promotion_id UUID\)\s+RETURNS VOID\s+LANGUAGE plpgsql/,
+    );
+    // Tipo de retorno de função existente não muda em CREATE OR REPLACE.
+    expect(migrationSql).toContain(
+      "DROP FUNCTION IF EXISTS public.resolve_point_to_location(",
+    );
     expect(migrationSql).not.toContain("CREATE TABLE");
   });
 

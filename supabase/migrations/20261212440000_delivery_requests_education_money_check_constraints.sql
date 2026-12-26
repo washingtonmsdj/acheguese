@@ -49,8 +49,10 @@
 -- porque NaN >= 0 e verdadeiro). Nas nullable, NULL segue
 -- valido (ausencia de preco/pagamento, nunca valor inventado).
 --
--- As duas tabelas nasceram da linhagem de migrations: sem
--- guarda de ausencia e nenhuma criacao de tabela inventada.
+-- delivery_requests foi aposentada pela propria linhagem
+-- (20260830033337 remove o cluster legado de entregas) e nao existe
+-- em producao: onde ela nao existe mais, o bloco dela e pulado com
+-- aviso. education_programs segue sem guarda.
 -- Fora de proposito, com motivo provado na varredura: colunas
 -- double precision da linhagem sao so geografia (lat/lng/
 -- distancia); saldos inteiros de pontos/moedas nao existem na
@@ -69,14 +71,24 @@
 -- ainda estiver sujo. Nenhuma correcao de saneamento roda
 -- aqui: valor historico e decisao de dados do admin.
 
-ALTER TABLE public.delivery_requests
-  ADD CONSTRAINT delivery_requests_delivery_fee_money_valid
-    CHECK (delivery_fee >= 0
-           AND delivery_fee <> 'NaN'::numeric) NOT VALID,
-  ADD CONSTRAINT delivery_requests_driver_payment_money_valid
-    CHECK (driver_payment IS NULL
-           OR (driver_payment >= 0
-               AND driver_payment <> 'NaN'::numeric)) NOT VALID;
+DO $migration$
+BEGIN
+  IF to_regclass('public.delivery_requests') IS NULL THEN
+    RAISE NOTICE
+      'public.delivery_requests ausente neste banco: CHECKs de dinheiro da onda 30 nao se aplicam a ela';
+    RETURN;
+  END IF;
+
+  ALTER TABLE public.delivery_requests
+    ADD CONSTRAINT delivery_requests_delivery_fee_money_valid
+      CHECK (delivery_fee >= 0
+             AND delivery_fee <> 'NaN'::numeric) NOT VALID,
+    ADD CONSTRAINT delivery_requests_driver_payment_money_valid
+      CHECK (driver_payment IS NULL
+             OR (driver_payment >= 0
+                 AND driver_payment <> 'NaN'::numeric)) NOT VALID;
+END;
+$migration$;
 
 ALTER TABLE public.education_programs
   ADD CONSTRAINT education_programs_price_from_money_valid

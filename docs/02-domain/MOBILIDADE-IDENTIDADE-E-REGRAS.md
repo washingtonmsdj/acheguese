@@ -4,7 +4,7 @@
 
 Passageiro só viaja de carro. A autoridade é o banco
 (`driver_data_passenger_rides_car_only` e o trigger
-`zz_mobility_enforce_passenger_vehicle`, migration `20261222100000`). A edge
+`zz_mobility_enforce_passenger_vehicle`, migration `20261212655000`). A edge
 `mobility-rpc` recusa o cadastro com mensagem clara, `auto-dispatch-ride`
 pré-filtra, e `VehicleServicePolicy.ts` é o espelho para a interface.
 
@@ -30,7 +30,7 @@ em qualquer build.
 
 ## Para ligar de verdade
 
-1. Aplicar a migration `20261222100000` e publicar `mobility-rpc` e
+1. Aplicar a migration `20261212655000` e publicar `mobility-rpc` e
    `auto-dispatch-ride`, nesta ordem.
 2. Trocar as regras de preço provisórias pelas definitivas.
 3. Mudar `mobility` para `active` em `productModuleRegistry.ts`.
