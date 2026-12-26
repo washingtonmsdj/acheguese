@@ -60,11 +60,15 @@ export function useBusinessEdit(
       return await BusinessService.updateBusiness(id, validation.data);
     },
 
-    onSuccess: (receipt) => {
+    onSuccess: async (receipt) => {
       // The broker confirmed the commit, but the receipt is not a Business
       // read model. Let canonical queries refresh both ID and slug caches.
-      void queryClient.invalidateQueries({ queryKey: ["businesses"] });
-      void queryClient.invalidateQueries({ queryKey: ["business"] });
+      // Wait for them: callers drop their draft on success, and doing it
+      // before the refresh put the previous values back on screen.
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["businesses"] }),
+        queryClient.invalidateQueries({ queryKey: ["business"] }),
+      ]);
       toast.success("Empresa atualizada com sucesso!");
       options.onSuccess?.(receipt);
     },

@@ -62,7 +62,7 @@
 }
 .community-house__roof [data-tile] {
   fill: none;
-  stroke: color-mix(in srgb, hsl(var(--type)) 70%, #000);
+  stroke: color-mix(in srgb, hsl(var(--type)) 70%, hsl(var(--shadow-color)));
 }
 .community-house__window {
   position: absolute;

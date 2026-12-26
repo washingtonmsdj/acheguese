@@ -70,11 +70,8 @@ export const ProfilePublicRoute = lazy(
 export const EmpresasCadastroLandingPage = lazy(
   () => import("@/modules/business/pages/EmpresasCadastroLandingPage"),
 );
-export const EmpresaDetailLandingPage = lazy(
-  () => import("@/app/pages/EmpresaDetailLandingPage"),
-);
-export const BusinessRouteResolver = lazy(
-  () => import("@/core/routing/components/BusinessRouteResolver"),
+export const BusinessDetailRoute = lazy(
+  () => import("@/app/routes/BusinessDetailRoute"),
 );
 
 export const MapaPage = lazy(() => import("@/app/pages/MapaPage"));

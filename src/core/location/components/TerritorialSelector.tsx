@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createLocationRepository } from "@/core/location/repositories/createLocationRepository";
 import { useLocationCascade } from "@/core/location/hooks/useLocationCascade";
+import { getStateByNameOrCode } from "@/core/location/data/brazilianStates";
 import { LocationType } from "@/core/location/types";
 import { Label } from "@/shared/components/ui/label";
 import {
@@ -380,7 +381,7 @@ export function TerritorialSelector({
               </SelectItem>
               {states.map((state) => (
                 <SelectItem key={state.id} value={state.id}>
-                  {state.name}
+                  {getStateByNameOrCode(state.name)?.name ?? state.name}
                 </SelectItem>
               ))}
             </SelectContent>

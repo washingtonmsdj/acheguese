@@ -9,6 +9,7 @@ import { extractErrorMessage } from "@/shared/utils/friendlyError";
  */
 
 import { supabase } from "@/integrations/supabase";
+import { resolveMediaAssetSource } from "@/shared/media/mediaAssetReference";
 import { logger } from "@/shared/utils/logger";
 import { LocationHierarchyReadService } from "@/core/location";
 import { applyTerritoryFilter } from "@/core/location/utils";
@@ -136,6 +137,7 @@ const PUBLIC_BUSINESS_LIST_SELECT = `
   rating,
   recommendations_count,
   business_role,
+  opening_hours,
   metadata,
   created_at,
   updated_at,
@@ -749,7 +751,7 @@ export function toPublicProduct(
     description: item.description,
     price: item.price,
     promotional_price: item.promotionalPrice ?? undefined,
-    image_url: item.image || undefined,
+    image_url: resolveMediaAssetSource(item.image) ?? undefined,
     category: item.category,
     stock: item.stock ?? undefined,
     active: item.active,

@@ -2,7 +2,7 @@
  "ceilings": {
   "src/app": 20,
   "src/core": 219,
-  "src/modules/business": 71,
+  "src/modules/business": 72,
   "src/modules/mobility": 122,
   "src/resto": 19,
   "src/shared": 35
@@ -1380,6 +1380,10 @@
   },
   {
    "path": "src/modules/business/public/__tests__/PublicBusinessSnapshotService.spec.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "src/modules/business/public/hooks/useAuthenticatedBusinessContact.spec.tsx",
    "reason": "diagnostics-only"
   },
   {

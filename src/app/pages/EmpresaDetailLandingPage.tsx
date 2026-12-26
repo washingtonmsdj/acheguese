@@ -76,7 +76,13 @@ export default function EmpresaDetailLandingPage(
     useState<BusinessHoursCheckState>("pending");
   const [, setMessageLoading] = useState(false);
 
-  const { data: snapshot, isLoading, isError, refetch } = usePublicBusinessSnapshot({
+  const {
+    data: snapshot,
+    isLoading,
+    isError,
+    refetch,
+    isContactLoading,
+  } = usePublicBusinessSnapshot({
     state,
     city,
     territorySlug,
@@ -487,6 +493,7 @@ export default function EmpresaDetailLandingPage(
         territoryUrl={territoryUrl}
         businessDirectoryUrl={businessDirectoryUrl}
         isAuthenticated={Boolean(user)}
+        contactLoading={isContactLoading}
         isFavorite={isFavorite}
         favoriteLoading={favoriteLoading}
         isRecommended={isRecommended}

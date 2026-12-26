@@ -43,6 +43,10 @@ function provenMarkerType(marker: MapMarker): MapEntityType | null {
     : null;
 }
 
+export function isBusinessMarker(marker: MapMarker): boolean {
+  return provenMarkerType(marker) === "business";
+}
+
 export function getMapMarkerCategory(marker: MapMarker): string | null {
   const type = provenMarkerType(marker);
   if (!type) return null;

@@ -30,6 +30,7 @@ import { useBusinessUrls } from "@/core/business/hooks/useBusinessUrls";
 import { ALERT_STATUS } from "@/shared/types/constants";
 import { BusinessNotFoundError, BusinessService } from "@/core/business";
 import { businessCatalogQueryKeys } from "@/core/business/services/businessCatalogQueryKeys";
+import { resolveMediaAssetSource } from "@/shared/media/mediaAssetReference";
 import { logger } from "@/shared/utils/logger";
 import { matchesCatalogProductSearch } from "./catalogProductSearch";
 type Biz = {
@@ -115,8 +116,8 @@ function EmpresaCatalogoPublicoPageInner({ id }: { id?: string }) {
         id: data.id,
         name: data.name,
         category: data.category,
-        logo: data.logo_url || null,
-        capa: data.banner_url || null,
+        logo: resolveMediaAssetSource(data.logo_url),
+        capa: resolveMediaAssetSource(data.banner_url),
         neighborhood: data.location?.name || null,
         description: data.description || null,
         slug: data.slug,

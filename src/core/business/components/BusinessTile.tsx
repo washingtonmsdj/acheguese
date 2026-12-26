@@ -1,6 +1,7 @@
 import { useState } from "react";
 
 import { CATEGORY_CONFIGS } from "@/core/business/config/categoryFilters";
+import { resolveMediaAssetSource } from "@/shared/media/mediaAssetReference";
 import { normalizeBusinessCategoryId } from "@/shared/taxonomy/businessCategories";
 import { getBusinessCategorySubject } from "@/shared/taxonomy/businessCategoryIdentity";
 import { cn } from "@/shared/utils/cn";
@@ -11,7 +12,7 @@ import "./BusinessTile.css";
 
 interface BusinessTileProps {
   category: unknown;
-  /** Logo da empresa. Sem logo, ou se ela falhar, entra o ícone da categoria. */
+  /** Logo da empresa, como está guardada. Sem logo, ou se ela falhar, entra o ícone da categoria. */
   logoUrl?: string | null;
   className?: string;
 }
@@ -28,7 +29,8 @@ export function BusinessTile({ category, logoUrl, className }: BusinessTileProps
     normalizeBusinessCategoryId(category),
     CATEGORY_CONFIGS.outros,
   );
-  const showLogo = Boolean(logoUrl) && failedUrl !== logoUrl;
+  const logoSource = resolveMediaAssetSource(logoUrl);
+  const showLogo = logoSource !== null && failedUrl !== logoSource;
 
   return (
     <span
@@ -38,11 +40,11 @@ export function BusinessTile({ category, logoUrl, className }: BusinessTileProps
     >
       {showLogo ? (
         <img
-          src={logoUrl ?? undefined}
+          src={logoSource}
           alt=""
           loading="lazy"
           decoding="async"
-          onError={() => setFailedUrl(logoUrl ?? null)}
+          onError={() => setFailedUrl(logoSource)}
         />
       ) : (
         <Icon />

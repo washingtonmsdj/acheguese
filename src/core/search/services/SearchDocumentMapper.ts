@@ -5,6 +5,8 @@ import type { CommunitySearchResult } from "@/core/community-experience/types";
 import type { Post } from "@/core/posts/types";
 import type { Professional } from "@/core/professional/types";
 import type { PublicEvent } from "@/core/community-events";
+import { resolveMediaAssetSource } from "@/shared/media/mediaAssetReference";
+import { getBusinessCategoryLabel } from "@/shared/taxonomy/businessCategories";
 import type { SearchDocument } from "./SearchService";
 
 export type ProfessionalSearchDocumentInput = Professional & {
@@ -99,9 +101,9 @@ export function businessToSearchDocument(business: Business): SearchDocument {
     id: business.id,
     type: "business",
     title: business.name,
-    subtitle: business.category,
+    subtitle: getBusinessCategoryLabel(business.category),
     description: truncateSearchDescription(business.description),
-    imageUrl: business.logo_url,
+    imageUrl: resolveMediaAssetSource(business.logo_url),
     url: safeBusinessUrl(business),
     territoryLabel: business.location?.name ?? business.business_city ?? business.business_state,
     createdAt: business.created_at,
@@ -123,7 +125,7 @@ export function professionalToSearchDocument(
     title: professional.name,
     subtitle: professional.category,
     description: truncateSearchDescription(professional.description),
-    imageUrl: professional.logo_url,
+    imageUrl: resolveMediaAssetSource(professional.logo_url),
     url: professional.target_url ?? null,
     territoryLabel: professional.neighborhood ?? professional.city,
     createdAt: professional.created_at,

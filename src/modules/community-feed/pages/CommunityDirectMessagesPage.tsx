@@ -74,6 +74,21 @@ function sendUnavailableReason(
   return null;
 }
 
+/** Quantas mensagens esperam resposta; sem nenhuma, não ocupa lugar. */
+function UnreadBadge({ count, className }: { count: number; className?: string }) {
+  if (count <= 0) return null;
+  return (
+    <span
+      className={cn(
+        "flex h-5 min-w-5 items-center justify-center rounded-full bg-territory-error px-1 text-[0.8125rem] font-bold text-territory-on-status",
+        className,
+      )}
+    >
+      {count}
+    </span>
+  );
+}
+
 type ConversationFilter = "all" | "unread" | "closed";
 
 function getProfileKind(profileType: string | undefined): ProfileKind {
@@ -319,7 +334,7 @@ function ProfileStrip({
           >
             <span className="relative">
               <ProfileStripVisual profile={profile} />
-              {profile.unread > 0 ? <span className="absolute -right-1.5 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-territory-error px-1 text-[0.6875rem] font-bold text-territory-on-status">{profile.unread}</span> : null}
+              <UnreadBadge count={profile.unread} className="absolute -right-1.5 -top-1" />
             </span>
             <span className="max-w-full text-[0.8125rem] font-semibold leading-tight">{profile.kind === "personal" ? "Pessoal" : profile.name}</span>
           </button>
@@ -346,7 +361,7 @@ function ProfileDirectoryRow({
         <span className="block text-xs text-territory-muted">{profile.typeLabel}</span>
       </span>
       {selected ? <Check className="h-4 w-4 shrink-0 text-territory-brand" aria-label="Perfil ativo" /> : null}
-      {profile.unread > 0 ? <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-territory-error px-1 text-[0.6875rem] font-bold text-territory-on-status">{profile.unread}</span> : null}
+      <UnreadBadge count={profile.unread} />
     </button>
   );
 }

@@ -8,7 +8,7 @@
   fill: hsl(var(--type, var(--territory-brand)));
 }
 .business-house__slab {
-  fill: color-mix(in srgb, hsl(var(--type, var(--territory-brand))) 78%, #000);
+  fill: color-mix(in srgb, hsl(var(--type, var(--territory-brand))) 78%, hsl(var(--shadow-color)));
 }
 .business-house__tank {
   fill: hsl(213 100% 65%);

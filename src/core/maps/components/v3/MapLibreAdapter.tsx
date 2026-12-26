@@ -1,4 +1,6 @@
 import { forwardRef, lazy, Suspense } from "react";
+import { ErrorBoundary } from "@/shared/components/errors/ErrorBoundary";
+import { cn } from "@/shared/utils/cn";
 import { loadMapLibreRuntime } from "../../runtime/loadMapLibreRuntime";
 import type {
   MapLibreAdapterHandle,
@@ -53,22 +55,41 @@ export const MapLibreAdapter = forwardRef<
 >(function MapLibreAdapter(props, ref) {
   const usePassiveRuntime = canUsePassiveRuntime(props);
 
+  // Aparelho sem aceleração gráfica (ou falha ao baixar o mapa) perde só o
+  // mapa: a lista, a busca e o resto da página continuam funcionando.
   return (
-    <Suspense
+    <ErrorBoundary
       fallback={
         <div
-          className={props.className}
-          aria-label="Carregando mapa"
-          aria-busy="true"
-        />
+          role="status"
+          className={cn(
+            props.className,
+            "flex items-center justify-center bg-territory-canvas p-6 text-center text-territory-ink",
+          )}
+          style={{ width: "100%", height: "100%" }}
+        >
+          <p className="max-w-xs text-base">
+            O mapa não abriu neste aparelho. O resto da página funciona normalmente.
+          </p>
+        </div>
       }
     >
-      {usePassiveRuntime ? (
-        <LazyPassiveMapLibreRuntime {...props} ref={ref} />
-      ) : (
-        <LazyFullMapLibreRuntime {...props} ref={ref} />
-      )}
-    </Suspense>
+      <Suspense
+        fallback={
+          <div
+            className={props.className}
+            aria-label="Carregando mapa"
+            aria-busy="true"
+          />
+        }
+      >
+        {usePassiveRuntime ? (
+          <LazyPassiveMapLibreRuntime {...props} ref={ref} />
+        ) : (
+          <LazyFullMapLibreRuntime {...props} ref={ref} />
+        )}
+      </Suspense>
+    </ErrorBoundary>
   );
 });
 

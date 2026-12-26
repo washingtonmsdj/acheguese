@@ -83,6 +83,8 @@ interface TerritoryBusinessDetailProps {
   territoryUrl: string;
   businessDirectoryUrl: string;
   isAuthenticated: boolean;
+  /** O contato chega depois da página: enquanto isso o botão espera. */
+  contactLoading?: boolean;
   // null = leitura desconhecida: a página não afirma "não salvo" nem
   // "não recomendado" sem prova.
   isFavorite: boolean | null;
@@ -188,6 +190,7 @@ export function TerritoryBusinessDetail({
   territoryUrl,
   businessDirectoryUrl,
   isAuthenticated,
+  contactLoading = false,
   isFavorite,
   isRecommended,
   favoriteLoading = false,
@@ -350,12 +353,19 @@ export function TerritoryBusinessDetail({
   }, [activeSection]);
 
   // Um botão principal só, na ordem: WhatsApp, entrar para ver, mensagem.
+  // Enquanto o contato não chega, nenhum toque pode cair no botão errado.
   let primaryAction: ReactNode = null;
   if (whatsappHref) {
     primaryAction = (
       <SafeLink className="bd-order-button" href={whatsappHref} target="_blank">
         <MessageCircle aria-hidden="true" /> {primaryContactLabel}
       </SafeLink>
+    );
+  } else if (contactLoading) {
+    primaryAction = (
+      <button className="bd-order-button" type="button" disabled aria-busy="true">
+        <MessageCircle aria-hidden="true" /> Buscando contato…
+      </button>
     );
   } else if (contactNeedsLogin) {
     primaryAction = (

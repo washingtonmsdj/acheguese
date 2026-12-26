@@ -92,6 +92,7 @@ import { shareLink, sharePost } from "@/core/posts/utils/postShare";
 import { eventRuntimeService, type PublicEvent } from "@/core/community-events";
 import { Button } from "@/shared/components/ui/button";
 import { SafeImage } from "@/shared/components/security/SafeImage";
+import { resolveMediaAssetSource } from "@/shared/media/mediaAssetReference";
 import { cn } from "@/shared/utils/cn";
 import { formatBrlNoCents } from "@/shared/utils/currency";
 
@@ -788,12 +789,13 @@ function BusinessPreviewRow({
   business: FeaturedBusiness;
   href: string | null;
 }) {
+  const logoSource = resolveMediaAssetSource(business.logo_url);
   const content = (
     <>
       <span className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-territory-border bg-category-business/12 text-category-business">
-        {business.logo_url ? (
+        {logoSource ? (
           <SafeImage
-            src={business.logo_url}
+            src={logoSource}
             alt=""
             className="h-full w-full object-cover"
             loading="lazy"
@@ -840,12 +842,13 @@ function BusinessPreviewRow({
 }
 
 function ServicePreviewRow({ service }: { service: FeaturedService }) {
+  const logoSource = resolveMediaAssetSource(service.logo_url);
   return (
     <article className="flex min-h-[4.75rem] min-w-0 items-center gap-3 rounded-xl border border-territory-border bg-territory-raised px-3 py-2">
       <span className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-territory-border bg-category-discussion/12 text-category-discussion">
-        {service.logo_url ? (
+        {logoSource ? (
           <SafeImage
-            src={service.logo_url}
+            src={logoSource}
             alt=""
             className="h-full w-full object-cover"
             loading="lazy"

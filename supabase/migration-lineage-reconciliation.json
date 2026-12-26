@@ -345,7 +345,8 @@
     "20261212692000",
     "20261212682000",
     "20261212683000",
-    "20261222100000"
+    "20261222100000",
+    "20261225220000"
   ],
   "applyOnMainPush": false,
   "additionalForwardMigrations": [
@@ -798,6 +799,11 @@
       "version": "20261222100000",
       "file": "20261222100000_motorcycle_delivery_only_invariant.sql",
       "reason": "Moto so faz entrega (22/12/2026): fecha no banco o que a tela ja cumpre. Nunca aplicada em producao - migracao forward, aplicar pelo fluxo #660 depois da revisao do dono."
+    },
+    {
+      "version": "20261225220000",
+      "file": "20261225220000_media_guard_triggers_run_as_owner.sql",
+      "reason": "Dono da empresa nao consegue adicionar foto na galeria (42501 medido em producao em 25/12/2026). Nunca aplicada em producao - migracao forward, aplicar pelo fluxo #660 depois da revisao do dono."
     }
   ]
 }

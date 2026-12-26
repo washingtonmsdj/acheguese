@@ -46,11 +46,7 @@ const APP_LAYOUT_BUSINESS_ROUTES: readonly AppLayoutRouteDescriptor[] = [
     path: buildScopedTerritorialModuleRoutePath(APP_MODULE_SLUGS.business, [
       TERRITORIAL_PARAMS.slug,
     ]),
-    element: (
-      <P.BusinessRouteResolver
-        BusinessDetailComponent={P.EmpresaDetailLandingPage}
-      />
-    ),
+    element: <P.BusinessDetailRoute />,
   },
   {
     id: "business-category-city",

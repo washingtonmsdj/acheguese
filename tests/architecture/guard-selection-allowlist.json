@@ -1,7 +1,7 @@
 {
  "ceilings": {
   "tests/architecture": 200,
-  "tests/security": 258
+  "tests/security": 259
  },
  "entries": [
   {
@@ -1298,6 +1298,10 @@
   },
   {
    "path": "tests/security/media-asset-jpeg-validation.test.ts",
+   "reason": "diagnostics-only"
+  },
+  {
+   "path": "tests/security/media-guard-triggers-owner.test.ts",
    "reason": "diagnostics-only"
   },
   {

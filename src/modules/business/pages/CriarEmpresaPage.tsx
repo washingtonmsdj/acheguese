@@ -44,7 +44,9 @@ import {
 } from "@/core/verticals/config";
 import { businessManagementRoutes } from "@/core/business/utils/businessManagementRoutes";
 import { EntityStatus } from "@/shared/types/enums";
+import { getStateByNameOrCode } from "@/core/location/data/brazilianStates";
 import { locationContextStore } from "@/core/location/stores/LocationContextStore";
+import { TERRITORY_CONFIG } from "@/core/routing/config/territory";
 import { getRecordValue } from "@/shared/utils/recordLookup";
 import { getBusinessCategoryLabel } from "@/shared/taxonomy/businessCategories";
 import { scrollBehavior } from "@/shared/components/motion/reducedMotion";
@@ -191,6 +193,13 @@ export default function CriarEmpresaPage({
       district: parts[3] || "",
     };
   }, [activeLocation?.geographic_path]);
+  // Onde a pessoa está navegando; sem isso, a cidade de lançamento.
+  const preferredStateName =
+    getStateByNameOrCode(
+      fallbackTerritory?.state || TERRITORY_CONFIG.launch.state,
+    )?.name ?? null;
+  const preferredCityName =
+    fallbackTerritory?.city.replace(/-/g, " ") || TERRITORY_CONFIG.launch.name;
 
   const createVertical = useMemo(() => {
     const vertical = getVerticalByCreateSlug(
@@ -593,6 +602,8 @@ export default function CriarEmpresaPage({
               email={form.watch("email") || ""}
               locationId={form.watch("location_id") || null}
               locationData={locationData}
+              preferredStateName={preferredStateName}
+              preferredCityName={preferredCityName}
               addressStreet={form.watch("address_street") || ""}
               addressNumber={form.watch("address_number") || ""}
               addressComplement={form.watch("address_complement") || ""}
@@ -722,7 +733,13 @@ export default function CriarEmpresaPage({
                   </div>
                 </details>
 
-                <p className="biz-hint mt-6">Depois de publicar, você muda tudo pela Central da empresa.</p>
+                <p className="biz-hint mt-6" role="status">
+                  {isCreating
+                    ? logoFile || bannerFile
+                      ? "Enviando suas imagens e publicando. Pode levar alguns segundos: não feche esta página."
+                      : "Publicando sua empresa. Pode levar alguns segundos: não feche esta página."
+                    : "Depois de publicar, você muda tudo pela Central da empresa."}
+                </p>
                 <div className="biz-actions">
                   <button type="button" className="biz-button" data-quiet onClick={() => setCurrentStep(4)}>Voltar</button>
                   <button

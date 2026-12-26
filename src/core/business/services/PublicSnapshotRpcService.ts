@@ -1,6 +1,7 @@
 import { callRPC } from "@/integrations/supabase";
 import { SERVICE_MODES } from "@/core/business/constants";
-import { EntityContactService } from "@/core/contact";
+import { EntityContactService, type EntityContact } from "@/core/contact";
+import { resolveMediaAssetSource } from "@/shared/media/mediaAssetReference";
 import { logger } from "@/shared/utils/logger";
 import {
   brlAmountToCents,
@@ -65,6 +66,15 @@ function toNonEmptyString(value: unknown): string | undefined {
 
 function toStringOrEmpty(value: unknown): string {
   return typeof value === "string" ? value : "";
+}
+
+/** Imagem pronta para a tela: a referência guardada vira endereço público. */
+function toImageSource(value: unknown): string | undefined {
+  return resolveMediaAssetSource(toNonEmptyString(value)) ?? undefined;
+}
+
+function toImageSources(value: unknown): string[] {
+  return toStringArray(value).flatMap((item) => toImageSource(item) ?? []);
 }
 
 function toStringArray(value: unknown): string[] {
@@ -258,9 +268,9 @@ function parseBusiness(
     tem_delivery: modes.includes("delivery"),
     aceita_cartao: toBoolean(value.aceita_cartao) ?? false,
     aceita_pix: toBoolean(value.aceita_pix) ?? false,
-    logo_url: toNonEmptyString(value.logo_url),
-    banner_url: toNonEmptyString(value.banner_url),
-    fotos: toStringArray(value.fotos),
+    logo_url: toImageSource(value.logo_url),
+    banner_url: toImageSource(value.banner_url),
+    fotos: toImageSources(value.fotos),
     status,
     rating: toRating(value.rating),
     total_reviews: toCount(value.total_reviews),
@@ -330,9 +340,9 @@ function parseInstitutional(
     description: toStringOrEmpty(value.description),
     category: toStringOrEmpty(value.category),
     subcategory: toNonEmptyString(value.subcategory),
-    logoUrl: toNonEmptyString(value.logoUrl),
-    bannerUrl: toNonEmptyString(value.bannerUrl),
-    photos: toStringArray(value.photos),
+    logoUrl: toImageSource(value.logoUrl),
+    bannerUrl: toImageSource(value.bannerUrl),
+    photos: toImageSources(value.photos),
     addressText:
       toNonEmptyString(value.addressText) ?? resolveAddressText(business),
     locationText:
@@ -415,7 +425,7 @@ function parsePreview(value: unknown): PublicGastronomyPreviewItem[] {
     items.push({
       id,
       name,
-      imageUrl: toNonEmptyString(entry.imageUrl),
+      imageUrl: toImageSource(entry.imageUrl),
       priceFrom: toMoney(entry.priceFrom),
       priceLabel,
       menuUrl,
@@ -583,7 +593,7 @@ function parseMenuItem(
     name,
     description: toNonEmptyString(value.description),
     base_price: basePrice,
-    image_url: toNonEmptyString(value.image_url),
+    image_url: toImageSource(value.image_url),
     preparation_time: toFiniteNumber(value.preparation_time),
     calories: toFiniteNumber(value.calories),
     is_vegetarian: toStrictBoolean(value.is_vegetarian),
@@ -837,32 +847,31 @@ function parseGastronomySnapshot(
   };
 }
 
-async function attachAuthenticatedBusinessContact<
+/**
+ * O snapshot é público e sai sem contato. Quem tem sessão lê o contato em
+ * separado e junta aqui: a página nunca espera por ele para aparecer.
+ */
+export function attachAuthenticatedBusinessContact<
   TSnapshot extends PublicBusinessSnapshot | PublicGastronomySnapshot,
->(snapshot: TSnapshot): Promise<TSnapshot> {
-  const business = snapshot.institutional.business;
-  const businessDataId = toNonEmptyString(business.business_data_id)
-    ?? snapshot.identity.businessId
-    ?? undefined;
-  if (!businessDataId) return snapshot;
-
-  const contact = await EntityContactService.getVisibleForEntity(
-    "business",
-    businessDataId,
-  );
-
-  const next: TSnapshot = {
+>(snapshot: TSnapshot, contact: EntityContact): TSnapshot {
+  return {
     ...snapshot,
     institutional: {
       ...snapshot.institutional,
       ...contact,
-      business: { ...business, ...contact },
+      business: { ...snapshot.institutional.business, ...contact },
     },
   };
-  return next;
 }
 
 export class PublicSnapshotRpcService {
+  /** Contato que a sessão atual pode ver. Só chamar com sessão aberta. */
+  static getAuthenticatedBusinessContact(
+    businessDataId: string,
+  ): Promise<EntityContact> {
+    return EntityContactService.getVisibleForEntity("business", businessDataId);
+  }
+
   static async getBusinessSnapshotBySlug(
     params: PublicSlugRouteParams,
   ): Promise<PublicBusinessSnapshot | null> {
@@ -894,7 +903,7 @@ export class PublicSnapshotRpcService {
         return null;
       }
 
-      return attachAuthenticatedBusinessContact(snapshot);
+      return snapshot;
     } catch (error) {
       logger.warn("[PublicSnapshotRpcService] business snapshot RPC failed", error);
       throw error instanceof Error
@@ -950,7 +959,7 @@ export class PublicSnapshotRpcService {
             }
           : snapshot;
 
-      return attachAuthenticatedBusinessContact(withDelivery);
+      return withDelivery;
     } catch (error) {
       logger.warn("[PublicSnapshotRpcService] gastronomy snapshot RPC failed", error);
       throw error instanceof Error

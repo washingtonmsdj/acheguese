@@ -1,5 +1,6 @@
 import { BusinessFavoriteService } from '@/core/business/services/BusinessFavoriteService';
 import { supabase } from '@/integrations/supabase';
+import { resolveMediaAssetSource } from '@/shared/media/mediaAssetReference';
 import { logger } from '@/shared/utils/logger';
 import { isValidUUID } from '@/shared/utils/validation';
 import { fetchAllRowsInChunks } from '@/shared/utils/exhaustiveRead';
@@ -134,8 +135,12 @@ export class FavoritesQueryService {
           business_name: business.business_name ?? '',
           business_slug: business.slug ?? '',
           business_description: business.description,
-          business_logo_url: business.metadata?.logo_url ?? null,
-          business_banner_url: business.metadata?.banner_url ?? null,
+          business_logo_url: resolveMediaAssetSource(
+            business.metadata?.logo_url,
+          ),
+          business_banner_url: resolveMediaAssetSource(
+            business.metadata?.banner_url,
+          ),
           business_rating: business.rating ?? 0,
           business_total_reviews: business.total_reviews ?? 0,
           business_is_verified: business.is_verified ?? false,

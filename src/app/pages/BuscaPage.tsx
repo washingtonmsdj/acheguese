@@ -77,6 +77,7 @@ import { BusinessTile } from "@/core/business/components/BusinessTile";
 import { getBusinessCategoryLabel } from "@/shared/taxonomy/businessCategories";
 import "@/core/community-feed/styles/communityIdentity.css";
 import "./BuscaPage.css";
+import { resolveMediaAssetSource } from "@/shared/media/mediaAssetReference";
 import { EntityStatus } from "@/shared/types/enums";
 import { cn } from "@/shared/utils/cn";
 
@@ -518,7 +519,7 @@ export default function BuscaPage({ embedded = false }: { embedded?: boolean } =
         title: professional.name,
         subtitle: professional.neighborhood ?? professional.city ?? territoryName,
         href: professional.target_url || professionalPublicRoutes.home(),
-        imageUrl: professional.logo_url,
+        imageUrl: resolveMediaAssetSource(professional.logo_url),
         actionLabel: "Ver profissional",
       };
     }
@@ -529,7 +530,7 @@ export default function BuscaPage({ embedded = false }: { embedded?: boolean } =
         title: business.name,
         subtitle: business.neighborhood ?? territoryName,
         href: business.target_url ?? moduleUrls.business,
-        imageUrl: business.logo_url,
+        imageUrl: resolveMediaAssetSource(business.logo_url),
         actionLabel: "Ver negócio",
       };
     }

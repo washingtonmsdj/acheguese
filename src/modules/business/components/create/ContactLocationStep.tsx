@@ -25,6 +25,9 @@ interface ContactLocationStepProps {
   email: string;
   locationId: string | null;
   locationData: SelectedLocationData | null;
+  /** Já vêm escolhidos; a pessoa só troca se a empresa for de outro lugar. */
+  preferredStateName?: string | null;
+  preferredCityName?: string | null;
   addressStreet: string;
   addressNumber: string;
   addressComplement: string;
@@ -61,6 +64,8 @@ export function ContactLocationStep({
   email,
   locationId,
   locationData,
+  preferredStateName,
+  preferredCityName,
   addressStreet,
   addressNumber,
   addressComplement,
@@ -110,6 +115,8 @@ export function ContactLocationStep({
           <TerritorialSelector
             initialLocationId={locationId}
             onLocationChange={onLocationChange}
+            preferredStateName={preferredStateName}
+            preferredCityName={preferredCityName}
             labels={{ neighborhood: "Bairro" }}
           />
           {errors.location_id ? <p className="biz-error" role="alert">{errors.location_id}</p> : null}

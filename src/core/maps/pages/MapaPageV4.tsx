@@ -61,6 +61,7 @@ import {
   getMapCategoryLabel,
   getMapMarkerCategory,
   getMapMarkerCategoryLabel,
+  isBusinessMarker,
 } from '../utils/mapMarkerPresentation';
 import {
   compareMapMarkerRating,
@@ -177,7 +178,9 @@ function hasMeaningfulViewportChange(
 }
 
 function MapMarkerTile({ marker }: { marker: MapMarker }) {
-  if (marker.type === 'business') return <BusinessTile category={getMapMarkerCategory(marker)} />;
+  if (isBusinessMarker(marker)) {
+    return <BusinessTile category={getMapMarkerCategory(marker)} />;
+  }
   return <span className="map-result-icon" aria-hidden="true"><MapPin /></span>;
 }
 

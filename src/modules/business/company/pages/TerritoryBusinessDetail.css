@@ -261,7 +261,10 @@ html:not(.light) .bd-page {
   background: hsl(var(--type));
   color: hsl(var(--type-on));
 }
-.bd-page .bd-order-button:hover {
+.bd-page .bd-order-button:disabled {
+  opacity: 0.6;
+}
+.bd-page .bd-order-button:not(:disabled):hover {
   filter: brightness(1.08);
 }
 .bd-page :is(.bd-phone, .bd-secondary, .bd-route-button) {
