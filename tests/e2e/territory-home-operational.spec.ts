@@ -79,33 +79,22 @@ test.describe("MVP público — Empresas + Mapa + Perto de mim + Busca", () => {
 
     await expect(
       page.getByRole("heading", {
-        name: "O bairro que conecta. Nordeste de Amaralina",
+        name: "O seu bairro inteiro, em um só lugar.",
       }),
     ).toBeVisible({ timeout: 30_000 });
 
     const main = page.getByRole("main").first();
-    const portalNav = page
-      .getByRole("navigation", { name: "Navegação principal" })
-      .first();
-
-    for (const [label, href] of [
-      ["Serviços", "/servicos"],
-      ["Comércio", "/comercio"],
-      ["Gastronomia", "/gastronomia"],
-      ["Agenda", "/agenda"],
-      ["Cultura", "/cultura"],
-      ["Oportunidades", "/oportunidades"],
-    ] as const) {
-      await expect(
-        portalNav.getByRole("link", { name: label, exact: true }),
-      ).toHaveAttribute("href", href);
-    }
-
+    const complex = main.getByRole("navigation", { name: "O que tem no Complexo" });
+    await expect(complex.getByRole("link", { name: /^Comércio: \d+ empresas$/ })).toHaveAttribute(
+      "href",
+      "/comercio",
+    );
+    await expect(complex.getByRole("link", { name: /^Serviços: \d+ lugares$/ })).toHaveAttribute(
+      "href",
+      "/servicos",
+    );
     await expect(
-      main.getByRole("link", { name: "Serviços do bairro", exact: true }).first(),
-    ).toHaveAttribute("href", "/servicos");
-    await expect(
-      main.getByRole("link", { name: "Ver no mapa", exact: true }).first(),
+      main.getByRole("link", { name: "Ver tudo no mapa", exact: true }),
     ).toHaveAttribute(
       "href",
       "/ba/salvador/complexo-do-nordeste-de-amaralina/mapa",
@@ -128,7 +117,24 @@ test.describe("MVP público — Empresas + Mapa + Perto de mim + Busca", () => {
 
     await expectNoHorizontalOverflow(page);
 
+    // No computador as áreas ficam no topo; no celular, na navegação do Complexo.
     await page.setViewportSize({ width: 1440, height: 1000 });
+    const portalNav = page
+      .getByRole("navigation", { name: "Navegação principal" })
+      .first();
+
+    for (const [label, href] of [
+      ["Serviços", "/servicos"],
+      ["Comércio", "/comercio"],
+      ["Gastronomia", "/gastronomia"],
+      ["Agenda", "/agenda"],
+      ["Cultura", "/cultura"],
+      ["Oportunidades", "/oportunidades"],
+    ] as const) {
+      await expect(
+        portalNav.getByRole("link", { name: label, exact: true }),
+      ).toHaveAttribute("href", href);
+    }
     await expectNoHorizontalOverflow(page);
     health.assertHealthy();
   });
@@ -182,25 +188,25 @@ test.describe("MVP público — Empresas + Mapa + Perto de mim + Busca", () => {
 
     await expect(
       page
-        .getByRole("region", { name: "Busca", exact: true })
-        .getByRole("heading", { name: "Busca", exact: true }),
+        .getByRole("region", { name: "Buscar", exact: true })
+        .getByRole("heading", { name: "Buscar", exact: true }),
     ).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByText("Negócios", { exact: true })).toBeVisible();
     await expect(
       page.getByRole("button", { name: "restaurantes", exact: true }),
     ).toBeVisible();
 
     // Servicos, gastronomia e eventos sao modulos ativos do portal
     // (decisao do dono 2026-12-13): categorias e colecoes aparecem.
-    for (const active of ["Serviços", "Gastronomia", "Eventos"]) {
-      await expect(page.getByText(active, { exact: true }).first()).toBeVisible();
+    const shortcuts = page.getByRole("region", { name: "Ir direto", exact: true });
+    for (const active of ["Empresas", "Serviços", "Gastronomia", "Eventos"]) {
+      await expect(shortcuts.getByText(active, { exact: true })).toBeVisible();
     }
 
     for (const paused of ["Comunidades", "Classificados", "Oportunidades", "Posts"]) {
       await expect(page.getByText(paused, { exact: true })).toHaveCount(0);
     }
 
-    for (const activeSuggestion of ["pedreiro pituba"]) {
+    for (const activeSuggestion of ["farmácia", "pedreiro"]) {
       await expect(
         page.getByRole("button", { name: activeSuggestion, exact: true }),
       ).toBeVisible();
@@ -294,7 +300,7 @@ test.describe("MVP público — Empresas + Mapa + Perto de mim + Busca", () => {
 
     await gotoApp(page, "/ba/salvador/nordeste-de-amaralina/perto-de-mim");
 
-    const gpsButton = page.getByRole("button", { name: "Usar GPS", exact: true });
+    const gpsButton = page.getByRole("button", { name: "Usar minha localização", exact: true });
     await expect(gpsButton).toBeVisible({ timeout: 30_000 });
     await gpsButton.click();
 
@@ -303,15 +309,11 @@ test.describe("MVP público — Empresas + Mapa + Perto de mim + Busca", () => {
     });
     await expect(
       page.getByRole("button", {
-        name: `${HOME_BUSINESS.business_name} 430 m`,
-        exact: true,
+        name: new RegExp(`^${HOME_BUSINESS.business_name}.* 430 m$`),
       }),
     ).toBeVisible();
     await expect(
-      page.getByRole("heading", {
-        name: "Mais próximos de você",
-        exact: true,
-      }),
+      page.getByRole("heading", { name: "1 lugar", exact: true }),
     ).toBeVisible();
 
     const openMapButton = page.getByRole("button", {
@@ -320,7 +322,7 @@ test.describe("MVP público — Empresas + Mapa + Perto de mim + Busca", () => {
     });
     await expect(openMapButton).toBeVisible();
     await expect(
-      page.getByText("Buscando perto de:", { exact: true }),
+      page.getByRole("button", { name: /^Buscando perto de Sua localização atual/ }),
     ).toBeVisible();
 
     await expectNoHorizontalOverflow(page);

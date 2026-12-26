@@ -283,6 +283,19 @@
   font-size: 1.125rem;
   font-weight: 600;
 }
+.tbd-more {
+  display: block;
+  width: 100%;
+  min-height: 3rem;
+  margin-top: 1rem;
+  border-radius: 999px;
+  background: hsl(var(--territory-raised));
+  color: hsl(var(--territory-brand));
+  font-weight: 600;
+}
+.tbd-more:disabled {
+  color: hsl(var(--territory-muted-strong));
+}
 .tbd-page .tbd-guide {
   display: flex;
   min-height: 4.5rem;

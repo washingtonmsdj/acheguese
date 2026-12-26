@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
@@ -35,11 +35,14 @@ function business(overrides: Partial<Business>): Business {
   };
 }
 
-function renderDirectory(businesses: Business[], savedStateFor: () => boolean | null) {
+function renderDirectory(
+  businesses: Business[],
+  savedStateFor: () => boolean | null,
+  paging: { hasNextPage?: boolean; isLoadingMore?: boolean; onLoadMore?: () => void } = {},
+) {
   return render(
     <MemoryRouter>
       <TerritoryBusinessDirectory
-        territoryName="Centro"
         businesses={businesses}
         categories={[]}
         quickFilters={[]}
@@ -50,9 +53,12 @@ function renderDirectory(businesses: Business[], savedStateFor: () => boolean | 
         savedStateFor={savedStateFor}
         isLoading={false}
         isError={false}
+        hasNextPage={paging.hasNextPage}
+        isLoadingMore={paging.isLoadingMore ?? false}
+        onLoadMore={paging.onLoadMore ?? vi.fn()}
+        guideHref="/comercio"
         createHref="/empresas/cadastrar"
         mapHref="/mapa"
-        nearbyHref="/perto"
         onSearchChange={vi.fn()}
         onSelectCategory={vi.fn()}
         onToggleFilter={vi.fn()}
@@ -75,5 +81,23 @@ describe("diretório público: favorito tri-estado (onda 314A)", () => {
   it("sem business_data_id não oferece salvar (não alterna pelo id errado)", () => {
     renderDirectory([business({ business_data_id: undefined })], () => false);
     expect(screen.queryByRole("button", { name: /salvar|salvos|indisponível/i })).toBeNull();
+  });
+});
+
+describe("diretório público: próxima página", () => {
+  it("oferece ver mais só quando há mais, mesmo sem nada visível no filtro atual", () => {
+    const onLoadMore = vi.fn();
+    const { unmount } = renderDirectory([], () => false, { hasNextPage: true, onLoadMore });
+    fireEvent.click(screen.getByRole("button", { name: "Ver mais empresas" }));
+    expect(onLoadMore).toHaveBeenCalledTimes(1);
+    unmount();
+
+    renderDirectory([business({})], () => false, { hasNextPage: false });
+    expect(screen.queryByRole("button", { name: "Ver mais empresas" })).toBeNull();
+  });
+
+  it("não deixa pedir a mesma página duas vezes", () => {
+    renderDirectory([business({})], () => false, { hasNextPage: true, isLoadingMore: true });
+    expect(screen.getByRole("button", { name: "Carregando…" })).toBeDisabled();
   });
 });

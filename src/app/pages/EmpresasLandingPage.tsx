@@ -60,6 +60,7 @@ export default function EmpresasLandingPage({
     routeResolved: resolved,
     activeMemberIds,
     nearbyEnabled: false,
+    enabled: !launchTerritory.isLoading,
   });
   const territoryName = useMemo(
     () => (resolved ? getTerritoryName(resolved) : moduleTerritory.displayLabel),
@@ -76,10 +77,12 @@ export default function EmpresasLandingPage({
     isLoading: isBusinessesLoading,
     isError: isBusinessesError,
     hasNextPage,
+    isFetchingNextPage,
+    loadMore,
   } = useBusinessList({
     searchQuery: searchQuery.trim() || undefined,
     category: activeCategory === "all" ? undefined : normalizeBusinessCategoryId(activeCategory),
-    enabled: true,
+    enabled: !launchTerritory.isLoading,
     routeResolved: resolved,
     activeMemberIds,
     territoryFilter: moduleTerritory.territoryFilter,
@@ -215,6 +218,8 @@ export default function EmpresasLandingPage({
       sortBy={sortBy}
       savedStateFor={savedStateFor}
       hasNextPage={hasNextPage}
+      isLoadingMore={isFetchingNextPage}
+      onLoadMore={() => void loadMore()}
       // Enquanto o território não resolve, a consulta fica parada: isso é
       // "procurando", nunca "0 empresas".
       isLoading={

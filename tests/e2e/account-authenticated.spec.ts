@@ -224,11 +224,8 @@ test.describe("Conta autenticada — fixture remota determinística", () => {
         await expect(
           page.getByRole("heading", { name: "Meus perfis" }).first(),
         ).toBeVisible({ timeout: 30_000 });
-        await page.getByText("Recursos adicionais da conta", { exact: true }).click();
-        await expect(
-          page.getByRole("heading", { name: "Empresas e vínculos" }),
-        ).toBeVisible({ timeout: 30_000 });
-        await page.getByRole("button", { name: "Abrir Central" }).click();
+        await page.goto("/conta", { waitUntil: "domcontentloaded" });
+        await page.getByRole("link", { name: /^Minhas empresas/ }).first().click();
         await expect(page).toHaveURL(/\/central\/empresas(?:\?|$)/, {
           timeout: 30_000,
         });

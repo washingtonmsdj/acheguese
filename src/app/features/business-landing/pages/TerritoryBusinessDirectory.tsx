@@ -38,6 +38,8 @@ interface TerritoryBusinessDirectoryProps {
   isLoading: boolean;
   isError: boolean;
   hasNextPage?: boolean;
+  isLoadingMore: boolean;
+  onLoadMore: () => void;
   createHref: string;
   /** Guia do bairro: comércios conferidos que ainda não têm página própria. */
   guideHref: string;
@@ -133,6 +135,8 @@ export function TerritoryBusinessDirectory({
   isLoading,
   isError,
   hasNextPage,
+  isLoadingMore,
+  onLoadMore,
   createHref,
   guideHref,
   mapHref,
@@ -264,6 +268,18 @@ export function TerritoryBusinessDirectory({
               />
             ))}
           </ul>
+        ) : null}
+
+        {/* Com filtro da tela, a página seguinte pode ter o que a atual não tem. */}
+        {!isLoading && !isError && hasNextPage ? (
+          <button
+            className="tbd-more"
+            type="button"
+            disabled={isLoadingMore}
+            onClick={onLoadMore}
+          >
+            {isLoadingMore ? "Carregando…" : "Ver mais empresas"}
+          </button>
         ) : null}
       </section>
 

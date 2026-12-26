@@ -26,6 +26,11 @@ export interface UseModuleTerritoryFilterOptions {
   searchParamKeys?: string[];
   nearbyEnabled?: boolean;
   includeDescendants?: boolean;
+  /**
+   * false enquanto quem chama ainda resolve o território da página: sem isso,
+   * o fallback consultaria a cidade inteira para descartar em seguida.
+   */
+  enabled?: boolean;
 }
 
 export interface ModuleTerritoryFilterResult {
@@ -115,6 +120,7 @@ export function useModuleTerritoryFilter({
   searchParamKeys = ["location", "bairro"],
   nearbyEnabled = true,
   includeDescendants = true,
+  enabled = true,
 }: UseModuleTerritoryFilterOptions = {}): ModuleTerritoryFilterResult {
   const routeParams = useParams() as Readonly<RouteParams>;
   const [searchParams] = useSearchParams();
@@ -176,7 +182,7 @@ export function useModuleTerritoryFilter({
       if (!effectiveFilterPath) return null;
       return createLocationRepository().findByPath(effectiveFilterPath);
     },
-    enabled: Boolean(effectiveFilterPath) && !hasResolvedRouteLocation,
+    enabled: enabled && Boolean(effectiveFilterPath) && !hasResolvedRouteLocation,
     staleTime: 10 * 60 * 1000,
   });
 
@@ -192,7 +198,7 @@ export function useModuleTerritoryFilter({
   } = useQuery({
     queryKey: ["module-territory-filter", "fallback", fallbackPath],
     queryFn: () => createLocationRepository().findByPath(fallbackPath),
-    enabled: !hasResolvedRouteLocation,
+    enabled: enabled && !hasResolvedRouteLocation,
     staleTime: 30 * 60 * 1000,
   });
 
@@ -334,7 +340,7 @@ export function useModuleTerritoryFilter({
       if (!canonicalSelectedPath) return null;
       return createLocationRepository().findByPath(canonicalSelectedPath);
     },
-    enabled: Boolean(canonicalSelectedPath),
+    enabled: enabled && Boolean(canonicalSelectedPath),
     staleTime: 10 * 60 * 1000,
   });
 
@@ -398,6 +404,7 @@ export function useModuleTerritoryFilter({
       return result.locations.map((location) => location.id);
     },
     enabled:
+      enabled &&
       hasCanonicalLocationId &&
       !isAwaitingCanonicalSelected &&
       !isPublicTerritoryFallbackLocation(normalizedSelected.location),

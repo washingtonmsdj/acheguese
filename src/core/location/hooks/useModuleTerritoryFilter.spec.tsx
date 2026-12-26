@@ -62,6 +62,16 @@ describe("useModuleTerritoryFilter", () => {
     } as never);
   });
 
+  it("desligado não consulta nada (a página ainda resolve o próprio território)", async () => {
+    const { rerender } = renderHook(
+      ({ enabled }) => useModuleTerritoryFilter({ nearbyEnabled: false, enabled }),
+      { wrapper: createWrapper(), initialProps: { enabled: false } },
+    );
+    expect(createLocationRepository).not.toHaveBeenCalled();
+    rerender({ enabled: true });
+    await waitFor(() => expect(createLocationRepository).toHaveBeenCalled());
+  });
+
   it("respeita activeMemberIds quando a rota resolve um grupo territorial", () => {
     const loc1 = "11111111-1111-4111-8111-111111111111";
     const loc2 = "22222222-2222-4222-8222-222222222222";
