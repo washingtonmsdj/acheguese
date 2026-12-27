@@ -117,6 +117,27 @@ describe("bundle budget validator (.mjs e assets)", () => {
     }
   });
 
+  it("reprova chunk comum que arrasta o motor do mapa; import dinamico pode", () => {
+    const dist = makeDist(
+      { ...vendorFiles, "index-abc123.mjs": 4 },
+      '<script type="module" src="/assets/index-abc123.mjs"></script>',
+    );
+    const write = (name: string, code: string) =>
+      writeFileSync(join(dist, "assets", name), code);
+    try {
+      write("loadMapLibreRuntime-a1.js", 'import("./vendor-maplibre-abc123.mjs")');
+      write("MapLibreAdapterRuntime-a1.js", 'import{A}from"./vendor-maplibre-abc123.mjs"');
+      expect(runValidator(dist).status).toBe(0);
+
+      write("supabase-a1.js", 'import"./vendor-maplibre-abc123.mjs";export{}');
+      const result = runValidator(dist);
+      expect(result.status).toBe(1);
+      expect(result.output).toContain("chunk supabase-a1.js arrasta o motor do mapa");
+    } finally {
+      rmSync(dist, { recursive: true, force: true });
+    }
+  });
+
   it("sem index.html reprova com mensagem, sem excecao", () => {
     const dist = makeDist({ ...vendorFiles }, "");
     rmSync(join(dist, "index.html"));

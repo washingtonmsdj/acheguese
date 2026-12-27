@@ -280,15 +280,16 @@ export default function BuscaPage({ embedded = false }: { embedded?: boolean } =
   }, [activeFilter, filters]);
   const initialQuery = searchParams.get("q")?.trim() ?? "";
   const territoryResolution = useResolveTerritoryFromUrl();
-  const moduleTerritory = useModuleTerritoryFilter({
-    nearbyEnabled: false,
-    routeResolved: territoryResolution.resolved,
-    includeDescendants: true,
-  });
   const routeResolvePending =
     Boolean(state && city) &&
     (territoryResolution.status === TERRITORY_RESOLVE_STATUS.IDLE ||
       territoryResolution.status === TERRITORY_RESOLVE_STATUS.LOADING);
+  const moduleTerritory = useModuleTerritoryFilter({
+    nearbyEnabled: false,
+    routeResolved: territoryResolution.resolved,
+    includeDescendants: true,
+    enabled: !routeResolvePending,
+  });
   const searchEnabled = !routeResolvePending && !moduleTerritory.isLoading;
   const territoryFilterKey = JSON.stringify(
     moduleTerritory.territoryFilter ?? null,

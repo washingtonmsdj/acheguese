@@ -252,7 +252,7 @@ test.describe("Conta autenticada — fixture remota determinística", () => {
         page.getByRole("heading", { name: "Minha conta", exact: true }).first(),
       ).toBeVisible({ timeout: 30_000 });
       const visibleNavigation = page.locator(
-        `[data-territory-navigation="${viewport.navigation}"]:visible`,
+        'nav[aria-label="Navegação principal mobile"]:visible',
       );
 
       if (viewport.navigation === "mobile") {
@@ -263,10 +263,8 @@ test.describe("Conta autenticada — fixture remota determinística", () => {
         const accountBox = await accountItem.boundingBox();
         expect(accountBox?.height ?? 0).toBeGreaterThanOrEqual(44);
 
-        const searchLabel = visibleNavigation
-          .locator('[data-bottom-nav-item="busca"] span')
-          .last();
-        const searchFits = await searchLabel.evaluate(
+        const searchItem = visibleNavigation.locator('[data-bottom-nav-item="busca"]');
+        const searchFits = await searchItem.evaluate(
           (element) => element.scrollWidth <= element.clientWidth + 1,
         );
         expect(searchFits).toBe(true);

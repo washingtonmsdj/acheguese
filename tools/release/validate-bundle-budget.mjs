@@ -48,6 +48,13 @@ import zlib from "node:zlib";
 
 const KiB = 1024;
 
+// So o runtime do mapa pode arrastar o MapLibre por import estatico. Medido em
+// 2026-12-27: o Rollup fundiu um chunk vazio com o do cliente do banco e toda
+// pagina passou a baixar ~960 KiB de mapa sem nenhum teto acima reprovar.
+const MAP_ENGINE_CHUNK = "vendor-maplibre";
+const MAP_ENGINE_OWNERS = ["MapLibreAdapterRuntime", "maplibreWorkerRuntime"];
+const STATIC_IMPORT_PATTERN = /(?:from|import)\s*["']\.\/([^"']+)["']/g;
+
 export const BUNDLE_BUDGETS = {
   // Carga inicial da home: entry + modulepreload + stylesheet do index.html.
   initialRawKiB: 600,
@@ -312,6 +319,19 @@ export function validateBundleBudget(distDir = "dist") {
       failures.push(
         `chunk ${chunk.name} ${chunk.gzipKiB.toFixed(1)} KiB gzip acima do teto ${BUNDLE_BUDGETS.maxChunkGzipKiB} KiB`,
       );
+    }
+  }
+
+  for (const chunk of js) {
+    const base = chunk.name.split("/").pop();
+    if ([MAP_ENGINE_CHUNK, ...MAP_ENGINE_OWNERS].some((owner) => base.startsWith(`${owner}-`))) {
+      continue;
+    }
+    const code = fs.readFileSync(path.join(assetsDir, chunk.name), "utf8");
+    for (const [, target] of code.matchAll(STATIC_IMPORT_PATTERN)) {
+      if (target.startsWith(`${MAP_ENGINE_CHUNK}-`)) {
+        failures.push(`chunk ${chunk.name} arrasta o motor do mapa por import estatico`);
+      }
     }
   }
 

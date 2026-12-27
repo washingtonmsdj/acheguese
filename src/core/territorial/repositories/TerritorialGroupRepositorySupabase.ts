@@ -60,10 +60,11 @@ export class TerritorialGroupRepositorySupabase implements ITerritorialGroupRepo
   }
 
   async findWithMembers(groupId: string): Promise<TerritorialGroupWithMembers | null> {
-    const group = await this.findById(groupId);
-    if (!group) return null;
-    const members = await this.listMembers(groupId);
-    return { ...group, members };
+    const [group, members] = await Promise.all([
+      this.findById(groupId),
+      this.listMembers(groupId),
+    ]);
+    return group ? { ...group, members } : null;
   }
 
   async listMembers(groupId: string): Promise<Location[]> {

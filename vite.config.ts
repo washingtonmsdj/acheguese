@@ -145,6 +145,13 @@ function getManualChunk(id: string): string | undefined {
   // plus shared profile/business consumers. Pinning them to separate manual chunks
   // can manufacture cross-chunk TDZ cycles that do not exist in the source graph.
   // Vendors remain explicitly chunked because they are external, stable boundaries.
+  //
+  // Única exceção: o módulo que só importa o CSS do MapLibre fica vazio depois
+  // do build, e o Rollup funde chunk vazio com outro qualquer. Ele caía no chunk
+  // do cliente do banco, e toda página baixava o motor do mapa (~960 KB).
+  if (id.replace(/\\/g, "/").endsWith("/src/core/maps/runtime/maplibreRuntimeCss.ts")) {
+    return "vendor-maplibre";
+  }
   return getVendorChunk(id);
 }
 
