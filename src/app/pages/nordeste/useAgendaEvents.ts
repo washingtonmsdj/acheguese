@@ -1,5 +1,4 @@
 import { useQuery } from "@tanstack/react-query";
-import { eventsReadService } from "@/core/community-events/services/EventReadService";
 import type { PublicEvent } from "@/core/community-events/types";
 import {
   LAUNCH_COMMUNITY_MEMBER_LABELS,
@@ -73,9 +72,15 @@ export function daysUntilEvent(iso: string, now: Date = new Date()): number {
 export function useAgendaEvents() {
   return useQuery({
     queryKey: ["nordeste-agenda-events"],
-    queryFn: async () =>
-      selectAgendaEvents(
+    queryFn: async () => {
+      // Sob demanda: o leitor de eventos traz o cliente do banco e o núcleo da
+      // conta (~800 KB). A página inicial aparece antes e não espera por ele.
+      const { eventsReadService } = await import(
+        "@/core/community-events/services/EventReadService"
+      );
+      return selectAgendaEvents(
         await eventsReadService.getEventsStrict({ upcoming: true }),
-      ),
+      );
+    },
   });
 }

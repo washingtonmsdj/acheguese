@@ -189,6 +189,24 @@ body:has([data-accessibility-entry]) [data-accessibility-fab] {
   display: none;
 }
 
+/* O aviso de cookies fica por cima da tela. Enquanto ele está lá, a página ganha
+ * espaço no fim: o último botão ("Continuar" do cadastro, por exemplo) sempre
+ * pode rolar para fora dele, e o foco do teclado não para atrás. */
+html:has([data-consent-banner]) {
+  scroll-padding-bottom: 16rem;
+}
+body:has([data-consent-banner]):not(:has(.pt-page-map)) {
+  padding-bottom: 16rem;
+}
+@media (min-width: 768px) {
+  html:has([data-consent-banner]) {
+    scroll-padding-bottom: 10rem;
+  }
+  body:has([data-consent-banner]):not(:has(.pt-page-map)) {
+    padding-bottom: 10rem;
+  }
+}
+
 /* Botão flutuante de acessibilidade no celular: desce onde não há barra de
  * abas (telas de conta e portal do território) e sobe quando o aviso de cookies está aberto. */
 @media (max-width: 767px) {

@@ -172,7 +172,7 @@ function businessHeading(page: Page, businessName: string) {
   return page.getByRole("heading", {
     name: businessName,
     exact: true,
-    level: 3,
+    level: 2,
   });
 }
 
