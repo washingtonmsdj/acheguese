@@ -1,0 +1,94 @@
+name: Supabase Edge Functions Deploy
+
+# Publicação manual das funções do servidor que não têm esteira própria.
+# Só entra na lista a função cuja diferença para a versão no ar foi lida e
+# cujas rotinas de banco foram conferidas em produção. Para voltar atrás,
+# informe em source_sha um commit anterior da main.
+on:
+  workflow_dispatch:
+    inputs:
+      function:
+        description: "Função a publicar"
+        required: true
+        type: choice
+        options:
+          - profile-rpc
+      source_sha:
+        description: "Commit da main a publicar (vazio = atual)"
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: supabase-edge-functions-production
+  cancel-in-progress: false
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
+  SUPABASE_CLI_VERSION: "2.115.0"
+  SUPABASE_PROJECT_REF: "xhdowzacfujckjelqhtd"
+
+jobs:
+  deploy-edge-function:
+    name: Exact-main edge function deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      FUNCTION_SLUG: ${{ inputs.function }}
+
+    steps:
+      - name: Require main
+        env:
+          EVENT_REF: ${{ github.ref }}
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = "washingtonmsdj/acheguese"
+          test "$EVENT_REF" = "refs/heads/main"
+
+      - name: Checkout main history
+        uses: actions/checkout@v6
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Select immutable source
+        env:
+          SOURCE_SHA: ${{ inputs.source_sha }}
+        run: |
+          set -euo pipefail
+          sha="${SOURCE_SHA:-$GITHUB_SHA}"
+          [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::source_sha precisa ter 40 caracteres"; exit 1; }
+          git merge-base --is-ancestor "$sha" origin/main
+          git checkout --detach "$sha"
+          test "$(git rev-parse HEAD)" = "$sha"
+          test -f "supabase/functions/$FUNCTION_SLUG/index.ts"
+          echo "Fonte: $sha" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+
+      - name: Deploy and verify
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          set -euo pipefail
+          cli() { npx --yes "supabase@$SUPABASE_CLI_VERSION" "$@"; }
+          remote() {
+            cli functions list --project-ref "$SUPABASE_PROJECT_REF" --output json |
+              jq -ce --arg slug "$FUNCTION_SLUG" '[.[] | select(.slug == $slug)] | if length == 1 then .[0] else error("função ausente ou duplicada") end'
+          }
+          expected=$(awk -v s="[functions.$FUNCTION_SLUG]" '$0==s{on=1;next} /^\[/{on=0} on&&/^verify_jwt/{print $3}' supabase/config.toml)
+          before=$(remote)
+          test -n "$expected"
+          test "$(jq -r .verify_jwt <<<"$before")" = "$expected" || { echo "::error::verify_jwt no ar difere do config.toml"; exit 1; }
+          cli functions deploy "$FUNCTION_SLUG" --project-ref "$SUPABASE_PROJECT_REF" --use-api
+          after=$(remote)
+          test "$(jq -r .status <<<"$after")" = "ACTIVE"
+          test "$(jq -r .verify_jwt <<<"$after")" = "$expected"
+          test "$(jq -r .version <<<"$after")" -gt "$(jq -r .version <<<"$before")"
+          echo "$FUNCTION_SLUG: versão $(jq -r .version <<<"$before") → $(jq -r .version <<<"$after")" | tee -a "$GITHUB_STEP_SUMMARY"

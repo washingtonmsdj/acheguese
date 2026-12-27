@@ -36,7 +36,7 @@
    "runs_on": "ubuntu-latest"
   },
   "dependency-lock-preflight.yml::package-lock-consistency": {
-   "timeout_minutes": null,
+   "timeout_minutes": 10,
    "runs_on": "ubuntu-latest"
   },
   "milestone-zero-branch-hygiene.yml::cleanup": {
@@ -68,23 +68,23 @@
    "runs_on": "ubuntu-latest"
   },
   "security-check.yml::security-validation": {
-   "timeout_minutes": null,
+   "timeout_minutes": 20,
    "runs_on": "ubuntu-latest"
   },
   "security-check.yml::lint-and-typecheck": {
-   "timeout_minutes": null,
+   "timeout_minutes": 30,
    "runs_on": "ubuntu-latest"
   },
   "security-check.yml::release-build-preflight": {
-   "timeout_minutes": null,
+   "timeout_minutes": 30,
    "runs_on": "ubuntu-latest"
   },
   "security-check.yml::maps-architecture-enforcement": {
-   "timeout_minutes": null,
+   "timeout_minutes": 20,
    "runs_on": "ubuntu-latest"
   },
   "security-check.yml::test": {
-   "timeout_minutes": null,
+   "timeout_minutes": 30,
    "runs_on": "ubuntu-latest"
   },
   "security-check.yml::full-suite-diagnostics": {
@@ -92,35 +92,35 @@
    "runs_on": "ubuntu-latest"
   },
   "security-scan.yml::security-scan": {
-   "timeout_minutes": null,
+   "timeout_minutes": 30,
    "runs_on": "ubuntu-latest"
   },
   "ssot-enforcement.yml::ssot-enforcement": {
-   "timeout_minutes": null,
+   "timeout_minutes": 30,
    "runs_on": "ubuntu-latest"
   },
   "ssot-tests.yml::phase-core-gate": {
-   "timeout_minutes": null,
+   "timeout_minutes": 20,
    "runs_on": "ubuntu-latest"
   },
   "ssot-tests.yml::runtime-tests": {
-   "timeout_minutes": null,
+   "timeout_minutes": 30,
    "runs_on": "ubuntu-latest"
   },
   "ssot-tests.yml::e2e-tests": {
-   "timeout_minutes": null,
+   "timeout_minutes": 30,
    "runs_on": "ubuntu-latest"
   },
   "ssot-tests.yml::authenticated_account_e2e": {
-   "timeout_minutes": null,
+   "timeout_minutes": 60,
    "runs_on": "ubuntu-latest"
   },
   "ssot-tests.yml::regression-check": {
-   "timeout_minutes": null,
+   "timeout_minutes": 20,
    "runs_on": "ubuntu-latest"
   },
   "ssot-tests.yml::status-check": {
-   "timeout_minutes": null,
+   "timeout_minutes": 5,
    "runs_on": "ubuntu-latest"
   },
   "supabase-admin-privacy-rpc-deploy.yml::deploy-admin-privacy-rpc": {
@@ -168,6 +168,10 @@
    ]
   },
   "supabase-ci-auth-fixture-session-deploy.yml::deploy-ci-auth-fixture-session": {
+   "timeout_minutes": 20,
+   "runs_on": "ubuntu-latest"
+  },
+  "supabase-edge-functions-deploy.yml::deploy-edge-function": {
    "timeout_minutes": 20,
    "runs_on": "ubuntu-latest"
   },
@@ -267,6 +271,7 @@
   "supabase-auth-url-audit.yml::SUPABASE_ACCESS_TOKEN": "C2a registry-credenciais-onda16 (classe C2)",
   "supabase-auth-url-config.yml::SUPABASE_ACCESS_TOKEN": "C2a registry-credenciais-onda16 (classe C2)",
   "supabase-ci-auth-fixture-session-deploy.yml::SUPABASE_ACCESS_TOKEN": "C2a registry-credenciais-onda16 (classe C2)",
+  "supabase-edge-functions-deploy.yml::SUPABASE_ACCESS_TOKEN": "C2a registry-credenciais-onda16 (classe C2)",
   "supabase-main-db-push.yml::SUPABASE_ACCESS_TOKEN": "C2a registry-credenciais-onda16 (classe C2)",
   "supabase-main-db-push.yml::SUPABASE_DB_PASSWORD": "C2b registry-credenciais-onda16 (classe C2)",
   "supabase-mobility-rpc-deploy.yml::SUPABASE_ACCESS_TOKEN": "C2a registry-credenciais-onda16 (classe C2)",
@@ -341,6 +346,9 @@
    "contents": "read"
   },
   "supabase-ci-auth-fixture-session-deploy.yml": {
+   "contents": "read"
+  },
+  "supabase-edge-functions-deploy.yml": {
    "contents": "read"
   },
   "supabase-main-db-push.yml": {
@@ -556,6 +564,14 @@
    "count": 1,
    "classificacao": "tag-mutavel actions/* (pin SHA na janela; ratchet congela par/contagem)"
   },
+  "supabase-edge-functions-deploy.yml::actions/checkout@v6": {
+   "count": 1,
+   "classificacao": "tag-mutavel actions/* (pin SHA na janela; ratchet congela par/contagem)"
+  },
+  "supabase-edge-functions-deploy.yml::actions/setup-node@v6": {
+   "count": 1,
+   "classificacao": "tag-mutavel actions/* (pin SHA na janela; ratchet congela par/contagem)"
+  },
   "supabase-main-db-push.yml::actions/checkout@v6": {
    "count": 2,
    "classificacao": "tag-mutavel actions/* (pin SHA na janela; ratchet congela par/contagem)"
@@ -685,6 +701,10 @@
   },
   "supabase-ci-auth-fixture-session-deploy.yml": {
    "group": "supabase-ci-auth-fixture-session-production",
+   "cancel": false
+  },
+  "supabase-edge-functions-deploy.yml": {
+   "group": "supabase-edge-functions-production",
    "cancel": false
   },
   "supabase-main-db-push.yml": {
@@ -1279,6 +1299,22 @@
    },
    "workflow_dispatch": {}
   },
+  "supabase-edge-functions-deploy.yml": {
+   "workflow_dispatch": {
+    "inputs": {
+     "function": {
+      "required": true,
+      "default": null,
+      "type": "choice"
+     },
+     "source_sha": {
+      "required": false,
+      "default": null,
+      "type": "string"
+     }
+    }
+   }
+  },
   "supabase-main-db-push.yml": {
    "push": {
     "branches": [
@@ -1780,6 +1816,14 @@
       "if": "always()"
      }
     ]
+   }
+  },
+  "supabase-edge-functions-deploy.yml": {
+   "jobs": {
+    "deploy-edge-function": null
+   },
+   "steps": {
+    "deploy-edge-function": []
    }
   },
   "supabase-main-db-push.yml": {
