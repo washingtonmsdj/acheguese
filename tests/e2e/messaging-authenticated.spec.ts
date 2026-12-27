@@ -164,7 +164,7 @@ test.describe("Mensagens autenticadas — provider Business", () => {
         page.getByRole("heading", { name: "Notificações" }).first(),
       ).toBeVisible({ timeout: 30_000 });
       await expect(
-        page.getByRole("button", { name: "Preferências" }),
+        page.getByRole("link", { name: "Preferências de notificação" }),
       ).toBeVisible();
 
       await expect
