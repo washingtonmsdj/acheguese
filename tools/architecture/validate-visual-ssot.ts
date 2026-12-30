@@ -589,6 +589,8 @@ function main(): void {
   const indexHtml = readRequired('index.html', violations);
   requireIncludes(
     'index.html',
+    // Só compara o texto do index.html do próprio repositório; nada é renderizado.
+    // nosemgrep: javascript.lang.security.audit.unknown-value-with-script-tag.unknown-value-with-script-tag
     indexHtml,
     [
       'class="light" data-theme-storage-key="acheguese-theme"',

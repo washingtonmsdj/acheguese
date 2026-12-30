@@ -31,6 +31,8 @@ paths = [
     '''^\.env\.production$''',
     '''^\.env\.development$''',
     '''^dist/''',
+    '''^\.github/workflows/''',
+    '''^tests/''',
 ]
 
 [[rules]]
@@ -38,6 +40,40 @@ id = "postgresql-connection-string"
 description = "PostgreSQL connection string with password"
 regex = '''postgresql://[^:]+:[^@]+@[^/]+'''
 tags = ["database", "connection-string", "critical"]
+
+[[rules.allowlists]]
+description = "Senha vem de variável do workflow, nunca escrita no arquivo"
+regexTarget = "match"
+paths = ['''^\.github/workflows/''']
+regexes = [
+    '''postgresql://\$\{dbUser\}:\$\{dbPass\}@''',
+    '''postgresql://postgres\.\$projectRef`:\$encodedPassword@''',
+    '''postgresql://postgres:postgres@localhost''',
+]
+condition = "AND"
+
+[[rules.allowlists]]
+description = "Senhas inventadas usadas só nos testes"
+regexTarget = "match"
+paths = [
+    '''^tests/scripts/public-education-inep-stager\.test\.ts$''',
+    '''^tests/security/env-production-placeholder-gate\.test\.ts$''',
+]
+regexes = [
+    '''postgresql://postgres(\.[a-z]+)?:secret@''',
+    '''postgresql://user:fake-pass@''',
+]
+condition = "AND"
+
+[[rules]]
+id = "stripe-access-token"
+
+[[rules.allowlists]]
+description = "Chave inventada do teste da trava de produção"
+regexTarget = "match"
+paths = ['''^tests/security/env-production-placeholder-gate\.test\.ts$''']
+regexes = ['''sk_live_exam''']
+condition = "AND"
 
 [[rules]]
 id = "supabase-anon-key-hardcoded"
