@@ -11,7 +11,7 @@
   fill: color-mix(in srgb, hsl(var(--type, var(--territory-brand))) 78%, hsl(var(--shadow-color)));
 }
 .business-house__tank {
-  fill: hsl(213 100% 65%);
+  fill: hsl(var(--house-tank));
 }
 .business-house__window,
 .business-house__door {
@@ -20,7 +20,7 @@
 }
 .business-house__window[data-lit],
 .business-house[data-complete] .business-house__door {
-  fill: hsl(45 100% 68%);
+  fill: hsl(var(--house-light));
 }
 @media (prefers-reduced-motion: reduce) {
   .business-house__window,

@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
@@ -48,14 +48,22 @@ describe("G6 retired profile favorites", () => {
 
   it("does not recreate retired profile favorite counters or their zero adapter", () => {
     const queries = read("src/core/favorites/services/favorites.queries.ts");
-    const servicesIndex = read("src/core/favorites/services/index.ts");
+    // O barrel services/index.ts foi aposentado (onda 336B): o owner
+    // src/core/favorites/index.ts exporta direto das folhas
+    // favorites.queries/favorites.mutations/BusinessFavoriteStore, sem
+    // passar pelo barrel que o gate de taxonomia proibe importar.
+    const favoritesIndex = read("src/core/favorites/index.ts");
     const profileTypes = read("src/core/profiles/services/ProfileOperationTypes.ts");
     const workspaceTypes = read("src/core/profiles/services/types.ts");
     const workspace = read("src/core/profiles/services/profile.workspace.aggregate.ts");
 
     expect(queries).not.toContain("getFavoriteStats");
-    expect(servicesIndex).not.toContain("getFavoriteStats");
-    expect(servicesIndex).not.toContain("FavoriteStats");
+    expect(
+      existsSync(resolve(ROOT, "src/core/favorites/services/index.ts")),
+    ).toBe(false);
+    expect(favoritesIndex).not.toContain("getFavoriteStats");
+    expect(favoritesIndex).not.toContain("FavoriteStats");
+    expect(favoritesIndex).not.toContain('from "./services"');
     expect(profileTypes).not.toMatch(/\bfavorites:\s*number/);
     expect(workspaceTypes).not.toContain("favoritesGiven");
     expect(workspaceTypes).not.toContain("favoritesReceived");

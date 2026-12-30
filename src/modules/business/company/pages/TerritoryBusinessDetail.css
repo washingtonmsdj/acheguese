@@ -565,8 +565,8 @@ html:not(.light) .bd-page {
   align-items: center;
   justify-content: center;
   gap: 0.375rem;
-  background: hsl(222 28% 8% / 0.6);
-  color: hsl(0 0% 100%);
+  background: hsl(var(--territory-scrim) / 0.6);
+  color: hsl(var(--territory-on-image));
   font-size: 1.125rem;
   font-weight: 600;
 }

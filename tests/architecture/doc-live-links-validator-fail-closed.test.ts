@@ -53,6 +53,8 @@ describe("validate-doc-live-links fail-closed (onda 295B)", () => {
       "./ausente.md",
       "./pagina.md",
       "./imagem.png",
+      // Ancora do proprio documento tambem e capturada/validada.
+      "#ancora",
     ]);
   });
 
@@ -74,8 +76,8 @@ describe("validate-doc-live-links fail-closed (onda 295B)", () => {
         `${index} -> ./nao-existe.md`,
         `${index} -> ./sem-pagina.md`,
         `${index} -> (destino vazio)`,
-        `${index} -> [fantasma] (referencia nao definida)`,
-        `${index} -> [colapsado] (referencia nao definida)`,
+        `${index} -> [fantasma] (referência indefinida)`,
+        `${index} -> [colapsado] (referência indefinida)`,
       ]);
     } finally {
       rmSync(root, { recursive: true, force: true });

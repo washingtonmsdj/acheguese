@@ -41,13 +41,14 @@ const CHECKS = [
     name: 'Credenciais hardcoded',
     severity: 'CRITICO',
     patterns: [
-      /eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/g,
+      /eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}/g,
+      /-----BEGIN (?:[A-Z]+ )?PRIVATE KEY-----\s*[A-Za-z0-9+/=]{40,}/g,
       /sb_secret_[A-Za-z0-9_-]{20,}/g,
       /sk_live_[A-Za-z0-9]+/g,
       /sk_test_[A-Za-z0-9]+/g,
       /whsec_[A-Za-z0-9]+/g,
       /sk-user-[A-Za-z0-9_-]{20,}/g,
-      /["']?(api[_-]?key|apikey|api[_-]?secret)["']?\s*[:=]\s*["'][A-Za-z0-9_-]{20,}["']/gi,
+      /["'`]?(api[_-]?key|apikey|api[_-]?secret)["'`]?\s*[:=]\s*["'`][A-Za-z0-9_-]{20,}["'`]/gi,
     ],
     exclude: [
       '.env.example',
@@ -56,8 +57,6 @@ const CHECKS = [
       '.gitleaks.toml',
       'tools/security/validate-security.mjs',
       'tools/security/sanitize-secrets.ts',
-      'scripts/security/validate-security.mjs',
-      'scripts/sanitize-secrets.ts',
       'docs/',
       '.md',
     ],
@@ -67,53 +66,47 @@ const CHECKS = [
     name: 'CORS permissivo com wildcard',
     severity: 'CRITICO',
     patterns: [
-      /'Access-Control-Allow-Origin':\s*'\*'/g,
-      /"Access-Control-Allow-Origin":\s*"\*"/g,
+      /access-control-allow-origin["'`]?\s*\]?\s*(?::|,|=)\s*(?:["'`]\*["'`]|\*(?=[\s,}\]]|$))/gi,
     ],
-    exclude: [
-      'tools/security/validate-security.mjs',
-      'scripts/security/validate-security.mjs',
-      'docs/',
-      '.md',
-    ],
+    exclude: ['tools/security/validate-security.mjs', 'docs/', '.md'],
   },
   {
     id: 'vite-service-role',
     name: 'Uso de VITE_SUPABASE_SERVICE_ROLE_KEY',
     severity: 'ALTO',
-    patterns: [
-      /process\.env\.VITE_SUPABASE_SERVICE_ROLE_KEY/g,
-      /import\.meta\.env\.VITE_SUPABASE_SERVICE_ROLE_KEY/g,
-    ],
+    patterns: [/\bVITE_SUPABASE_SERVICE_ROLE_KEY\b/g],
     exclude: [
       'docs/',
       '.md',
       'tools/security/validate-security.mjs',
-      'scripts/security/validate-security.mjs',
-      'src/integrations/supabase/supabaseAdmin.ts',
+      'tools/security/service-role-boundary.mjs',
     ],
   },
 ];
 
 const SCAN_PREFIXES = [
   'supabase/functions/',
-  'src/integrations/supabase/',
-  'src/core/admin/',
-  'src/modules/admin/',
-  'scripts/',
+  'src/',
   'tools/',
   'public/',
+  '.github/',
   '.env',
-  'testsprite_tests/',
+  'index.html',
   'vercel.json',
 ];
 
 const SCAN_EXTENSIONS = new Set([
   '.ts',
   '.tsx',
+  '.mts',
+  '.cts',
   '.js',
+  '.jsx',
   '.mjs',
   '.cjs',
+  '.yml',
+  '.yaml',
+  '.toml',
   '.sql',
   '.ps1',
   '.sh',
@@ -165,8 +158,9 @@ function isPlaceholderEnvValue(value) {
 
 function shouldExclude(filePath, excludePatterns) {
   return excludePatterns.some((pattern) => {
-    if (pattern.endsWith('/')) return filePath.includes(pattern);
-    return filePath.endsWith(pattern) || filePath.includes(pattern);
+    if (pattern.endsWith('/')) return filePath.startsWith(pattern);
+    if (pattern.startsWith('.')) return filePath.endsWith(pattern);
+    return filePath === pattern;
   });
 }
 
@@ -175,7 +169,8 @@ function shouldScan(filePath) {
   const hasPrefix = SCAN_PREFIXES.some((prefix) => normalized.startsWith(prefix));
   if (!hasPrefix) return false;
 
-  if (normalized.endsWith('.env')) return true;
+  const base = normalized.split('/').pop();
+  if (base.startsWith('.env')) return true;
   return SCAN_EXTENSIONS.has(extname(normalized));
 }
 
@@ -292,32 +287,38 @@ function validateEnvironment() {
   return issues;
 }
 
-function scanFile(relativePath, check) {
-  if (shouldExclude(relativePath, check.exclude)) {
-    return [];
-  }
-
-  const absolutePath = join(ROOT_DIR, relativePath);
-
-  try {
-    const content = readFileSync(absolutePath, 'utf-8');
-    const issues = [];
-
-    for (const pattern of check.patterns) {
-      const matches = content.match(pattern);
-      if (matches?.length) {
-        issues.push({
-          severity: check.severity,
-          check: check.name,
-          file: relativePath,
-          matches: matches.length,
-        });
-      }
+function scanContent(relativePath, content, check) {
+  if (shouldExclude(relativePath, check.exclude)) return [];
+  const issues = [];
+  for (const pattern of check.patterns) {
+    const matches = content.match(pattern);
+    if (matches?.length) {
+      issues.push({
+        severity: check.severity,
+        check: check.name,
+        file: relativePath,
+        matches: matches.length,
+      });
     }
+  }
+  return issues;
+}
 
-    return issues;
-  } catch {
-    return [];
+function scanFile(relativePath, check) {
+  if (shouldExclude(relativePath, check.exclude)) return [];
+  try {
+    const content = readFileSync(join(ROOT_DIR, relativePath), 'utf-8');
+    return scanContent(relativePath, content, check);
+  } catch (error) {
+    // Erro de leitura nao e arquivo limpo: fail-closed.
+    return [
+      {
+        severity: 'CRITICO',
+        check: 'Arquivo nao auditavel',
+        file: relativePath,
+        message: `Falha ao ler arquivo do scan de seguranca: ${error instanceof Error ? error.message : String(error)}`,
+      },
+    ];
   }
 }
 
@@ -791,4 +792,6 @@ function main() {
   process.exit(0);
 }
 
-main();
+if (process.argv[1] === __filename) main();
+
+export { CHECKS, scanContent, scanFile, shouldExclude, shouldScan };

@@ -21,7 +21,7 @@ import {
   MAP_DEFAULT_CENTER_LNGLAT,
 } from "@/shared/config/mapDefaults";
 import { useRobustGeolocation } from "@/shared/hooks/useRobustGeolocation";
-import { isValidCoordinates } from "@/core/maps/types/core";
+import { isProvenPickerCoordinate } from "./locationPickerCoordinate";
 import type { GeolocationCoords } from "@/shared/hooks/useRobustGeolocation";
 
 interface LocationPickerSheetProps {
@@ -35,23 +35,6 @@ interface LocationPickerSheetProps {
   readOnly?: boolean;
   compact?: boolean;
   initialZoom?: number;
-}
-
-/**
- * Ponto comprovado: par completo, finito, dentro da faixa geográfica e fora
- * do placeholder (0,0). Coordenada parcial/inválida nunca vira pin — o mapa
- * abre na referência do território e confirmar exige ajuste explícito.
- */
-export function isProvenPickerCoordinate(
-  lat?: number | null,
-  lng?: number | null,
-): lat is number {
-  return (
-    lat != null &&
-    lng != null &&
-    isValidCoordinates({ latitude: lat, longitude: lng }) &&
-    !(Math.abs(lat) < 0.000001 && Math.abs(lng) < 0.000001)
-  );
 }
 
 function resolvePickerPosition(

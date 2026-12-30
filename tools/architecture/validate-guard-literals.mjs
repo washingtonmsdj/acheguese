@@ -59,6 +59,19 @@
  * a crescer até o teto antigo sem reprovar (ratchet que não se aperta
  * sozinho é só política escrita).
  *
+ * Argumento não-literal resolvível também entra: identificador de
+ * constante de string, variável de loop/forEach sobre array de literais,
+ * concatenação e template só com constantes expandem para os literais
+ * reais — sem isso, o padrão `for (const banned of [...])` +
+ * `expect(s).not.toContain(banned)` escapava do ratchet e da detecção de
+ * bypass/stale (280 sítios não-literais na base). Não resolvível segue
+ * contado (nonLiteral/dynamic) como triagem declarada. Escopo
+ * inexistente ou vazio, --fail-on com categoria desconhecida (typo) e
+ * baseline com chave desconhecida reprovam com exit 1: gate que não
+ * escaneou nada, ou cuja categoria acionável ganhou teto escondido, não
+ * é verde. expect.soft/poll, comentários na cadeia do expect e arquivos
+ * .mts/.cts/.js/.jsx/.cjs também escaneiam.
+ *
  * Exit: 0 ok · 2 fail-on presente, baseline excedido ou com folga ·
  * 1 erro de uso/IO.
  * Nunca escreve no repo escaneado; só nos arquivos de saída pedidos.
@@ -67,6 +80,10 @@ import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "
 import { join, relative, resolve } from "node:path";
 
 // ---------------------------------------------------------------- args
+const KNOWN_CATEGORIES = new Set([
+  "negative-bypass", "stale-formatting", "negative-hit", "source-missing",
+  "stale-real-or-mapping", "fragile-passing", "unmapped-fragile",
+]);
 function parseArgs(argv) {
   const args = {
     root: process.cwd(),
@@ -100,6 +117,13 @@ function parseArgs(argv) {
     else if (a === "--baseline") args.baseline = resolve(next());
     else if (a === "--help" || a === "-h") args.help = true;
     else throw new Error(`argumento desconhecido: ${a}`);
+  }
+  // Typo em --fail-on não pode virar verde: categoria desconhecida reprova.
+  for (const c of args.failOn) {
+    if (!KNOWN_CATEGORIES.has(c)) throw new Error(`categoria desconhecida em --fail-on: ${c}`);
+  }
+  if (!Number.isInteger(args.top) || args.top <= 0) {
+    throw new Error(`--top deve ser inteiro positivo: ${args.top}`);
   }
   return args;
 }
@@ -892,9 +916,189 @@ function closingParen(src, openIndex) {
   return -1;
 }
 
+// ------------------------------------------- argumento resolvível (loop/const)
+/**
+ * Argumento de toContain que não é literal direto mas resolve estaticamente:
+ * constante de string, variável de `for (const v of [...])` /
+ * `[...].forEach((v) => ...)` sobre array de literais, concatenação e
+ * template só com constantes. Sem expandir, o padrão banned-list escapava
+ * de categoria acionável e do ratchet. Não resolvível (parâmetro, membro,
+ * chamada, elemento dinâmico do array) segue contado como triagem.
+ */
+function skipWsComments(src, i) {
+  for (;;) {
+    while (i < src.length && /\s/.test(src[i])) i++;
+    if (src[i] === "/" && src[i + 1] === "/") {
+      const nl = src.indexOf("\n", i);
+      i = nl === -1 ? src.length : nl + 1;
+      continue;
+    }
+    if (src[i] === "/" && src[i + 1] === "*") {
+      const end = src.indexOf("*/", i + 2);
+      if (end === -1) return src.length;
+      i = end + 2;
+      continue;
+    }
+    return i;
+  }
+}
+
+/** Cadeia `.not/.resolves/.rejects/.toContain(` tolerando comentários. */
+function parseContainChain(src, pos) {
+  let i = skipWsComments(src, pos);
+  let negated = false;
+  for (let seg = 0; seg < 4; seg++) {
+    if (src[i] === "?") i = skipWsComments(src, i + 1);
+    if (src[i] !== ".") return null;
+    i = skipWsComments(src, i + 1);
+    const ident = /^[A-Za-z_$][\w$]*/.exec(src.slice(i, i + 32));
+    if (!ident) return null;
+    const name = ident[0];
+    i = skipWsComments(src, i + name.length);
+    if (name === "not") { negated = true; continue; }
+    if (name === "resolves" || name === "rejects") continue;
+    if (name === "toContain") return src[i] === "(" ? { negated, argOpen: i } : null;
+    return null;
+  }
+  return null;
+}
+
+function closingBracket(src, openIndex) {
+  let depth = 0;
+  for (let i = openIndex; i < src.length; i++) {
+    const ch = src[i];
+    if (["'", '"', "`"].includes(ch)) {
+      const lit = readStringLiteral(src, i);
+      if (lit) { i = lit.end - 1; continue; }
+    }
+    if (ch === "/" && src[i + 1] === "/") { const nl = src.indexOf("\n", i); i = nl === -1 ? src.length : nl; continue; }
+    if (ch === "/" && src[i + 1] === "*") { const end = src.indexOf("*/", i + 2); i = end === -1 ? src.length : end + 1; continue; }
+    if (ch === "[") depth++;
+    else if (ch === "]") { depth--; if (depth === 0) return i; }
+  }
+  return -1;
+}
+
+/** Elementos string de um corpo de array; dinâmicos viram hasDynamic. */
+function parseStringArrayBody(body, stringConsts, before) {
+  const values = [];
+  let hasDynamic = false;
+  for (const el of splitTopLevelArgs(body)) {
+    const v = evalStaticString(el, {}, stringConsts, before);
+    if (v == null) hasDynamic = true;
+    else values.push(v);
+  }
+  return values.length ? { values, hasDynamic } : null;
+}
+
+function collectArrayConstants(src, stringConsts) {
+  const arrays = [];
+  const declRe = /\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*(?::[^=;]+)?=\s*/g;
+  for (const m of src.matchAll(declRe)) {
+    const start = skipWsComments(src, m.index + m[0].length);
+    if (src[start] !== "[") continue;
+    const close = closingBracket(src, start);
+    if (close === -1) continue;
+    const parsed = parseStringArrayBody(src.slice(start + 1, close), stringConsts, m.index);
+    if (parsed) arrays.push({ name: m[1], ...parsed, index: m.index });
+  }
+  return arrays;
+}
+
+function resolveArrayExpr(expr, arrayConsts, stringConsts, before) {
+  const e = (expr ?? "").trim();
+  if (/^[A-Za-z_$][\w$]*$/.test(e)) {
+    const a = [...arrayConsts].reverse().find((x) => x.name === e && x.index < before);
+    return a ? { values: a.values, hasDynamic: a.hasDynamic } : null;
+  }
+  if (e.startsWith("[") && closingBracket(e, 0) === e.length - 1) {
+    return parseStringArrayBody(e.slice(1, -1), stringConsts, before);
+  }
+  return null;
+}
+
+/** Variáveis de loop/forEach sobre array de literais, com extensão do corpo. */
+function collectLoopBindings(src, stringConsts, arrayConsts) {
+  const bindings = [];
+  for (const m of src.matchAll(/\bfor\s+(?:await\s*)?\(/g)) {
+    const open = m.index + m[0].length - 1;
+    const close = closingParen(src, open);
+    if (close === -1) continue;
+    const head = /^\s*(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s+of\s+([\s\S]+)$/
+      .exec(src.slice(open + 1, close));
+    if (!head) continue;
+    const arr = resolveArrayExpr(head[2], arrayConsts, stringConsts, m.index);
+    if (!arr) continue;
+    const bodyStart = skipWsComments(src, close + 1);
+    let end;
+    if (src[bodyStart] === "{") {
+      const brace = closingBrace(src, bodyStart);
+      end = brace === -1 ? src.length : brace;
+    } else {
+      const semi = src.indexOf(";", bodyStart);
+      end = semi === -1 ? src.length : semi;
+    }
+    bindings.push({ name: head[1], ...arr, index: m.index, end });
+  }
+  for (const m of src.matchAll(/\.\s*(?:forEach|map)\s*\(/g)) {
+    const open = m.index + m[0].length - 1;
+    const close = closingParen(src, open);
+    if (close === -1) continue;
+    const inner = src.slice(open + 1, close);
+    const param = /^\s*(?:async\s*)?\(?\s*([A-Za-z_$][\w$]*)\s*(?:,[^)]*)?\)?\s*=>/.exec(inner)
+      ?? /^\s*function\s*\(\s*([A-Za-z_$][\w$]*)/.exec(inner);
+    if (!param) continue;
+    const before = src.slice(0, m.index).trimEnd();
+    let arr = null;
+    if (before.endsWith("]")) {
+      // receptor é array literal: acha o `[` que casa varrendo para trás
+      let depth = 0, openBracket = -1;
+      for (let i = before.length - 1; i >= 0; i--) {
+        if (before[i] === "]") depth++;
+        else if (before[i] === "[") { depth--; if (depth === 0) { openBracket = i; break; } }
+      }
+      if (openBracket !== -1) {
+        arr = parseStringArrayBody(before.slice(openBracket + 1, -1), stringConsts, m.index);
+      }
+    } else {
+      const recv = /([A-Za-z_$][\w$]*)$/.exec(before);
+      if (recv) arr = resolveArrayExpr(recv[1], arrayConsts, stringConsts, m.index);
+    }
+    if (arr) bindings.push({ name: param[1], ...arr, index: m.index, end: close });
+  }
+  bindings.sort((a, b) => a.index - b.index);
+  return bindings;
+}
+
+/**
+ * Literais reais do argumento, ou null se não resolvível (triagem).
+ * Identificador: vale a declaração mais próxima — variável de loop cujo
+ * corpo contém a asserção, ou constante de string anterior.
+ */
+function resolveArgLiterals(a, stringConsts, loopBindings) {
+  if (a.literal != null && !a.dynamic) {
+    return { values: [a.literal], hasDynamic: false, expanded: false };
+  }
+  const expr = (a.argExpr ?? "").trim();
+  if (!expr) return null;
+  if (/^[A-Za-z_$][\w$]*$/.test(expr)) {
+    const loop = [...loopBindings].reverse()
+      .find((x) => x.name === expr && x.index < a.index && a.index < x.end);
+    const konst = [...stringConsts].reverse()
+      .find((x) => x.name === expr && x.index < a.index);
+    if (loop && (!konst || loop.index > konst.index)) {
+      return { values: loop.values, hasDynamic: loop.hasDynamic, expanded: true };
+    }
+    if (konst) return { values: [konst.value], hasDynamic: false, expanded: true };
+    return null;
+  }
+  const value = evalStaticString(expr, {}, stringConsts, a.index);
+  return value == null ? null : { values: [value], hasDynamic: false, expanded: true };
+}
+
 function extractAssertions(src) {
   const out = [];
-  const re = /\bexpect\s*\(/g;
+  const re = /\bexpect(?:\s*\.\s*(?:soft|poll))?\s*\(/g;
   let m;
   while ((m = re.exec(src))) {
     const open = m.index + m[0].length - 1;
@@ -902,11 +1106,15 @@ function extractAssertions(src) {
     if (close === -1) continue;
     // primeiro argumento só: expect(sujeito, mensagem) e vírgula final
     const subjectSrc = splitTopLevelArgs(src.slice(open + 1, close))[0] ?? "";
-    // cadeia imediata após o expect(...): .not.toContain( / .toContain(
-    const chain = /^\s*\.\s*(not\s*\.\s*)?toContain\s*\(\s*/.exec(src.slice(close + 1, close + 80));
+    // cadeia após o expect(...): .not.toContain( tolerando comentários,
+    // optional chain e .resolves/.rejects — comentário não esconde o sítio.
+    const chain = parseContainChain(src, close + 1);
     if (!chain) continue;
-    const negated = Boolean(chain[1]);
-    const argStart = close + 1 + chain[0].length;
+    const negated = chain.negated;
+    const argClose = closingParen(src, chain.argOpen);
+    if (argClose === -1) continue;
+    const argExpr = splitTopLevelArgs(src.slice(chain.argOpen + 1, argClose))[0] ?? "";
+    const argStart = skipWsComments(src, chain.argOpen + 1);
 
     let subjectVar = null;
     let subjectFile = null;
@@ -939,26 +1147,34 @@ function extractAssertions(src) {
     }
 
     const ch = src[argStart];
-    if (!["'", '"', "`"].includes(ch)) {
-      out.push({ index: m.index, negated, subjectVar, subjectFile, subjectSlice, subjectCall, transformed, literal: null, dynamic: false, nonLiteral: true });
-      continue;
+    const lit = ["'", '"', "`"].includes(ch) ? readStringLiteral(src, argStart) : null;
+    // Literal direto só se for o argumento inteiro: `'a' + 'b'` e template
+    // com constante resolvem depois, via argExpr, nunca pela primeira parte.
+    const afterLit = lit ? skipWsComments(src, lit.end) : -1;
+    if (lit && (src[afterLit] === ")" || src[afterLit] === ",")) {
+      out.push({
+        index: m.index, negated, subjectVar, subjectFile, subjectSlice, subjectCall, transformed,
+        literal: lit.value, dynamic: lit.dynamic, nonLiteral: false, argExpr,
+      });
+    } else {
+      out.push({
+        index: m.index, negated, subjectVar, subjectFile, subjectSlice, subjectCall, transformed,
+        literal: null, dynamic: Boolean(lit?.dynamic), nonLiteral: true, argExpr,
+      });
     }
-    const lit = readStringLiteral(src, argStart);
-    if (!lit) continue;
-    out.push({
-      index: m.index, negated, subjectVar, subjectFile, subjectSlice, subjectCall, transformed,
-      literal: lit.value, dynamic: lit.dynamic, nonLiteral: false,
-    });
   }
   return out;
 }
 
 // ------------------------------------------------------- walk
-const TEST_FILE = /\.(?:test|spec)\.(?:tsx?|mjs)$/;
+const TEST_FILE = /\.(?:test|spec)\.(?:tsx?|mts|cts|jsx?|mjs|cjs)$/;
 const CONTRACT_FILE = /contract/i;
 
 function walk(dir, acc = [], contractOnly = false) {
-  if (!existsSync(dir)) return acc;
+  // Escopo inexistente não é verde: diretório renomeado/typo reprova alto.
+  if (!existsSync(dir) || !statSync(dir).isDirectory()) {
+    throw new Error(`diretório de escopo inexistente: ${dir}`);
+  }
   for (const name of readdirSync(dir).sort()) {
     const full = join(dir, name);
     const st = statSync(full);
@@ -998,7 +1214,7 @@ function main() {
   const totals = {
     files: 0, assertions: 0, literal: 0, nonLiteral: 0, dynamic: 0,
     mapped: 0, unmapped: 0, fragileHigh: 0, fragileMedium: 0,
-    sliced: 0, helperSliced: 0, transformedSubject: 0,
+    sliced: 0, helperSliced: 0, transformedSubject: 0, expandedArg: 0,
   };
   const byCategory = {};
 
@@ -1012,9 +1228,23 @@ function main() {
       const src = readFileSync(file, "utf8");
       const assignments = collectAssignments(src);
       const sliceCtx = collectSliceContext(src);
+      const arrayConsts = collectArrayConstants(src, sliceCtx.stringConsts);
+      const loopBindings = collectLoopBindings(src, sliceCtx.stringConsts, arrayConsts);
+      // Expande argumento resolvível (loop/const/concat/template) para os
+      // literais reais; não resolvível segue contado como triagem.
+      const expandedAssertions = [];
+      for (const a of extractAssertions(src)) {
+        const resolved = resolveArgLiterals(a, sliceCtx.stringConsts, loopBindings);
+        if (!resolved) { expandedAssertions.push(a); continue; }
+        if (resolved.hasDynamic) totals.nonLiteral++;
+        if (resolved.expanded) totals.expandedArg += resolved.values.length;
+        for (const value of resolved.values) {
+          expandedAssertions.push({ ...a, literal: value, dynamic: false, nonLiteral: false });
+        }
+      }
       const offs = lineOffsets(src);
       const relTest = relative(args.root, file);
-      for (const a of extractAssertions(src)) {
+      for (const a of expandedAssertions) {
         totals.assertions++;
         if (a.nonLiteral) { totals.nonLiteral++; continue; }
         totals.literal++;
@@ -1145,6 +1375,9 @@ function main() {
   const order = ["negative-bypass", "stale-formatting", "negative-hit", "source-missing", "stale-real-or-mapping", "fragile-passing", "unmapped-fragile"];
   findings.sort((x, y) => order.indexOf(x.category) - order.indexOf(y.category) || x.test.localeCompare(y.test) || x.line - y.line);
 
+  // Escopo vazio (dirs existentes mas sem guard/asserção) não é verde.
+  if (totals.files === 0) throw new Error("escopo vazio: nenhum arquivo de teste escaneado");
+  if (totals.assertions === 0) throw new Error("escopo vazio: nenhuma asserção toContain escaneada");
   const report = { root: args.root, dirs: args.dirs, contractDirs: args.contractDirs, totals, byCategory, findings };
   if (args.json) writeFileSync(args.json, JSON.stringify(report, null, 2) + "\n");
 
@@ -1160,6 +1393,19 @@ function main() {
   const slack = [];
   if (args.baseline) {
     const baseline = JSON.parse(readFileSync(args.baseline, "utf8"));
+    if (!baseline || typeof baseline !== "object" || Array.isArray(baseline)) {
+      throw new Error("baseline inválido: deve ser objeto JSON");
+    }
+    // Chave desconhecida reprova: categoria acionável não ganha teto
+    // escondido no baseline (ex.: negativeBypass) nem typo passa calado.
+    const allowedBaselineKeys = new Set([
+      "fragileHigh", "fragileMedium", "fragilePassing", "unmappedFragile", "note",
+    ]);
+    for (const key of Object.keys(baseline)) {
+      if (!allowedBaselineKeys.has(key)) {
+        throw new Error(`baseline inválido: chave desconhecida ${key}`);
+      }
+    }
     const ceilings = {
       fragileHigh: totals.fragileHigh,
       fragileMedium: totals.fragileMedium,
@@ -1195,7 +1441,7 @@ function renderMd(report, top) {
     "# Scanner de literais frágeis em guards",
     "",
     `- Arquivos de teste: ${t.files}`,
-    `- Asserções toContain: ${t.assertions} (literal ${t.literal}, não-literal ${t.nonLiteral}, template dinâmico ${t.dynamic})`,
+    `- Asserções toContain: ${t.assertions} (literal ${t.literal}, não-literal ${t.nonLiteral}, template dinâmico ${t.dynamic}, expandidos de loop/const/concat ${t.expandedArg ?? 0})`,
     `- Com fonte mapeada: ${t.mapped} · sem mapeamento: ${t.unmapped}`,
     `- Sujeito fatiado avaliado no trecho: ${t.sliced ?? 0} (via helper de trecho: ${t.helperSliced ?? 0}) · sujeito transformado sem mapear: ${t.transformedSubject ?? 0}`,
     `- Literais frágeis: high ${t.fragileHigh} · medium ${t.fragileMedium}`,

@@ -31,7 +31,8 @@ function fixture(files: Record<string, string>): string {
 }
 
 function runValidator(cwd: string) {
-  const result = spawnSync(process.execPath, [VALIDATOR], {
+  // Raiz derivada do script (anti cwd-spoof); fixture entra por arg.
+  const result = spawnSync(process.execPath, [VALIDATOR, cwd], {
     cwd,
     encoding: "utf8",
     timeout: 30_000,
@@ -82,7 +83,7 @@ describe("validate-workflow-local-references fail-closed", () => {
     });
     mkdirSync(join(root, ".github", "workflows"), { recursive: true });
     const { status, output } = runValidator(root);
-    expect(output).toContain("no workflow files");
+    expect(output).toContain("no workflows found");
     expect(status).toBe(1);
   });
 

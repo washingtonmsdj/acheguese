@@ -278,13 +278,13 @@ export default function EditarEmpresaPage() {
   // Erro de validação nunca é silencioso: volta ao passo do primeiro campo
   // inválido (o erro é renderizado junto ao campo) e avisa o gestor.
   const handleInvalidSave = (errors: Record<string, unknown>) => {
-    const stepByField: Record<string, number> = {
-      name: 1, description: 1, category: 1, logo_url: 1,
-      phone: 2, whatsapp: 2, email: 2, address: 2,
-      latitude: 2, longitude: 2, modos_atendimento: 2,
-    };
+    const fieldsByStep: ReadonlyArray<readonly string[]> = [
+      ["name", "description", "category", "logo_url"],
+      ["phone", "whatsapp", "email", "address", "latitude", "longitude", "modos_atendimento"],
+    ];
     const firstField = Object.keys(errors)[0];
-    setCurrentStep(stepByField[firstField] ?? 3);
+    const stepIndex = fieldsByStep.findIndex((fields) => fields.includes(firstField));
+    setCurrentStep(stepIndex === -1 ? 3 : stepIndex + 1);
     toast.error(
       firstField === "latitude" || firstField === "longitude"
         ? "O ponto da empresa no mapa está errado. Ajuste em Localização e salve de novo."
