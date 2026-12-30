@@ -90,8 +90,8 @@ export interface CityMetadata {
   professionals_count: number;
   bus_lines_count: number;
   description?: string;
-  founded_year?: number;
-  area_km2?: number;
+  founded_year?: number | null;
+  area_km2?: number | null;
   updated_at?: string;
   // JSONB fields
   emergency_contacts?: EmergencyContact[];
@@ -305,7 +305,7 @@ export class CityService {
    * Busca metadados de uma cidade por ID
    * ✅ SSOT para city_metadata
    */
-  static async getCityMetadataById(cityId: string): Promise<CityMetadata | null> {
+  static async getCityMetadataById(cityId: string): Promise<CityMetadata> {
     try {
       const supabaseTyped = supabase as unknown as AdminSupabaseClient;
       const { data, error } = await supabaseTyped
@@ -318,6 +318,9 @@ export class CityService {
         logger.error('Error fetching city metadata by ID:', error);
         throw error;
       }
+      // Sem linha nao e registro zerado: o painel admin nao pode
+      // abrir formulario salvavel sobre leitura inexistente.
+      if (!data) throw new Error('Metadados da cidade nao encontrados.');
 
       return data as CityMetadata;
     } catch (err) {
@@ -386,8 +389,10 @@ export class CityService {
         logger.error('Error listing cities:', error);
         throw error;
       }
+      // data nula sem erro nao prova lista vazia.
+      if (!data) throw new Error('Falha ao listar cidades.');
 
-      return data || [];
+      return data;
     } catch (err) {
       trackError(err as Error, {
         component: "CityService",

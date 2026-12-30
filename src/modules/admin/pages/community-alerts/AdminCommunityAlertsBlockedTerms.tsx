@@ -4,6 +4,7 @@ import { Button } from "@/shared/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/shared/components/ui/card";
 import { Input } from "@/shared/components/ui/input";
 import type { BlockedTermItem } from "./AdminCommunityAlerts.types";
+import { adminCommunityAlertsListState } from "./adminCommunityAlertsListState";
 
 interface AdminCommunityAlertsBlockedTermsProps {
   blockedTerms?: BlockedTermItem[];
@@ -28,6 +29,7 @@ export function AdminCommunityAlertsBlockedTerms({
   onRemoveBlockedTerm,
   onToggleBlockedTerm,
 }: AdminCommunityAlertsBlockedTermsProps) {
+  const listState = adminCommunityAlertsListState(blockedTerms);
   return (
     <Card>
       <CardHeader>
@@ -48,14 +50,18 @@ export function AdminCommunityAlertsBlockedTerms({
           />
           <Button
             onClick={onAddBlockedTerm}
-            disabled={isAdding || !newBlockedTerm.trim()}
+            disabled={isAdding || listState === "pending" || !newBlockedTerm.trim()}
           >
             <Plus className="mr-2 h-4 w-4" />
             Adicionar
           </Button>
         </div>
 
-        {blockedTerms && blockedTerms.length > 0 ? (
+        {listState === "pending" ? (
+          <p className="py-8 text-center text-muted-foreground">
+            Carregando termos bloqueados...
+          </p>
+        ) : blockedTerms && blockedTerms.length > 0 ? (
           <div className="space-y-2">
             {blockedTerms.map((term) => (
               <div

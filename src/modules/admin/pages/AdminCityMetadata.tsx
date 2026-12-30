@@ -13,6 +13,7 @@ import { Label } from "@/shared/components/ui/label";
 import { useToast } from "@/shared/components/ui/use-toast";
 import { Loader2, Save, MapPin, Users, Building2, GraduationCap, Wrench, Bus } from "lucide-react";
 import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
+import { parseCityMetadataForm } from "./AdminCityMetadata.model";
 
 function formatCityOption(city: CityMetadata): string {
   return `${city.city} - ${city.state.toUpperCase()}`;
@@ -96,6 +97,23 @@ export default function AdminCityMetadata() {
       const value = formData.get(name);
       return typeof value === "string" ? value : null;
     };
+    // Validação 331A: contagem vazia/fração/negativa, ano futuro ou área
+    // impossível recusam com motivo — nunca zero inventado nem silêncio.
+    const parsed = parseCityMetadataForm({
+      population: raw("population"),
+      districts_count: raw("districts_count"),
+      active_businesses: raw("active_businesses"),
+      schools_count: raw("schools_count"),
+      professionals_count: raw("professionals_count"),
+      bus_lines_count: raw("bus_lines_count"),
+      description: raw("description"),
+      founded_year: raw("founded_year"),
+      area_km2: raw("area_km2"),
+    });
+    if (!parsed.ok) {
+      toast({ title: "Verifique os indicadores", description: parsed.error, variant: "destructive" });
+      return;
+    }
     // Merge parcial: só campo alterado entra; branco preserva o atual.
     const values = buildCityMetadataPatch(cityData, {
       population: raw("population"),

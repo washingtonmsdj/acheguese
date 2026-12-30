@@ -163,6 +163,41 @@ function mapRoleHistory(row: RoleHistoryRow): RoleHistory {
   };
 }
 
+function parseCommandedExpiry(
+  value: string | undefined,
+  field: "expiresAt" | "newExpiresAt",
+): number | null {
+  if (value === undefined) return null;
+  const time = Date.parse(value);
+  if (!Number.isFinite(time)) {
+    throw new Error(`Invalid ${field} for admin role mutation`);
+  }
+  return time;
+}
+
+/**
+ * O ack do broker ecoa a expiracao gravada (`expiresAt`, null = permanente).
+ * Sucesso so com o eco exato do comandado: temporario comandado com ack
+ * permanente (ou vice-versa) e divergencia, nao sucesso — o admin nao pode
+ * sair achando que concedeu prazo quando o role ficou permanente.
+ */
+function assertExpiryAck(
+  ackExpiresAt: string | null | undefined,
+  commandedTime: number | null,
+): void {
+  if (commandedTime === null) {
+    if (ackExpiresAt !== null) {
+      throw new Error("Invalid admin role mutation acknowledgement");
+    }
+    return;
+  }
+  const ackTime =
+    typeof ackExpiresAt === "string" ? Date.parse(ackExpiresAt) : Number.NaN;
+  if (!Number.isFinite(ackTime) || ackTime !== commandedTime) {
+    throw new Error("Invalid admin role mutation acknowledgement");
+  }
+}
+
 async function mutateRole(
   action: AdminRoleMutationAction,
   params: Record<string, unknown>,
@@ -329,12 +364,17 @@ class AdminRolesServiceClass {
     reason?: string;
   }): Promise<boolean> {
     try {
-      await mutateRole("grantRole", {
+      const commandedExpiry = parseCommandedExpiry(params.expiresAt, "expiresAt");
+      const result = await mutateRole("grantRole", {
         userId: params.userId,
         role: params.role,
-        expiresAt: params.expiresAt ?? null,
+        expiresAt:
+          commandedExpiry === null
+            ? null
+            : new Date(commandedExpiry).toISOString(),
         reason: params.reason ?? null,
       });
+      assertExpiryAck(result.expiresAt, commandedExpiry);
       return true;
     } catch (error) {
       logger.error("AdminRolesService.grantRole", error as Error, {
@@ -445,14 +485,19 @@ class AdminRolesServiceClass {
     newExpiresAt: string;
   }): Promise<boolean> {
     try {
+      const commandedExpiry = parseCommandedExpiry(
+        params.newExpiresAt,
+        "newExpiresAt",
+      );
+      if (commandedExpiry === null) {
+        throw new Error("Invalid newExpiresAt for admin role mutation");
+      }
       const result = await mutateRole("renewRole", {
         userId: params.userId,
         role: params.role,
-        newExpiresAt: params.newExpiresAt,
+        newExpiresAt: new Date(commandedExpiry).toISOString(),
       });
-      if (result.expiresAt !== new Date(params.newExpiresAt).toISOString()) {
-        throw new Error("Invalid role renewal expiry acknowledgement");
-      }
+      assertExpiryAck(result.expiresAt, commandedExpiry);
       return true;
     } catch (error) {
       logger.error("AdminRolesService.renewRole", error as Error, {

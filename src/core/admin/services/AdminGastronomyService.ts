@@ -86,8 +86,8 @@ export interface MenuStats {
   totalMenus: number;
   totalItems: number;
   totalCategories: number;
-  avgItemsPerMenu: number;
-  avgPricePerItem: number;
+  avgItemsPerMenu: number | null;
+  avgPricePerItem: number | null;
 }
 
 export interface AdminGastronomyMenuRecord {
@@ -106,7 +106,7 @@ export interface AdminGastronomyItemRecord {
   categoryName: string | null;
   menuName: string | null;
   businessName: string | null;
-  basePrice: number;
+  basePrice: number | null;
   is_available: boolean;
   image_url: string | null;
 }
@@ -124,8 +124,8 @@ export interface GastronomyPromotionOwnershipSummary {
   gastronomyBusinesses: number;
   promotionsTotal: number;
   promotionsActive: number;
-  couponsTotal: number;
-  couponsActive: number;
+  couponsTotal: number | null;
+  couponsActive: number | null;
   menuPromotionsTotal: number;
   menuPromotionsActive: number;
 }
@@ -182,52 +182,99 @@ function normalizeBusinessSummary(
   };
 }
 
+const EXHAUSTIVE_PAGE_SIZE = 1000;
+const IN_CHUNK_SIZE = 200;
+
+// Leitura agregada exaustiva: sem range, o PostgREST corta em 1000 linhas
+// e a metrica vira parcial silenciosa. Erro ou payload nulo nunca viram
+// vazio/zero inventado.
+async function fetchAllRows<TRow>(
+  label: string,
+  makeQuery: () => TableClient<TRow>,
+): Promise<TRow[]> {
+  const rows: TRow[] = [];
+  for (let from = 0; ; from += EXHAUSTIVE_PAGE_SIZE) {
+    const { data, error } = await makeQuery()
+      .order("id", { ascending: true })
+      .range(from, from + EXHAUSTIVE_PAGE_SIZE - 1);
+    if (error) throw error;
+    if (!Array.isArray(data)) throw new Error(`${label}: resposta sem dados.`);
+    rows.push(...data);
+    if (data.length < EXHAUSTIVE_PAGE_SIZE) return rows;
+  }
+}
+
+async function fetchAllRowsByIds<TRow>(
+  label: string,
+  ids: readonly string[],
+  makeQuery: (chunk: string[]) => TableClient<TRow>,
+): Promise<TRow[]> {
+  const rows: TRow[] = [];
+  for (let i = 0; i < ids.length; i += IN_CHUNK_SIZE) {
+    rows.push(...(await fetchAllRows(label, () => makeQuery(ids.slice(i, i + IN_CHUNK_SIZE)))));
+  }
+  return rows;
+}
+
+function requireCount(result: QueryPayload<unknown>, label: string): number {
+  if (result.error) throw result.error;
+  if (typeof result.count !== "number" || !Number.isInteger(result.count) || result.count < 0) {
+    throw new Error(`${label}: contagem ausente na resposta.`);
+  }
+  return result.count;
+}
+
+function requirePagePayload<TRow>(
+  result: QueryPayload<TRow>,
+  label: string,
+): { data: TRow[]; count: number } {
+  const count = requireCount(result, label);
+  if (!Array.isArray(result.data)) throw new Error(`${label}: resposta sem dados.`);
+  return { data: result.data, count };
+}
+
+function validatePageLimit(page: number, limit: number, label: string): void {
+  if (!Number.isInteger(page) || page < 1 || !Number.isInteger(limit) || limit < 1) {
+    throw new Error(`${label}: pagina/limite invalidos.`);
+  }
+}
+
 class AdminGastronomyServiceClass {
   private readonly db = db;
 
   async getStats(): Promise<GastronomyStats> {
     try {
-      const { data: profiles, error } = await this.db
-        .from<GastronomyProfileRow>("gastronomy_profiles")
-        .select("*");
-
-      if (error) throw error;
-
-      const typedProfiles = profiles || [];
-      const businessIds = typedProfiles.map((profile) => profile.business_id);
+      const typedProfiles = await fetchAllRows("AdminGastronomyService.getStats", () =>
+        this.db
+          .from<Pick<GastronomyProfileRow, "id" | "business_id" | "status" | "cuisine_type" | "price_range" | "delivery_enabled">>("gastronomy_profiles")
+          .select("id, business_id, status, cuisine_type, price_range, delivery_enabled"),
+      );
       const categoryCounts = new Map<string, number>();
       const priceRangeCounts = new Map<string, number>();
-
-      const stats: GastronomyStats = {
-        total: typedProfiles.length,
-        active: typedProfiles.filter((profile) => profile.status === "active").length,
-        inactive: typedProfiles.filter((profile) => profile.status !== "active").length,
-        byCategory: {},
-        byPriceRange: {},
-        withDelivery: typedProfiles.filter((profile) => profile.delivery_enabled).length,
-        withMenu: 0,
-      };
 
       typedProfiles.forEach((profile) => {
         const category = profile.cuisine_type || "outros";
         categoryCounts.set(category, (categoryCounts.get(category) || 0) + 1);
-
         const priceRange = profile.price_range || "nao informado";
         priceRangeCounts.set(priceRange, (priceRangeCounts.get(priceRange) || 0) + 1);
       });
 
-      stats.byCategory = Object.fromEntries(categoryCounts.entries());
-      stats.byPriceRange = Object.fromEntries(priceRangeCounts.entries());
+      // withMenu = perfis cujo negocio tem menu (distinto), nao o total de
+      // menus: contar menus podia passar do total de perfis.
+      const menus = await fetchAllRows("AdminGastronomyService.getStats.menus", () =>
+        this.db.from<Pick<MenuRow, "id" | "business_id">>("menus").select("id, business_id"),
+      );
+      const businessIdsWithMenu = new Set(menus.map((menu) => menu.business_id));
 
-      if (businessIds.length > 0) {
-        const { count } = await this.db
-          .from<MenuRow>("menus")
-          .select("id", { count: "exact", head: true })
-          .in("business_id", businessIds);
-        stats.withMenu = count || 0;
-      }
-
-      return stats;
+      return {
+        total: typedProfiles.length,
+        active: typedProfiles.filter((profile) => profile.status === "active").length,
+        inactive: typedProfiles.filter((profile) => profile.status !== "active").length,
+        byCategory: Object.fromEntries(categoryCounts.entries()),
+        byPriceRange: Object.fromEntries(priceRangeCounts.entries()),
+        withDelivery: typedProfiles.filter((profile) => profile.delivery_enabled).length,
+        withMenu: typedProfiles.filter((profile) => businessIdsWithMenu.has(profile.business_id)).length,
+      };
     } catch (error) {
       logger.error("AdminGastronomyService.getStats", error);
       throw error;
@@ -236,27 +283,32 @@ class AdminGastronomyServiceClass {
 
   async getMenuStats(): Promise<MenuStats> {
     try {
-      const [menusResult, categoriesResult, itemsResult] = await Promise.all([
+      const [menusResult, categoriesResult, items] = await Promise.all([
         this.db.from<MenuRow>("menus").select("id", { count: "exact", head: true }),
         this.db.from<MenuCategoryRow>("menu_categories").select("id", { count: "exact", head: true }),
-        this.db.from<Pick<MenuItemRow, "base_price">>("menu_items").select("base_price"),
+        fetchAllRows("AdminGastronomyService.getMenuStats.items", () =>
+          this.db
+            .from<Pick<MenuItemRow, "id" | "base_price">>("menu_items")
+            .select("id, base_price"),
+        ),
       ]);
 
-      const totalMenus = menusResult.count || 0;
-      const totalCategories = categoriesResult.count || 0;
-      const totalItems = itemsResult.data?.length || 0;
+      const totalMenus = requireCount(menusResult, "AdminGastronomyService.getMenuStats.menus");
+      const totalCategories = requireCount(categoriesResult, "AdminGastronomyService.getMenuStats.categories");
+      const totalItems = items.length;
 
-      const prices = (itemsResult.data || [])
-        .map((item: { base_price: number | null }) => parseFareMoney(item.base_price))
+      const prices = items
+        .map((item) => parseFareMoney(item.base_price))
         .filter((price): price is number => price !== null && price > 0);
 
       return {
         totalMenus,
         totalItems,
         totalCategories,
-        avgItemsPerMenu: totalMenus > 0 ? totalItems / totalMenus : 0,
+        // Sem denominador medido, media e null — nunca 0 inventado.
+        avgItemsPerMenu: totalMenus > 0 ? totalItems / totalMenus : null,
         avgPricePerItem:
-          prices.length > 0 ? prices.reduce((sum, price) => sum + price, 0) / prices.length : 0,
+          prices.length > 0 ? prices.reduce((sum, price) => sum + price, 0) / prices.length : null,
       };
     } catch (error) {
       logger.error("AdminGastronomyService.getMenuStats", error);
@@ -275,6 +327,7 @@ class AdminGastronomyServiceClass {
     const { page = 1, limit = 20, search, cuisineType, priceRange, isActive } = params;
 
     try {
+      validatePageLimit(page, limit, "AdminGastronomyService.getAllProfiles");
       let query = this.db
         .from<GastronomyProfileWithBusinessRow>("gastronomy_profiles")
         .select(
@@ -293,14 +346,13 @@ class AdminGastronomyServiceClass {
       if (search) {
         const searchPattern = buildSafeILikePattern(search);
         if (searchPattern) {
-          const businessSearch = await this.db
-            .from<BusinessNameRow>("business_data")
-            .select("id, business_name")
-            .ilike("business_name", searchPattern);
-
-          if (businessSearch.error) throw businessSearch.error;
-
-          const businessIds = (businessSearch.data ?? []).map((business) => business.id);
+          const businesses = await fetchAllRows("AdminGastronomyService.getAllProfiles.search", () =>
+            this.db
+              .from<BusinessNameRow>("business_data")
+              .select("id, business_name")
+              .ilike("business_name", searchPattern),
+          );
+          const businessIds = businesses.map((business) => business.id);
           if (businessIds.length === 0) {
             return { data: [], count: 0, page, limit, totalPages: 0 };
           }
@@ -320,21 +372,21 @@ class AdminGastronomyServiceClass {
 
       const from = (page - 1) * limit;
       const to = from + limit - 1;
-      const { data, error, count } = await query
-        .range(from, to)
-        .order("created_at", { ascending: false });
-
-      if (error) throw error;
+      const result = await query
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: false })
+        .range(from, to);
+      const { data, count } = requirePagePayload(result, "AdminGastronomyService.getAllProfiles");
 
       return {
-        data: (data ?? []).map((profile) => ({
+        data: data.map((profile) => ({
           ...profile,
           business: normalizeBusinessSummary(profile.business),
         })),
-        count: count || 0,
+        count,
         page,
         limit,
-        totalPages: Math.ceil((count || 0) / limit),
+        totalPages: Math.ceil(count / limit),
       };
     } catch (error) {
       logger.error("AdminGastronomyService.getAllProfiles", error);
@@ -388,6 +440,7 @@ class AdminGastronomyServiceClass {
     const { page = 1, limit = 20, search, isActive } = params;
 
     try {
+      validatePageLimit(page, limit, "AdminGastronomyService.getAllMenus");
       let query = this.db.from<MenuRow>("menus").select("*", { count: "exact" });
 
       if (search) {
@@ -398,30 +451,32 @@ class AdminGastronomyServiceClass {
 
       const from = (page - 1) * limit;
       const to = from + limit - 1;
-      const { data: menus, error, count } = await query
-        .range(from, to)
-        .order("created_at", { ascending: false });
-
-      if (error) throw error;
-      if (!menus || menus.length === 0) {
-        return { data: [], count: count || 0, page, limit, totalPages: 0 };
+      const result = await query
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: false })
+        .range(from, to);
+      const { data: menus, count } = requirePagePayload(result, "AdminGastronomyService.getAllMenus");
+      if (menus.length === 0) {
+        return { data: [], count, page, limit, totalPages: Math.ceil(count / limit) };
       }
 
       const menuIds = menus.map((menu) => menu.id);
       const businessIds = [...new Set(menus.map((menu) => menu.business_id))];
 
-      const [categoriesRes, businessesRes] = await Promise.all([
-        this.db
-          .from<Pick<MenuCategoryRow, "id" | "menu_id">>("menu_categories")
-          .select("id, menu_id")
-          .in("menu_id", menuIds),
-        this.db
-          .from<BusinessNameRow>("business_data")
-          .select("id, business_name")
-          .in("id", businessIds),
+      const [categories, businesses] = await Promise.all([
+        fetchAllRowsByIds("AdminGastronomyService.getAllMenus.categories", menuIds, (chunk) =>
+          this.db
+            .from<Pick<MenuCategoryRow, "id" | "menu_id">>("menu_categories")
+            .select("id, menu_id")
+            .in("menu_id", chunk),
+        ),
+        fetchAllRowsByIds("AdminGastronomyService.getAllMenus.businesses", businessIds, (chunk) =>
+          this.db
+            .from<BusinessNameRow>("business_data")
+            .select("id, business_name")
+            .in("id", chunk),
+        ),
       ]);
-
-      const categories = (categoriesRes.data || []) as Array<{ id: string; menu_id: string }>;
       const categoriesByMenu = new Map<string, number>();
       categories.forEach((category) => {
         categoriesByMenu.set(category.menu_id, (categoriesByMenu.get(category.menu_id) || 0) + 1);
@@ -431,11 +486,15 @@ class AdminGastronomyServiceClass {
       const categoryIds = categories.map((category) => category.id);
       let itemRows: Array<{ id: string; category_id: string }> = [];
       if (categoryIds.length > 0) {
-        const menuItemsRes = await this.db
-          .from<Pick<MenuItemRow, "id" | "category_id">>("menu_items")
-          .select("id, category_id")
-          .in("category_id", categoryIds);
-        itemRows = menuItemsRes.data || [];
+        itemRows = await fetchAllRowsByIds(
+          "AdminGastronomyService.getAllMenus.items",
+          categoryIds,
+          (chunk) =>
+            this.db
+              .from<Pick<MenuItemRow, "id" | "category_id">>("menu_items")
+              .select("id, category_id")
+              .in("category_id", chunk),
+        );
       }
 
       const menuByCategory = new Map<string, string>();
@@ -449,7 +508,7 @@ class AdminGastronomyServiceClass {
       });
 
       const businessNameById = new Map(
-        (businessesRes.data || []).map((business) => [business.id, business.business_name]),
+        businesses.map((business) => [business.id, business.business_name]),
       );
 
       const enrichedMenus: AdminGastronomyMenuRecord[] = menus.map((menu) => ({
@@ -464,10 +523,10 @@ class AdminGastronomyServiceClass {
 
       return {
         data: enrichedMenus,
-        count: count || 0,
+        count,
         page,
         limit,
-        totalPages: Math.ceil((count || 0) / limit),
+        totalPages: Math.ceil(count / limit),
       };
     } catch (error) {
       logger.error("AdminGastronomyService.getAllMenus", error);
@@ -485,6 +544,7 @@ class AdminGastronomyServiceClass {
     const { page = 1, limit = 20, search, categoryId, isAvailable } = params;
 
     try {
+      validatePageLimit(page, limit, "AdminGastronomyService.getAllMenuItems");
       let query = this.db
         .from<Pick<MenuItemRow, "id" | "name" | "category_id" | "base_price" | "is_available" | "image_url">>("menu_items")
         .select("id, name, category_id, base_price, is_available, image_url", { count: "exact" });
@@ -498,42 +558,55 @@ class AdminGastronomyServiceClass {
 
       const from = (page - 1) * limit;
       const to = from + limit - 1;
-      const { data: items, error, count } = await query
-        .range(from, to)
-        .order("created_at", { ascending: false });
-
-      if (error) throw error;
-      if (!items || items.length === 0) {
-        return { data: [], count: count || 0, page, limit, totalPages: 0 };
+      const result = await query
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: false })
+        .range(from, to);
+      const { data: items, count } = requirePagePayload(result, "AdminGastronomyService.getAllMenuItems");
+      if (items.length === 0) {
+        return { data: [], count, page, limit, totalPages: Math.ceil(count / limit) };
       }
 
       const categoryIds = [...new Set(items.map((item) => item.category_id))];
-      const categoriesRes = await this.db
-        .from<Pick<MenuCategoryRow, "id" | "name" | "menu_id">>("menu_categories")
-        .select("id, name, menu_id")
-        .in("id", categoryIds);
-      const categories = categoriesRes.data || [];
+      const categories = await fetchAllRowsByIds(
+        "AdminGastronomyService.getAllMenuItems.categories",
+        categoryIds,
+        (chunk) =>
+          this.db
+            .from<Pick<MenuCategoryRow, "id" | "name" | "menu_id">>("menu_categories")
+            .select("id, name, menu_id")
+            .in("id", chunk),
+      );
       const categoryById = new Map<string, { name: string; menu_id: string }>(
         categories.map((category) => [category.id, { name: category.name, menu_id: category.menu_id }]),
       );
 
       const menuIds = [...new Set(categories.map((category) => category.menu_id))];
-      const menusRes = await this.db
-        .from<Pick<MenuRow, "id" | "name" | "business_id">>("menus")
-        .select("id, name, business_id")
-        .in("id", menuIds);
-      const menus = menusRes.data || [];
+      const menus = await fetchAllRowsByIds(
+        "AdminGastronomyService.getAllMenuItems.menus",
+        menuIds,
+        (chunk) =>
+          this.db
+            .from<Pick<MenuRow, "id" | "name" | "business_id">>("menus")
+            .select("id, name, business_id")
+            .in("id", chunk),
+      );
       const menuById = new Map<string, { name: string; business_id: string }>(
         menus.map((menu) => [menu.id, { name: menu.name, business_id: menu.business_id }]),
       );
 
       const businessIds = [...new Set(menus.map((menu) => menu.business_id))];
-      const businessesRes = await this.db
-        .from<BusinessNameRow>("business_data")
-        .select("id, business_name")
-        .in("id", businessIds);
+      const businesses = await fetchAllRowsByIds(
+        "AdminGastronomyService.getAllMenuItems.businesses",
+        businessIds,
+        (chunk) =>
+          this.db
+            .from<BusinessNameRow>("business_data")
+            .select("id, business_name")
+            .in("id", chunk),
+      );
       const businessById = new Map<string, string | null>(
-        (businessesRes.data || []).map((business) => [business.id, business.business_name]),
+        businesses.map((business) => [business.id, business.business_name]),
       );
 
       const enrichedItems: AdminGastronomyItemRecord[] = items.map((item) => {
@@ -547,7 +620,7 @@ class AdminGastronomyServiceClass {
           categoryName: category?.name || null,
           menuName: menu?.name || null,
           businessName,
-          basePrice: item.base_price,
+          basePrice: parseFareMoney(item.base_price),
           is_available: item.is_available,
           image_url: item.image_url,
         };
@@ -555,10 +628,10 @@ class AdminGastronomyServiceClass {
 
       return {
         data: enrichedItems,
-        count: count || 0,
+        count,
         page,
         limit,
-        totalPages: Math.ceil((count || 0) / limit),
+        totalPages: Math.ceil(count / limit),
       };
     } catch (error) {
       logger.error("AdminGastronomyService.getAllMenuItems", error);
@@ -604,25 +677,28 @@ class AdminGastronomyServiceClass {
 
   async getIntegritySummary(): Promise<GastronomyIntegritySummary> {
     try {
-      const [profilesRes, menusRes, categoriesRes, itemsRes] = await Promise.all([
-        this.db
-          .from<Pick<GastronomyProfileRow, "id" | "business_id" | "status">>("gastronomy_profiles")
-          .select("id, business_id, status"),
-        this.db
-          .from<Pick<MenuRow, "id" | "business_id" | "is_active">>("menus")
-          .select("id, business_id, is_active"),
-        this.db
-          .from<Pick<MenuCategoryRow, "id" | "menu_id">>("menu_categories")
-          .select("id, menu_id"),
-        this.db
-          .from<Pick<MenuItemRow, "id" | "category_id" | "base_price" | "image_url">>("menu_items")
-          .select("id, category_id, base_price, image_url"),
+      const [profiles, menus, categories, items] = await Promise.all([
+        fetchAllRows("AdminGastronomyService.getIntegritySummary.profiles", () =>
+          this.db
+            .from<Pick<GastronomyProfileRow, "id" | "business_id" | "status">>("gastronomy_profiles")
+            .select("id, business_id, status"),
+        ),
+        fetchAllRows("AdminGastronomyService.getIntegritySummary.menus", () =>
+          this.db
+            .from<Pick<MenuRow, "id" | "business_id" | "is_active">>("menus")
+            .select("id, business_id, is_active"),
+        ),
+        fetchAllRows("AdminGastronomyService.getIntegritySummary.categories", () =>
+          this.db
+            .from<Pick<MenuCategoryRow, "id" | "menu_id">>("menu_categories")
+            .select("id, menu_id"),
+        ),
+        fetchAllRows("AdminGastronomyService.getIntegritySummary.items", () =>
+          this.db
+            .from<Pick<MenuItemRow, "id" | "category_id" | "base_price" | "image_url">>("menu_items")
+            .select("id, category_id, base_price, image_url"),
+        ),
       ]);
-
-      const profiles = profilesRes.data || [];
-      const menus = menusRes.data || [];
-      const categories = categoriesRes.data || [];
-      const items = itemsRes.data || [];
 
       const menusByBusinessId = new Map<string, number>();
       menus.forEach((menu) => {
@@ -680,57 +756,59 @@ class AdminGastronomyServiceClass {
 
   async getPromotionOwnershipSummary(): Promise<GastronomyPromotionOwnershipSummary> {
     try {
-      const profilesRes = await this.db
-        .from<Pick<GastronomyProfileRow, "business_id">>("gastronomy_profiles")
-        .select("business_id");
-
-      const businessIds = [...new Set((profilesRes.data || []).map((row) => row.business_id))];
+      const profiles = await fetchAllRows(
+        "AdminGastronomyService.getPromotionOwnershipSummary.profiles",
+        () =>
+          this.db
+            .from<Pick<GastronomyProfileRow, "id" | "business_id">>("gastronomy_profiles")
+            .select("id, business_id"),
+      );
+      const businessIds = [...new Set(profiles.map((row) => row.business_id))];
 
       if (businessIds.length === 0) {
         return {
           gastronomyBusinesses: 0,
           promotionsTotal: 0,
           promotionsActive: 0,
-          couponsTotal: 0,
-          couponsActive: 0,
+          // Cupons nao tem vinculo com empresa: nao mensuravel aqui (null),
+          // nunca 0/0 como se tivesse sido medido.
+          couponsTotal: null,
+          couponsActive: null,
           menuPromotionsTotal: 0,
           menuPromotionsActive: 0,
         };
       }
 
-      // coupons nao entra neste resumo: a tabela nao tem nenhuma coluna de
-      // vinculo com empresa (so business_name em texto), entao atribuir
-      // cupons a empresas gastronomicas exigiria inventar esquema. A consulta
-      // anterior filtrava por business_id inexistente, sempre falhava e os
-      // totais ja eram 0 na pratica — agora sao 0 explicitos, sem consulta
-      // quebrada.
-      const [promotionsRes, menuPromotionsRes] = await Promise.all([
-        this.db
-          .from<PromotionSummaryRow>("promotions")
-          .select("id, business_id, is_active, expires_at")
-          .in("business_id", businessIds),
-        this.db
-          .from<
-            Pick<
-              MenuPromotionRow,
-              "id" | "business_id" | "is_active" | "valid_from" | "valid_until"
-            >
-          >("menu_promotions")
-          .select("id, business_id, is_active, valid_from, valid_until")
-          .in("business_id", businessIds),
+      const [promotions, menuPromotions] = await Promise.all([
+        fetchAllRowsByIds(
+          "AdminGastronomyService.getPromotionOwnershipSummary.promotions",
+          businessIds,
+          (chunk) =>
+            this.db
+              .from<PromotionSummaryRow>("promotions")
+              .select("id, business_id, is_active, expires_at")
+              .in("business_id", chunk),
+        ),
+        fetchAllRowsByIds(
+          "AdminGastronomyService.getPromotionOwnershipSummary.menuPromotions",
+          businessIds,
+          (chunk) =>
+            this.db
+              .from<
+                Pick<MenuPromotionRow, "id" | "business_id" | "is_active" | "valid_from" | "valid_until">
+              >("menu_promotions")
+              .select("id, business_id, is_active, valid_from, valid_until")
+              .in("business_id", chunk),
+        ),
       ]);
 
       const nowIso = new Date().toISOString();
-      const promotions = promotionsRes.data || [];
-      const coupons: never[] = [];
-      const menuPromotions = menuPromotionsRes.data || [];
 
       const promotionsActive = promotions.filter(
         (promotion) =>
           promotion.is_active && (!promotion.expires_at || promotion.expires_at > nowIso),
       ).length;
 
-      const couponsActive = 0;
 
       // Ativa de verdade e is_active DENTRO da janela: contar so a
       // flag supercontava expiradas/futuras no resumo admin, enquanto
@@ -747,8 +825,8 @@ class AdminGastronomyServiceClass {
         gastronomyBusinesses: businessIds.length,
         promotionsTotal: promotions.length,
         promotionsActive,
-        couponsTotal: coupons.length,
-        couponsActive,
+        couponsTotal: null,
+        couponsActive: null,
         menuPromotionsTotal: menuPromotions.length,
         menuPromotionsActive,
       };
@@ -769,6 +847,7 @@ class AdminGastronomyServiceClass {
     const { page = 1, limit = 20, search } = params;
 
     try {
+      validatePageLimit(page, limit, "AdminGastronomyService.getBusinessesByNiche");
       let query = this.db
         .from("gastronomy_profiles")
         .select(
@@ -791,14 +870,15 @@ class AdminGastronomyServiceClass {
       if (search) {
         const searchPattern = buildSafeILikePattern(search);
         if (searchPattern) {
-          const businessSearch = await this.db
-            .from<BusinessNameRow>("business_data")
-            .select("id, business_name")
-            .ilike("business_name", searchPattern);
-
-          if (businessSearch.error) throw businessSearch.error;
-
-          const businessIds = (businessSearch.data ?? []).map((business) => business.id);
+          const businesses = await fetchAllRows(
+            "AdminGastronomyService.getBusinessesByNiche.search",
+            () =>
+              this.db
+                .from<BusinessNameRow>("business_data")
+                .select("id, business_name")
+                .ilike("business_name", searchPattern),
+          );
+          const businessIds = businesses.map((business) => business.id);
           if (businessIds.length === 0) {
             return { data: [], count: 0, totalPages: 0 };
           }
@@ -810,13 +890,16 @@ class AdminGastronomyServiceClass {
       const from = (page - 1) * limit;
       const to = from + limit - 1;
 
-      const { data, error, count } = await query
-        .range(from, to)
-        .order("created_at", { ascending: false });
+      const result = await query
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: false })
+        .range(from, to);
+      const { data, count } = requirePagePayload(
+        result as QueryPayload<NicheBusinessRow>,
+        "AdminGastronomyService.getBusinessesByNiche",
+      );
 
-      if (error) throw error;
-
-      const businesses: BusinessWithNiche[] = ((data as NicheBusinessRow[] | null) || []).map((row) => ({
+      const businesses: BusinessWithNiche[] = data.map((row) => ({
         id: row.business_id,
         name: row.business?.business_name || "",
         slug: row.business?.slug || "",
@@ -828,8 +911,8 @@ class AdminGastronomyServiceClass {
 
       return {
         data: businesses,
-        count: count || 0,
-        totalPages: Math.ceil((count || 0) / limit),
+        count,
+        totalPages: Math.ceil(count / limit),
       };
     } catch (error) {
       logger.error("AdminGastronomyService.getBusinessesByNiche", error);
@@ -853,11 +936,18 @@ class AdminGastronomyServiceClass {
       ]);
 
       if (configRes.error) {
-        // Config nao encontrada = nao eh pizzaria ou nao configurada
-        return null;
+        // So "linha nao encontrada" significa nao-pizzaria; outro erro
+        // (rede/RLS) nao pode virar null nem contagens zeradas.
+        if (configRes.error.code === "PGRST116") return null;
+        throw configRes.error;
+      }
+      for (const res of [sizesRes, flavorsRes, edgesRes, doughsRes, businessRes]) {
+        if (res.error) throw res.error;
+        if (!res.data) throw new Error("AdminGastronomyService.getPizzaCatalogSummary: resposta sem dados.");
       }
 
       const config = configRes.data;
+      if (!config) throw new Error("AdminGastronomyService.getPizzaCatalogSummary: resposta sem dados.");
 
       return {
         businessId,
@@ -868,10 +958,10 @@ class AdminGastronomyServiceClass {
           allowThreeFlavors: config.allow_three_flavors,
           allowFourFlavors: config.allow_four_flavors,
         },
-        sizesCount: sizesRes.data?.length || 0,
-        flavorsCount: flavorsRes.data?.length || 0,
-        edgesCount: edgesRes.data?.length || 0,
-        doughsCount: doughsRes.data?.length || 0,
+        sizesCount: (sizesRes.data as unknown[]).length,
+        flavorsCount: (flavorsRes.data as unknown[]).length,
+        edgesCount: (edgesRes.data as unknown[]).length,
+        doughsCount: (doughsRes.data as unknown[]).length,
       };
     } catch (error) {
       logger.error("AdminGastronomyService.getPizzaCatalogSummary", error);

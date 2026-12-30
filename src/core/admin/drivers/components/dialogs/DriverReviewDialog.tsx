@@ -48,7 +48,13 @@ export function DriverReviewDialog({
   const canApprove = licenseState === "valid";
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!next && processing) return;
+        onOpenChange(next);
+      }}
+    >
       <DialogContent className="max-w-2xl">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
@@ -72,6 +78,7 @@ export function DriverReviewDialog({
             <Textarea
               placeholder="Descreva o motivo da rejeição..."
               value={rejectionReason}
+              disabled={processing}
               onChange={(e) => onRejectionReasonChange(e.target.value)}
               className="min-h-[80px]"
             />

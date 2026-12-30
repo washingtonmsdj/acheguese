@@ -12,7 +12,11 @@ export function useFederatedModerationQueue(input: {
   domain?: FederatedModerationDomain;
   pageSize?: number;
 }) {
-  const pageSize = Math.min(Math.max(input.pageSize ?? 20, 1), 50);
+  const requestedPageSize =
+    input.pageSize !== undefined && Number.isFinite(input.pageSize)
+      ? input.pageSize
+      : 20;
+  const pageSize = Math.min(Math.max(Math.trunc(requestedPageSize), 1), 50);
   const query = useInfiniteQuery({
     queryKey: ["federated-moderation-queue", input.state, input.domain, pageSize],
     initialPageParam: null as FederatedModerationCursor | null,

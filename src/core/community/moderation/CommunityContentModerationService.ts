@@ -142,6 +142,10 @@ function boundedInteger(
   return Math.min(Math.max(Math.trunc(value), minimum), maximum);
 }
 
+function isCounter(value: unknown): value is number {
+  return typeof value === "number" && Number.isInteger(value) && value >= 0;
+}
+
 function asReviewResult(
   value: unknown,
   expected: {
@@ -166,7 +170,9 @@ function asReviewResult(
     typeof row.affected_reports !== "number" ||
     !Number.isInteger(row.affected_reports) ||
     row.affected_reports < 0 ||
-    typeof row.already_reviewed !== "boolean"
+    typeof row.already_reviewed !== "boolean" ||
+    // A RPC só devolve zero denúncias afetadas quando já estava revisado.
+    (!row.already_reviewed && row.affected_reports === 0)
   ) {
     throw new Error("Contrato invalido da moderacao comunitaria.");
   }
@@ -178,6 +184,59 @@ function asReviewResult(
     affectedReports: row.affected_reports,
     alreadyReviewed: row.already_reviewed,
   };
+}
+
+function assertPendingPage(
+  data: unknown,
+  count: number | null | undefined,
+  offset: number,
+  pageSize: number,
+  status: string | undefined,
+  priorityOf: (row: Record<string, unknown>) => boolean,
+): Record<string, unknown>[] {
+  // Erro de leitura nao e fila limpa: payload ausente, total nao provado,
+  // pagina maior que o comandado, duplicado ou linha fora do filtro
+  // comandado invalidam a pagina em vez de afirmar total/fim da fila.
+  if (!Array.isArray(data) || !isCounter(count) || data.length > pageSize) {
+    throw new Error("Resposta invalida da fila de moderacao comunitaria.");
+  }
+  if (data.length === 0 && count > offset) {
+    throw new Error("Resposta invalida da fila de moderacao comunitaria.");
+  }
+  if (data.length > 0 && count < offset + data.length) {
+    throw new Error("Resposta invalida da fila de moderacao comunitaria.");
+  }
+  const seen = new Set<string>();
+  for (const row of data as unknown[]) {
+    if (!row || typeof row !== "object" || Array.isArray(row)) {
+      throw new Error("Resposta invalida da fila de moderacao comunitaria.");
+    }
+    const record = row as Record<string, unknown>;
+    if (
+      typeof record.id !== "string" ||
+      !record.id.trim() ||
+      seen.has(record.id) ||
+      typeof record.author_profile_id !== "string" ||
+      !record.author_profile_id.trim() ||
+      typeof record.status !== "string" ||
+      !record.status.trim() ||
+      (status !== undefined && record.status !== status) ||
+      !priorityOf(record)
+    ) {
+      throw new Error("Resposta invalida da fila de moderacao comunitaria.");
+    }
+    seen.add(record.id);
+  }
+  return data as Record<string, unknown>[];
+}
+
+function priorityInRange(
+  value: unknown,
+  priority: "high" | "medium" | "low" | undefined,
+  ranges: Record<"high" | "medium" | "low", (n: number) => boolean>,
+): boolean {
+  if (priority === undefined) return true;
+  return typeof value === "number" && Number.isFinite(value) && ranges[priority](value);
 }
 
 function normalizeStatus(status: unknown): string | undefined {
@@ -275,7 +334,7 @@ class CommunityContentModerationService {
     // Sem linha ou contador inválido não é "fila vazia": inventar 0
     // afirmava ao moderador que não há nada pendente. Contrato quebrado
     // propaga como erro (a tela mostra erro + retry, nunca zero falso).
-    const row = (Array.isArray(data) ? data[0] : null) as
+    const row = (Array.isArray(data) && data.length === 1 ? data[0] : null) as
       | CommunityModerationStatsRow
       | null
       | undefined;
@@ -329,16 +388,15 @@ class CommunityContentModerationService {
     offset: number;
     pageSize: number;
   }): Promise<PendingPage<PendingPost>> {
+    if (!Number.isInteger(offset) || offset < 0) {
+      throw new Error("Fila de moderacao comunitaria com offset invalido.");
+    }
     if (offset > COMMUNITY_RUNTIME_LIMITS.MODERATION_QUEUE_OFFSET_MAX) {
       // Beyond the ceiling is truncation, not an empty queue.
       return { items: [], total: null, truncated: true };
     }
 
-    const boundedOffset = boundedInteger(
-      offset,
-      0,
-      COMMUNITY_RUNTIME_LIMITS.MODERATION_QUEUE_OFFSET_MAX,
-    );
+    const boundedOffset = offset;
     const boundedPageSize = boundedInteger(
       pageSize,
       1,
@@ -361,8 +419,13 @@ class CommunityContentModerationService {
     const { data, error, count } = await request;
     if (error) throw error;
 
-    const rows = (data ?? []) as unknown as PendingPostReportRow[];
-
+    const rows = assertPendingPage(data, count, boundedOffset, boundedPageSize, status, (row) =>
+      priorityInRange(row.priority, filters.priority, {
+        high: (n) => n >= 50,
+        medium: (n) => n >= 20 && n < 50,
+        low: (n) => n < 20,
+      }),
+    ) as unknown as PendingPostReportRow[];
     return {
       items: rows.map(mapPendingPost),
       ...pendingPageMeta({
@@ -383,16 +446,15 @@ class CommunityContentModerationService {
     offset: number;
     pageSize: number;
   }): Promise<PendingPage<PendingComment>> {
+    if (!Number.isInteger(offset) || offset < 0) {
+      throw new Error("Fila de moderacao comunitaria com offset invalido.");
+    }
     if (offset > COMMUNITY_RUNTIME_LIMITS.MODERATION_QUEUE_OFFSET_MAX) {
       // Beyond the ceiling is truncation, not an empty queue.
       return { items: [], total: null, truncated: true };
     }
 
-    const boundedOffset = boundedInteger(
-      offset,
-      0,
-      COMMUNITY_RUNTIME_LIMITS.MODERATION_QUEUE_OFFSET_MAX,
-    );
+    const boundedOffset = offset;
     const boundedPageSize = boundedInteger(
       pageSize,
       1,
@@ -415,8 +477,13 @@ class CommunityContentModerationService {
     const { data, error, count } = await request;
     if (error) throw error;
 
-    const rows = (data ?? []) as unknown as PendingCommentReportRow[];
-
+    const rows = assertPendingPage(data, count, boundedOffset, boundedPageSize, status, (row) =>
+      priorityInRange(row.priority, filters.priority, {
+        high: (n) => n >= 3,
+        medium: (n) => n === 2,
+        low: (n) => n <= 1,
+      }),
+    ) as unknown as PendingCommentReportRow[];
     return {
       items: rows.map(mapPendingComment),
       ...pendingPageMeta({

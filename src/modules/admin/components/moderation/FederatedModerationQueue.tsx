@@ -15,6 +15,7 @@ import {
   type FederatedModerationState,
 } from "@/core/moderation/services/FederatedModerationQueueService";
 import { Button } from "@/shared/components/ui/button";
+import { resolveFederatedModerationQueueState } from "./federatedModerationQueueState";
 import {
   Select,
   SelectContent,
@@ -116,6 +117,12 @@ export function FederatedModerationQueue() {
   const visibleItems = query.items.filter((item) =>
     isFederatedDomainEnabled(item.domain),
   );
+  const viewState = resolveFederatedModerationQueueState({
+    isLoading: query.isLoading,
+    isError: query.isError,
+    hasProvenData: query.data !== undefined,
+    itemCount: visibleItems.length,
+  });
 
   return (
     <section
@@ -191,11 +198,29 @@ export function FederatedModerationQueue() {
         </div>
       </div>
 
-      {query.isLoading ? (
+      {viewState === "stale" ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b bg-destructive/10 px-4 py-2">
+          <p className="text-sm text-destructive">
+            Nao foi possivel atualizar a triagem; mostrando a ultima leitura
+            provada.
+          </p>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => void query.refetch()}
+            disabled={query.isFetching}
+          >
+            Tentar novamente
+          </Button>
+        </div>
+      ) : null}
+
+      {viewState === "loading" ? (
         <p className="p-6 text-center text-sm text-muted-foreground">
           Carregando triagem...
         </p>
-      ) : query.isError ? (
+      ) : viewState === "error" ? (
         <div className="p-6 text-center">
           <p className="text-sm text-destructive">
             Nao foi possivel carregar a triagem federada.

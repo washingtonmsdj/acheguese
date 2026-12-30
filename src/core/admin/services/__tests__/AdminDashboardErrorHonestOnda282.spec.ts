@@ -54,6 +54,7 @@ vi.mock("@/core/profiles/services/ProfileService", () => ({
     getProfilesCreatedAtInPeriod: h.guard("activity", []),
     getRecentProfiles: h.guard("recent", []),
     getAdminProfilesList: h.guard("reputation", []),
+    getVerifiedProfilesCount: h.guard("reputation", 5),
     getProfilesSummary: h.guard("names", []),
   },
 }));
@@ -189,7 +190,8 @@ describe("admin dashboard: erro honesto, nao vazio/zero (onda 282)", () => {
 
     h.fail.current = null;
     const stats = await getReputationStats();
-    expect(stats).not.toHaveProperty("avgPassengerRating");
+    // Sem fonte agregada de rating de passageiro: null honesto, nunca 0.
+    expect(stats.avgPassengerRating).toBeNull();
     expect(stats.totalPassengers).toBe(20);
   });
 });

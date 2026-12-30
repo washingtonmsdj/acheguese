@@ -10,7 +10,7 @@
  * SSOT: ride_requests (ride_mode='motoboy')
  */
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { parseFareMoney } from "@/core/mobility/services/fareMoney";
 import {
   AdminPageHeader,
@@ -55,6 +55,12 @@ import { logger } from "@/shared/utils/logger";
 import { AdminMotoboyOperationsService } from "@/core/admin/services/AdminMotoboyOperationsService";
 import { matchesMotoboyDeliverySearch } from "./AdminMotoboyOperations.search";
 import {
+  DELIVERIES_PAGE_LIMIT,
+  computeOperationalStats,
+  slaMinutes,
+  type OperationalStats,
+} from "./AdminMotoboyOperations.model";
+import {
   Package,
   RefreshCw,
   AlertTriangle,
@@ -84,17 +90,6 @@ interface MotoboyDelivery {
   pickup_location_id: string | null;
   delivery_notes: string | null;
   failed_delivery_reason: string | null;
-}
-
-interface OperationalStats {
-  total: number;
-  pending: number;
-  active: number;
-  completed: number;
-  failed: number;
-  cancelled: number;
-  avgAcceptTimeMinutes: number | null;
-  failureRate: number;
 }
 
 type StatusFilter =
@@ -154,11 +149,8 @@ function sourceTypeBadge(sourceType: string | null) {
   );
 }
 
-function slaMinutes(createdAt: string): number {
-  return Math.floor((Date.now() - new Date(createdAt).getTime()) / 60000);
-}
-
-function slaBadge(minutes: number, status: string) {
+function slaBadge(minutes: number | null, status: string) {
+  if (minutes === null) return null;
   const isTracked = [
     "searching_driver",
     "driver_assigned",
@@ -182,10 +174,20 @@ export default function AdminMotoboyOperations() {
   const { toast } = useToast();
 
   const [deliveries, setDeliveries] = useState<MotoboyDelivery[]>([]);
+  // Janela provada da ultima leitura: hasMore = ha entrega fora dela.
+  const [deliveryWindow, setDeliveryWindow] = useState<{
+    windowLimit: number;
+    hasMore: boolean;
+  } | null>(null);
   const [stats, setStats] = useState<OperationalStats | null>(null);
+  const [statsError, setStatsError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [pageError, setPageError] = useState<string | null>(null);
+  // Fila ja provada por uma leitura: erro de recarga nao a apaga nem
+  // substitui a pagina; so a primeira leitura sem dado vira erro cheio.
+  const [hasLoadedDeliveries, setHasLoadedDeliveries] = useState(false);
+  const loadSeqRef = useRef(0);
 
   // Filtros
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
@@ -197,17 +199,30 @@ export default function AdminMotoboyOperations() {
   const [selectedDeliveryId, setSelectedDeliveryId] = useState<string | null>(null);
   const [cancelReason, setCancelReason] = useState("");
   const [isCancelling, setIsCancelling] = useState(false);
+  const [redispatchingIds, setRedispatchingIds] = useState<ReadonlySet<string>>(
+    () => new Set(),
+  );
 
   // ── Carregar dados ──────────────────────────────────────────────────────────
 
   const loadDeliveries = useCallback(async () => {
+    const seq = ++loadSeqRef.current;
     try {
-      const data = await AdminMotoboyOperationsService.listDeliveries({
+      const result = await AdminMotoboyOperationsService.listDeliveries({
         status: statusFilter,
         sourceType: sourceTypeFilter,
+        limit: DELIVERIES_PAGE_LIMIT,
       });
-      setDeliveries((data as MotoboyDelivery[]) || []);
+      if (seq !== loadSeqRef.current) return; // resposta velha nao sobrescreve filtro novo
+      setDeliveries(result.deliveries as MotoboyDelivery[]);
+      setDeliveryWindow({
+        windowLimit: result.windowLimit,
+        hasMore: result.hasMore,
+      });
+      setHasLoadedDeliveries(true);
+      setPageError(null);
     } catch (error) {
+      if (seq !== loadSeqRef.current) return;
       logger.error("AdminMotoboyOperations.loadDeliveries", error as Error);
       setPageError("Erro ao carregar entregas.");
     }
@@ -216,34 +231,12 @@ export default function AdminMotoboyOperations() {
   const loadStats = useCallback(async () => {
     try {
       const rows = await AdminMotoboyOperationsService.listStatsRows();
-
-      const total = rows.length;
-      const pending = rows.filter((r) =>
-        ["searching_driver", "driver_assigned"].includes(r.status),
-      ).length;
-      const active = rows.filter((r) =>
-        ["driver_accepted", "pickup_confirmed", "in_delivery"].includes(r.status),
-      ).length;
-      const completed = rows.filter((r) => r.status === "completed").length;
-      const failed = rows.filter((r) => r.status === "failed_delivery").length;
-      const cancelled = rows.filter((r) =>
-        ["cancelled_by_passenger", "cancelled_by_driver"].includes(r.status),
-      ).length;
-
-      const failureRate = total > 0 ? Math.round((failed / total) * 100) : 0;
-
-      setStats({
-        total,
-        pending,
-        active,
-        completed,
-        failed,
-        cancelled,
-        avgAcceptTimeMinutes: null, // Calculado via audit quando disponível
-        failureRate,
-      });
+      setStats(computeOperationalStats(rows));
+      setStatsError(null);
     } catch (error) {
       logger.error("AdminMotoboyOperations.loadStats", error as Error);
+      // Erro não apaga a última leitura provada: banner marca stale + retry.
+      setStatsError("Erro ao carregar as estatísticas de entregas.");
     }
   }, []);
 
@@ -280,18 +273,20 @@ export default function AdminMotoboyOperations() {
   // ── Ação: cancelar operacional ──────────────────────────────────────────────
 
   const handleCancelClick = (id: string) => {
+    if (isCancelling || redispatchingIds.has(id)) return;
     setSelectedDeliveryId(id);
     setCancelReason("");
     setCancelDialogOpen(true);
   };
 
   const handleCancelConfirm = async () => {
-    if (!selectedDeliveryId) return;
+    if (!selectedDeliveryId || isCancelling) return;
+    const targetId = selectedDeliveryId;
     setIsCancelling(true);
 
     try {
       await AdminMotoboyOperationsService.cancelOperational(
-        selectedDeliveryId,
+        targetId,
         cancelReason || "Cancelamento operacional pelo admin",
       );
 
@@ -300,28 +295,43 @@ export default function AdminMotoboyOperations() {
         description: "Intervenção registrada com auditoria operacional.",
       });
       await refresh(true);
-    } catch (error) {
-      logger.error("AdminMotoboyOperations.handleCancelConfirm", error as Error);
-      toast({ title: "Erro", description: "Não foi possível cancelar a entrega.", variant: "destructive" });
-    } finally {
-      setIsCancelling(false);
       setCancelDialogOpen(false);
       setSelectedDeliveryId(null);
+    } catch (error) {
+      // Recusa do servidor: dialogo, alvo e motivo ficam para nova
+      // tentativa — fechar aqui apagava a intervencao sem ack.
+      logger.error("AdminMotoboyOperations.handleCancelConfirm", error as Error);
+      toast({ title: "Erro", description: "Não foi possível cancelar a entrega.", variant: "destructive" });
+      // Mantém o diálogo e o motivo: o cancelamento não foi aplicado.
+    } finally {
+      setIsCancelling(false);
     }
   };
 
   // ── Ação: reencaminhar dispatch ─────────────────────────────────────────────
 
   const handleRedispatch = async (deliveryId: string) => {
+    if (redispatchingIds.has(deliveryId)) return; // clique duplo nao reencaminha 2x
+    setRedispatchingIds((prev) => new Set(prev).add(deliveryId));
     try {
       await AdminMotoboyOperationsService.redispatch(deliveryId);
-
-      toast({ title: "Reencaminhado", description: "Entrega voltou para fila de dispatch." });
-      await refresh(true);
     } catch (error) {
       logger.error("AdminMotoboyOperations.handleRedispatch", error as Error);
       toast({ title: "Erro", description: "Não foi possível reencaminhar.", variant: "destructive" });
+      setRedispatchingIds((prev) => {
+        const next = new Set(prev);
+        next.delete(deliveryId);
+        return next;
+      });
+      return;
     }
+    toast({ title: "Reencaminhado", description: "Entrega voltou para fila de dispatch." });
+    setRedispatchingIds((prev) => {
+      const next = new Set(prev);
+      next.delete(deliveryId);
+      return next;
+    });
+    await refresh(true);
   };
 
   // ── Guards ──────────────────────────────────────────────────────────────────
@@ -338,8 +348,8 @@ export default function AdminMotoboyOperations() {
     return <AdminErrorState description="Acesso restrito a administradores." />;
   }
 
-  if (pageError) {
-    return <AdminErrorState description={pageError} />;
+  if (pageError && !hasLoadedDeliveries) {
+    return <AdminErrorState description={pageError} onRetry={() => void refresh()} />;
   }
 
   // ── Render ──────────────────────────────────────────────────────────────────
@@ -363,8 +373,39 @@ export default function AdminMotoboyOperations() {
         }
       />
 
+      {pageError && hasLoadedDeliveries && (
+        <AdminErrorState
+          description={`${pageError} A fila abaixo e a ultima leitura provada.`}
+          onRetry={() => void refresh()}
+        />
+      )}
+      {statsError && (
+        <AdminErrorState
+          description={
+            stats
+              ? `${statsError} Os cartoes abaixo sao da ultima leitura provada.`
+              : statsError
+          }
+          onRetry={() => void refresh()}
+        />
+      )}
+
       {/* Stats */}
-      {stats && (
+      {statsError ? (
+        <AdminErrorState
+          description={statsError}
+          onRetry={() => loadStats()}
+        />
+      ) : !stats ? (
+        <AdminStatsGrid>
+          <AdminStatsCard title="Total" value="" icon={Package} loading />
+          <AdminStatsCard title="Aguardando" value="" icon={Clock} loading />
+          <AdminStatsCard title="Em andamento" value="" icon={RefreshCw} loading />
+          <AdminStatsCard title="Concluídas" value="" icon={CheckCircle2} loading />
+          <AdminStatsCard title="Falhas" value="" icon={XCircle} loading />
+          <AdminStatsCard title="Taxa de falha" value="" icon={AlertTriangle} loading />
+        </AdminStatsGrid>
+      ) : (
         <AdminStatsGrid>
           <AdminStatsCard
             title="Total"
@@ -396,9 +437,20 @@ export default function AdminMotoboyOperations() {
           />
           <AdminStatsCard
             title="Taxa de falha"
-            value={`${stats.failureRate}%`}
+            value={stats.failureRate === null ? "—" : `${stats.failureRate}%`}
+            subtitle={
+              stats.failureRate === null
+                ? "Sem entregas para calcular"
+                : stats.other > 0
+                  ? `${stats.other} em outros estados`
+                  : undefined
+            }
             icon={AlertTriangle}
-            iconColor={stats.failureRate > 10 ? "text-orange-500" : "text-primary"}
+            iconColor={
+              stats.failureRate !== null && stats.failureRate > 10
+                ? "text-orange-500"
+                : "text-primary"
+            }
           />
         </AdminStatsGrid>
       )}
@@ -456,15 +508,45 @@ export default function AdminMotoboyOperations() {
 
       {/* Tabela operacional */}
       <AdminSectionCard
-        title={`Entregas (${filteredDeliveries.length})`}
+        title={
+          deliveryWindow?.hasMore
+            ? `Entregas (${filteredDeliveries.length} nesta janela — há mais)`
+            : `Entregas (${filteredDeliveries.length})`
+        }
         description="Clique em uma ação para intervir operacionalmente"
       >
+        {deliveryWindow?.hasMore && (
+          <div
+            role="alert"
+            className="mb-4 flex items-start gap-2 rounded-md border border-orange-300 bg-orange-50 p-3 text-sm text-orange-900 dark:border-orange-800 dark:bg-orange-950 dark:text-orange-100"
+          >
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+            <span>
+              Janela limitada: mostrando as {deliveryWindow.windowLimit} entregas
+              mais recentes destes filtros; existem entregas mais antigas fora
+              da lista. A busca acima procura só nesta janela — refine status
+              ou origem para alcançar as demais.
+            </span>
+          </div>
+        )}
         {isLoading ? (
           <AdminDataState loading emptyTitle="">
             <></>
           </AdminDataState>
         ) : filteredDeliveries.length === 0 ? (
-          <AdminDataState isEmpty emptyTitle="Nenhuma entrega encontrada" emptyDescription="Nenhuma entrega encontrada com os filtros aplicados.">
+          <AdminDataState
+            isEmpty
+            emptyTitle={
+              searchQuery.trim() && deliveryWindow?.hasMore
+                ? "Nada nesta janela"
+                : "Nenhuma entrega encontrada"
+            }
+            emptyDescription={
+              searchQuery.trim() && deliveryWindow?.hasMore
+                ? `A busca só alcança as ${deliveryWindow.windowLimit} entregas mais recentes destes filtros; a entrega procurada pode estar fora da janela.`
+                : "Nenhuma entrega encontrada com os filtros aplicados."
+            }
+          >
             <></>
           </AdminDataState>
         ) : (
@@ -509,13 +591,21 @@ export default function AdminMotoboyOperations() {
                         ? formatBrl(parseFareMoney(delivery.suggested_price) as number)
                         : "—"}
                     </TableCell>
-                    <TableCell>{slaBadge(sla, delivery.status) ?? <span className="text-xs text-muted-foreground">{sla}min</span>}</TableCell>
+                    <TableCell>
+                      {slaBadge(sla, delivery.status) ??
+                        (sla === null ? (
+                          <span className="text-xs text-muted-foreground">—</span>
+                        ) : (
+                          <span className="text-xs text-muted-foreground">{sla}min</span>
+                        ))}
+                    </TableCell>
                     <TableCell>
                       <div className="flex gap-2">
                         {canCancel && (
                           <Button
                             size="sm"
                             variant="destructive"
+                            disabled={redispatchingIds.has(delivery.id)}
                             onClick={() => handleCancelClick(delivery.id)}
                           >
                             Cancelar
@@ -525,6 +615,7 @@ export default function AdminMotoboyOperations() {
                           <Button
                             size="sm"
                             variant="outline"
+                            disabled={redispatchingIds.has(delivery.id)}
                             onClick={() => handleRedispatch(delivery.id)}
                           >
                             Reencaminhar
@@ -544,7 +635,13 @@ export default function AdminMotoboyOperations() {
       </AdminSectionCard>
 
       {/* Dialog de cancelamento operacional */}
-      <AlertDialog open={cancelDialogOpen} onOpenChange={setCancelDialogOpen}>
+      <AlertDialog
+        open={cancelDialogOpen}
+        onOpenChange={(open) => {
+          if (!open && isCancelling) return; // Esc/X nao fecha em voo
+          setCancelDialogOpen(open);
+        }}
+      >
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Cancelar Entrega (Admin)</AlertDialogTitle>
@@ -556,13 +653,18 @@ export default function AdminMotoboyOperations() {
             <Input
               placeholder="Motivo do cancelamento operacional"
               value={cancelReason}
+              disabled={isCancelling}
               onChange={(e) => setCancelReason(e.target.value)}
             />
           </div>
           <AlertDialogFooter>
             <AlertDialogCancel disabled={isCancelling}>Voltar</AlertDialogCancel>
             <AlertDialogAction
-              onClick={handleCancelConfirm}
+              onClick={(event) => {
+                // Radix fecha no clique sem isto, antes de qualquer ack.
+                event.preventDefault();
+                void handleCancelConfirm();
+              }}
               disabled={isCancelling}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >

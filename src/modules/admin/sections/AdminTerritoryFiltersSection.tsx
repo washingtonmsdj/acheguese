@@ -25,7 +25,18 @@ export function AdminTerritoryFiltersSection({
   filterState,
   onClearFilters,
 }: AdminTerritoryFiltersSectionProps) {
-  const hasActiveFilters = filterState.active !== null || filterState.type !== 'all';
+  const hasSearch = searchQuery.trim().length > 0;
+  const hasActiveFilters =
+    filterState.active !== null || filterState.type !== 'all' || hasSearch;
+
+  // Limpar tem que limpar tudo o que filtra a lista: sem zerar a busca,
+  // o painel seguia filtrado depois do clique, parecendo que nada mudou.
+  const handleClear = () => {
+    onClearFilters();
+    if (searchQuery !== '') {
+      onSearchChange('');
+    }
+  };
 
   return (
     <div className="space-y-4">
@@ -44,13 +55,23 @@ export function AdminTerritoryFiltersSection({
         {hasActiveFilters && (
           <Button
             variant="outline"
-            onClick={onClearFilters}
+            onClick={handleClear}
             className="gap-2"
           >
             Limpar filtro
             {filterState.active === true && (
               <Badge variant="secondary" className="text-xs px-2 py-0.5">
                 Ativos
+              </Badge>
+            )}
+            {filterState.active === false && (
+              <Badge variant="secondary" className="text-xs px-2 py-0.5">
+                Ocultos
+              </Badge>
+            )}
+            {hasSearch && (
+              <Badge variant="secondary" className="text-xs px-2 py-0.5">
+                Busca
               </Badge>
             )}
             {filterState.type === 'locations' && (

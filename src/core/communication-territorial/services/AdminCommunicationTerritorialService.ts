@@ -43,13 +43,51 @@ async function invokeAdminCommunicationRpc<T>(
   });
 }
 
+const EXHAUSTIVE_PAGE_SIZE = 1000;
+
 async function selectRows<TRow>(
   tableName: string,
   options: Parameters<typeof selectLooseRows<Record<string, unknown>>>[1] = {},
 ): Promise<TRow[]> {
-  const { data, error } = await selectLooseRows<Record<string, unknown>>(tableName, options);
-  if (error) throw dbError(error, `Query ${tableName} failed`);
-  return (data ?? []) as TRow[];
+  // Leitura pontual com limit explicito (ex.: 1 linha) nao pagina.
+  if (typeof options?.limit === "number") {
+    const { data, error } = await selectLooseRows<Record<string, unknown>>(
+      tableName,
+      options,
+    );
+    if (error) throw dbError(error, `Query ${tableName} failed`);
+    if (!data) throw new Error(`Query ${tableName} returned no data`);
+    return data as TRow[];
+  }
+
+  // Listagem do painel e exaustiva: sem teto silencioso de 100/200 (nem o
+  // teto de 1000 do PostgREST) escondendo solicitacoes/canais/auditoria.
+  // Ordem estavel com desempate por id; erro ou payload nulo em qualquer
+  // pagina rejeita — nunca vazio inventado nem parcial como real.
+  const requestedOrders = options?.orderBy
+    ? Array.isArray(options.orderBy)
+      ? options.orderBy
+      : [options.orderBy]
+    : [];
+  const orderBy = requestedOrders.some((order) => order.column === "id")
+    ? requestedOrders
+    : [...requestedOrders, { column: "id", ascending: true }];
+
+  const rows: TRow[] = [];
+  for (let from = 0; ; from += EXHAUSTIVE_PAGE_SIZE) {
+    const { data, error } = await selectLooseRows<Record<string, unknown>>(
+      tableName,
+      {
+        ...options,
+        orderBy,
+        range: { from, to: from + EXHAUSTIVE_PAGE_SIZE - 1 },
+      },
+    );
+    if (error) throw dbError(error, `Query ${tableName} failed`);
+    if (!data) throw new Error(`Query ${tableName} returned no data`);
+    rows.push(...(data as TRow[]));
+    if (data.length < EXHAUSTIVE_PAGE_SIZE) return rows;
+  }
 }
 
 export class AdminCommunicationTerritorialService {
@@ -103,7 +141,6 @@ export class AdminCommunicationTerritorialService {
     return selectRows<CommunicationChannelRequest>("communication_channel_requests", {
       filters: [{ op: "eq", column: "status", value: status }],
       orderBy: { column: "created_at", ascending: false },
-      limit: 100,
     });
   }
 
@@ -180,17 +217,20 @@ export class AdminCommunicationTerritorialService {
   static async listChannels(): Promise<CommunicationChannel[]> {
     return selectRows<CommunicationChannel>("communication_channels", {
       orderBy: { column: "created_at", ascending: false },
-      limit: 200,
     });
   }
 
   static async updateChannelStatus(channelId: string, status: ChannelStatus): Promise<void> {
-    const { error } = await updateLooseRows(
+    const { data, error } = await updateLooseRows(
       "communication_channels",
       { status, updated_at: new Date().toISOString() },
       [{ column: "id", value: channelId }],
     );
     if (error) throw dbError(error, "Could not update communication channel status");
+    // 0 linhas afetadas nao e sucesso e nao grava auditoria falsa.
+    if (!data?.length) {
+      throw new Error("Canal de comunicacao nao encontrado para atualizar status.");
+    }
 
     await this.appendAudit({
       channel_id: channelId,
@@ -203,14 +243,12 @@ export class AdminCommunicationTerritorialService {
     return selectRows<CommunicationAuditEntry>("communication_channel_audit", {
       filters: channelId ? [{ op: "eq", column: "channel_id", value: channelId }] : [],
       orderBy: { column: "created_at", ascending: false },
-      limit: 100,
     });
   }
 
   static async listChannelTerritories(channelId: string): Promise<CommunicationChannelTerritory[]> {
     return selectRows<CommunicationChannelTerritory>("communication_channel_territories", {
       filters: [{ op: "eq", column: "channel_id", value: channelId }],
-      limit: 200,
     });
   }
 
@@ -266,12 +304,15 @@ export class AdminCommunicationTerritorialService {
     if (typeof input.can_push === "boolean") patch.can_push = input.can_push;
     if (input.territory_role) patch.territory_role = input.territory_role;
 
-    const { error } = await updateLooseRows(
+    const { data, error } = await updateLooseRows(
       "communication_channel_territories",
       patch,
       [{ column: "id", value: input.territoryId }],
     );
     if (error) throw dbError(error, "Could not update communication territory permissions");
+    if (!data?.length) {
+      throw new Error("Territorio do canal nao encontrado para atualizar permissoes.");
+    }
 
     await this.appendAudit({
       channel_id: input.channelId,

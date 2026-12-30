@@ -69,8 +69,8 @@ describe("AdminMotoboyReadService — payload nulo sem erro (onda 309B)", () => 
 
   it("listDeliveries: [] provado continua []", async () => {
     queue.payloads.push({ data: [], error: null });
-    await expect(AdminMotoboyReadService.listDeliveries({})).resolves.toEqual(
-      [],
+    await expect(AdminMotoboyReadService.listDeliveries({})).resolves.toMatchObject(
+      { deliveries: [], hasMore: false },
     );
   });
 

@@ -82,7 +82,9 @@ interface CommunityIssue {
   id: string;
   author_profile_id: string;
   location_id: string;
-  category: IssueCategory;
+  // Coluna e `string | null`: ausente segue null e valor fora
+  // do contrato segue exato — nunca "outro" inventado (350A).
+  category: string | null;
   status: IssueStatus;
   priority: IssuePriority;
   title: string;
@@ -149,7 +151,7 @@ function mapIssueRow(row: CommunityIssueRow): CommunityIssue {
     id: row.id,
     author_profile_id: row.author_profile_id,
     location_id: row.location_id ?? "",
-    category: (row.category ?? "outro") as IssueCategory,
+    category: row.category ?? null,
     status: row.status as IssueStatus,
     priority: row.priority as IssuePriority,
     title: row.title,
@@ -496,13 +498,18 @@ class AdminCommunityIssuesServiceClass {
     const uniqueIssueIds = [...new Set(issueIds)];
     if (uniqueIssueIds.length === 0) return result;
 
-    // Sem teto silencioso (antes: 100 issues, 2000 denuncias no
-    // total, 100 por issue): lotes de ids, cada um paginado com
-    // range ate esgotar. Erro em qualquer pagina propaga.
-    const ID_BATCH = 100;
+    // Sem teto silencioso: ids em lotes e paginacao com range
+    // (ordem estavel com desempate por id) ate esgotar. Antes,
+    // ids alem de 100, denuncias alem de 2000 no total e alem
+    // da 100a por issue sumiam da fila de moderacao sem aviso.
+    const IDS_PER_QUERY = 50;
     const PAGE = 1000;
-    for (let i = 0; i < uniqueIssueIds.length; i += ID_BATCH) {
-      const batch = uniqueIssueIds.slice(i, i + ID_BATCH);
+    const seenReportIds = new Set<string>();
+
+    for (let start = 0; start < uniqueIssueIds.length; start += IDS_PER_QUERY) {
+      const chunk = uniqueIssueIds.slice(start, start + IDS_PER_QUERY);
+      const chunkIds = new Set(chunk);
+
       for (let from = 0; ; from += PAGE) {
         const { data, error } = await db
           .from<CommunityIssueReportWithRelationsRow>(this.reportsTable)
@@ -514,18 +521,30 @@ class AdminCommunityIssuesServiceClass {
             )
             `,
           )
-          .in("issue_id", batch)
+          .in("issue_id", chunk)
           .order("created_at", { ascending: false })
           .order("id", { ascending: true })
           .range(from, from + PAGE - 1);
+
         if (error) throw error;
-        const pageRows = data ?? [];
-        for (const row of pageRows) {
+        // Payload nulo sem erro nao e "sem denuncias": nao
+        // disfarca leitura malformada de fila limpa.
+        if (!Array.isArray(data)) {
+          throw new Error("community_issue_reports_malformed_payload");
+        }
+
+        for (const row of data) {
+          // Denuncia de outra issue nunca e anexada ao alvo e
+          // duplicada nao conta duas vezes.
+          if (!chunkIds.has(row.issue_id)) continue;
+          if (!row.id || seenReportIds.has(row.id)) continue;
+          seenReportIds.add(row.id);
           const reports = result.get(row.issue_id) ?? [];
           reports.push(mapIssueReportRow(row));
           result.set(row.issue_id, reports);
         }
-        if (pageRows.length < PAGE) break;
+
+        if (data.length < PAGE) break;
       }
     }
 

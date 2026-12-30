@@ -36,18 +36,49 @@ export interface CommunityRpcOperationsSnapshot {
   sloStatuses: CommunityRpcSloStatus[];
 }
 
+function invalid(field: string): Error {
+  return new Error(`Contrato operacional invalido: ${field}.`);
+}
+
 function finiteNumber(value: number | null, field: string): number {
   if (typeof value !== "number" || !Number.isFinite(value)) {
-    throw new Error(`Contrato operacional invalido: ${field}.`);
+    throw invalid(field);
   }
   return value;
 }
 
+/** Contagem de requisicoes: inteiro nao-negativo, nunca fracao/negativo. */
+function requestCount(value: number | null, field: string): number {
+  const count = finiteNumber(value, field);
+  if (!Number.isInteger(count) || count < 0) throw invalid(field);
+  return count;
+}
+
+/** Duracao em ms: finita e nao-negativa. */
+function durationMs(value: number | null, field: string): number {
+  const duration = finiteNumber(value, field);
+  if (duration < 0) throw invalid(field);
+  return duration;
+}
+
+/** Taxa de erro: percentual real, entre 0 e 100. */
+function errorRatePercent(value: number | null, field: string): number {
+  const rate = finiteNumber(value, field);
+  if (rate < 0 || rate > 100) throw invalid(field);
+  return rate;
+}
+
 function requiredText(value: string | null, field: string): string {
   if (typeof value !== "string" || !value.trim()) {
-    throw new Error(`Contrato operacional invalido: ${field}.`);
+    throw invalid(field);
   }
   return value;
+}
+
+/** Payload nulo/nao-lista nao e "nenhuma requisicao": e contrato quebrado. */
+function requiredRows<T>(data: T[] | null, field: string): T[] {
+  if (!Array.isArray(data)) throw invalid(field);
+  return data;
 }
 
 function asSloState(value: string): CommunityRpcSloState {
@@ -57,10 +88,101 @@ function asSloState(value: string): CommunityRpcSloState {
   throw new Error("Contrato operacional invalido: status de SLO.");
 }
 
+function parseMetricRow(row: {
+  action: string | null;
+  bucket_started_at: string | null;
+  total_requests: number | null;
+  successful_requests: number | null;
+  failed_requests: number | null;
+  error_rate_percent: number | null;
+  average_duration_ms: number | null;
+  p50_duration_ms: number | null;
+  p95_duration_ms: number | null;
+  p99_duration_ms: number | null;
+  maximum_duration_ms: number | null;
+}): CommunityRpcMinuteMetric {
+  if (!row || typeof row !== "object") throw invalid("metrics");
+  const bucketStartedAt = requiredText(row.bucket_started_at, "bucket_started_at");
+  if (Number.isNaN(new Date(bucketStartedAt).getTime())) {
+    throw invalid("bucket_started_at");
+  }
+  const totalRequests = requestCount(row.total_requests, "total_requests");
+  const successfulRequests = requestCount(
+    row.successful_requests,
+    "successful_requests",
+  );
+  const failedRequests = requestCount(row.failed_requests, "failed_requests");
+  if (successfulRequests + failedRequests !== totalRequests) {
+    throw invalid("total_requests");
+  }
+  const rate = errorRatePercent(row.error_rate_percent, "error_rate_percent");
+  // A taxa tem de ser a dos proprios contadores (tolerancia de arredondamento
+  // para inteiro); sem requisicoes nao existe taxa alem de 0.
+  const expectedRate =
+    totalRequests === 0 ? 0 : (failedRequests / totalRequests) * 100;
+  if (Math.abs(rate - expectedRate) > 0.51) throw invalid("error_rate_percent");
+
+  const metric: CommunityRpcMinuteMetric = {
+    action: requiredText(row.action, "action"),
+    bucketStartedAt,
+    totalRequests,
+    successfulRequests,
+    failedRequests,
+    errorRatePercent: rate,
+    averageDurationMs: durationMs(row.average_duration_ms, "average_duration_ms"),
+    p50DurationMs: durationMs(row.p50_duration_ms, "p50_duration_ms"),
+    p95DurationMs: durationMs(row.p95_duration_ms, "p95_duration_ms"),
+    p99DurationMs: durationMs(row.p99_duration_ms, "p99_duration_ms"),
+    maximumDurationMs: durationMs(row.maximum_duration_ms, "maximum_duration_ms"),
+  };
+  // Percentis e media nao podem passar do maximo nem se inverter.
+  if (
+    metric.p50DurationMs > metric.p95DurationMs ||
+    metric.p95DurationMs > metric.p99DurationMs ||
+    metric.p99DurationMs > metric.maximumDurationMs ||
+    metric.averageDurationMs > metric.maximumDurationMs
+  ) {
+    throw invalid("duration_percentiles");
+  }
+  return metric;
+}
+
+function parseSloRow(row: {
+  action: string | null;
+  total_requests: number | null;
+  error_rate_percent: number | null;
+  p95_duration_ms: number | null;
+  status: string;
+  reasons: unknown;
+}): CommunityRpcSloStatus {
+  if (!row || typeof row !== "object") throw invalid("slo_statuses");
+  const status = asSloState(row.status);
+  // Motivo nao-lista ou item nao-texto nao vira "sem motivo" em silencio:
+  // um alerta sem explicacao nao pode ser apresentado como completo.
+  if (
+    !Array.isArray(row.reasons) ||
+    row.reasons.some((reason) => typeof reason !== "string" || !reason.trim())
+  ) {
+    throw invalid("reasons");
+  }
+  if (status === "alert" && row.reasons.length === 0) throw invalid("reasons");
+  return {
+    action: requiredText(row.action, "action"),
+    totalRequests: requestCount(row.total_requests, "total_requests"),
+    errorRatePercent: errorRatePercent(row.error_rate_percent, "error_rate_percent"),
+    p95DurationMs: durationMs(row.p95_duration_ms, "p95_duration_ms"),
+    status,
+    reasons: row.reasons as string[],
+  };
+}
+
 class CommunityRpcOperationsServiceClass {
   async getSnapshot(
     windowMinutes: CommunityRpcObservabilityWindow,
   ): Promise<CommunityRpcOperationsSnapshot> {
+    if (!COMMUNITY_RPC_OBSERVABILITY_WINDOWS.includes(windowMinutes)) {
+      throw invalid("window_minutes");
+    }
     const [metricsResult, sloResult] = await Promise.all([
       supabase.rpc("get_community_rpc_operational_metrics", {
         p_since_minutes: windowMinutes,
@@ -73,30 +195,20 @@ class CommunityRpcOperationsServiceClass {
     if (metricsResult.error) throw metricsResult.error;
     if (sloResult.error) throw sloResult.error;
 
-    const metrics = (metricsResult.data ?? []).map((row): CommunityRpcMinuteMetric => ({
-      action: requiredText(row.action, "action"),
-      bucketStartedAt: requiredText(row.bucket_started_at, "bucket_started_at"),
-      totalRequests: finiteNumber(row.total_requests, "total_requests"),
-      successfulRequests: finiteNumber(row.successful_requests, "successful_requests"),
-      failedRequests: finiteNumber(row.failed_requests, "failed_requests"),
-      errorRatePercent: finiteNumber(row.error_rate_percent, "error_rate_percent"),
-      averageDurationMs: finiteNumber(row.average_duration_ms, "average_duration_ms"),
-      p50DurationMs: finiteNumber(row.p50_duration_ms, "p50_duration_ms"),
-      p95DurationMs: finiteNumber(row.p95_duration_ms, "p95_duration_ms"),
-      p99DurationMs: finiteNumber(row.p99_duration_ms, "p99_duration_ms"),
-      maximumDurationMs: finiteNumber(row.maximum_duration_ms, "maximum_duration_ms"),
-    }));
+    const metrics = requiredRows(metricsResult.data, "metrics").map(parseMetricRow);
+    const metricKeys = new Set<string>();
+    for (const metric of metrics) {
+      const key = `${metric.bucketStartedAt}|${metric.action}`;
+      if (metricKeys.has(key)) throw invalid("metrics");
+      metricKeys.add(key);
+    }
 
-    const sloStatuses = (sloResult.data ?? []).map((row): CommunityRpcSloStatus => ({
-      action: requiredText(row.action, "action"),
-      totalRequests: finiteNumber(row.total_requests, "total_requests"),
-      errorRatePercent: finiteNumber(row.error_rate_percent, "error_rate_percent"),
-      p95DurationMs: finiteNumber(row.p95_duration_ms, "p95_duration_ms"),
-      status: asSloState(row.status),
-      reasons: Array.isArray(row.reasons)
-        ? row.reasons.filter((reason): reason is string => typeof reason === "string")
-        : [],
-    }));
+    const sloStatuses = requiredRows(sloResult.data, "slo_statuses").map(parseSloRow);
+    const sloActions = new Set<string>();
+    for (const slo of sloStatuses) {
+      if (sloActions.has(slo.action)) throw invalid("slo_statuses");
+      sloActions.add(slo.action);
+    }
 
     return {
       windowMinutes,

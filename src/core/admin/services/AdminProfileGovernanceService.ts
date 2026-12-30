@@ -44,9 +44,12 @@ import {
   loadUsernameHistoryCountMap,
 } from "./AdminProfileGovernanceInternals";
 import {
+  buildAdminSubscriptionSummary,
+  buildAdminRoleSummaries,
   buildLinkedEntities,
   normalizeText,
   requiredText,
+  resolveProfileActive,
   resolveProfileSuspended,
   resolveProfileVisibility,
   unique,
@@ -88,6 +91,7 @@ class AdminProfileGovernanceService {
 
       let publicProfiles = 0;
       let privateProfiles = 0;
+      let unknownVisibilityProfiles = 0;
       let suspendedProfiles = 0;
       let missingUsername = 0;
       let publicWithoutUsername = 0;
@@ -129,20 +133,22 @@ class AdminProfileGovernanceService {
         });
         const trackedOrigins = countTrackedReputationOrigins(reputationSources);
 
-        if (isPublic) {
+        if (isPublic === true) {
           publicProfiles += 1;
-        } else {
+        } else if (isPublic === false) {
           privateProfiles += 1;
+        } else {
+          unknownVisibilityProfiles += 1;
         }
 
         if (!username) {
           missingUsername += 1;
-          if (isPublic) {
+          if (isPublic === true) {
             publicWithoutUsername += 1;
           }
         }
 
-        if (resolveProfileSuspended(profile)) {
+        if (resolveProfileSuspended(profile) === true) {
           suspendedProfiles += 1;
         }
 
@@ -198,6 +204,7 @@ class AdminProfileGovernanceService {
         totalProfiles: profilesRaw.length,
         publicProfiles,
         privateProfiles,
+        unknownVisibilityProfiles,
         suspendedProfiles,
         missingUsername,
         publicWithoutUsername,
@@ -319,8 +326,8 @@ class AdminProfileGovernanceService {
         primaryResidenceMap,
         family,
       ] = await Promise.all([
-        // ✅ SSOT: Usar profileService.getUserRoles
-        profileService.getUserRoles(userId).then((roles: string[]) => ({ data: roles.map((role: string) => ({ role, is_active: true })), error: null })),
+        // ✅ SSOT: Usar profileService.getUserRoles (nomes dos roles válidos)
+        profileService.getUserRoles(userId).then((roles: string[]) => ({ data: roles, error: null })),
         supabase
           .from("user_subscriptions")
           .select("*")
@@ -374,25 +381,11 @@ class AdminProfileGovernanceService {
         throw professionalResult.error;
       }
       
-      const roles = ((rolesData.data as RawRecord[]) ?? []).map((row) => ({
-        id: typeof row === 'string' ? row : requiredText(row.id, "role"),
-        role: typeof row === 'string' ? row : (normalizeText(row.role) ?? "member"),
-        isActive: typeof row === 'string' ? true : (row.is_active !== false),
-        grantedAt: typeof row === 'string' ? null : normalizeText(row.granted_at),
-        expiresAt: typeof row === 'string' ? null : normalizeText(row.expires_at),
-      }));
+      const roles = buildAdminRoleSummaries(rolesData.data ?? []);
 
-      const subscription = subscriptionResult.data
-        ? {
-            id: subscriptionResult.data.id,
-            planType: normalizeText(subscriptionResult.data.plan_type) ?? "basic",
-            status: normalizeText(subscriptionResult.data.status) ?? "implicit_basic",
-            active: subscriptionResult.data.active !== false,
-            startedAt: subscriptionResult.data.started_at ?? null,
-            expiresAt: subscriptionResult.data.expires_at ?? null,
-            amountCents: Number(subscriptionResult.data.amount_cents ?? 0),
-          }
-        : null;
+      const subscription = buildAdminSubscriptionSummary(
+        subscriptionResult.data as RawRecord | null,
+      );
 
       const linkedEntities = buildLinkedEntities({
         business: businessResult.data as RawRecord | null,
@@ -412,9 +405,9 @@ class AdminProfileGovernanceService {
         id: requiredText(row.id, "sibling"),
         name: normalizeText(row.name) ?? "Perfil sem nome",
         username: normalizeText(row.username),
-        profileType: normalizeText(row.profile_type) ?? "personal",
+        profileType: normalizeText(row.profile_type),
         isPublic: resolveProfileVisibility(row),
-        isActive: row.is_active !== false,
+        isActive: resolveProfileActive(row),
         isSuspended: resolveProfileSuspended(row),
       }));
 

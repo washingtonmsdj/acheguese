@@ -7,17 +7,18 @@ import {
   getAlertReportReasonLabel,
 } from "@/core/community/alerts";
 import type { AlertAdminItem } from "./AdminCommunityAlerts.types";
+import { adminCommunityAlertsListState } from "./adminCommunityAlertsListState";
 
 interface AdminCommunityAlertsReviewListProps {
   reviewAlerts?: AlertAdminItem[];
-  isClearingReview: boolean;
+  isModerationPending: boolean;
   onClearReview: (alertId: string) => void;
   onOpenRemoveDialog: (alert: AlertAdminItem) => void;
 }
 
 export function AdminCommunityAlertsReviewList({
   reviewAlerts,
-  isClearingReview,
+  isModerationPending,
   onClearReview,
   onOpenRemoveDialog,
 }: AdminCommunityAlertsReviewListProps) {
@@ -30,7 +31,11 @@ export function AdminCommunityAlertsReviewList({
         </CardDescription>
       </CardHeader>
       <CardContent>
-        {reviewAlerts && reviewAlerts.length > 0 ? (
+        {adminCommunityAlertsListState(reviewAlerts) === "pending" ? (
+          <p className="py-8 text-center text-muted-foreground">
+            Carregando alertas sob revisao...
+          </p>
+        ) : reviewAlerts && reviewAlerts.length > 0 ? (
           <div className="space-y-4">
             {reviewAlerts.map((alert) => (
               <div key={alert.id} className="rounded-lg border p-4">
@@ -64,7 +69,7 @@ export function AdminCommunityAlertsReviewList({
                       size="sm"
                       variant="outline"
                       onClick={() => onClearReview(alert.id)}
-                      disabled={isClearingReview}
+                      disabled={isModerationPending}
                     >
                       <CheckCircle className="mr-2 h-4 w-4" />
                       Aprovar
@@ -72,6 +77,7 @@ export function AdminCommunityAlertsReviewList({
                     <Button
                       size="sm"
                       variant="destructive"
+                      disabled={isModerationPending}
                       onClick={() => onOpenRemoveDialog(alert)}
                     >
                       <Trash2 className="mr-2 h-4 w-4" />

@@ -23,6 +23,11 @@ import { logger } from "@/shared/utils/logger";
 import { toast } from "sonner";
 import type { PricingRule } from "@/core/pricing/types";
 import { getFriendlyErrorMessage, getErrorDetails } from "@/shared/utils/friendlyError";
+import {
+  buildPricingRulePayload,
+  initialPricingRuleForm,
+  type PricingRuleFormState,
+} from "./PricingRuleDialog.model";
 
 interface PricingRuleDialogProps {
   open: boolean;
@@ -40,26 +45,21 @@ export function PricingRuleDialog({
   const { activeProfile, user } = useSessionContext();
   const [loading, setLoading] = useState(false);
 
-  const [mode, setMode] = useState(rule?.mode || "ride");
-  const [name, setName] = useState(rule?.name || "");
-  const [baseFare, setBaseFare] = useState(rule?.baseFare.toString() || "");
-  const [pricePerKm, setPricePerKm] = useState(rule?.pricePerKm.toString() || "");
-  const [pricePerMinute, setPricePerMinute] = useState(rule?.pricePerMinute.toString() || "");
-  const [minimumFare, setMinimumFare] = useState(rule?.minimumFare.toString() || "");
-  const [maximumFare, setMaximumFare] = useState(rule?.maximumFare?.toString() || "");
-  const [isActive, setIsActive] = useState(rule?.isActive ?? true);
+  const [form, setForm] = useState<PricingRuleFormState>(() =>
+    initialPricingRuleForm(rule),
+  );
+  const { mode, name, baseFare, pricePerKm, pricePerMinute, minimumFare, maximumFare, isActive } = form;
+  const setField = <K extends keyof PricingRuleFormState>(
+    field: K,
+    value: PricingRuleFormState[K],
+  ) => setForm((prev) => ({ ...prev, [field]: value }));
 
+  // Reset a cada abertura: a instância de criação fica montada e reabria
+  // com os valores anteriores; editar parte sempre da regra atual.
   useEffect(() => {
-    if (!rule) return;
-    setMode(rule.mode);
-    setName(rule.name);
-    setBaseFare(rule.baseFare.toString());
-    setPricePerKm(rule.pricePerKm.toString());
-    setPricePerMinute(rule.pricePerMinute.toString());
-    setMinimumFare(rule.minimumFare.toString());
-    setMaximumFare(rule.maximumFare?.toString() || "");
-    setIsActive(rule.isActive);
-  }, [rule]);
+    if (open) setForm(initialPricingRuleForm(rule));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, rule?.id]);
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -72,18 +72,11 @@ export function PricingRuleDialog({
 
     setLoading(true);
     try {
-      const metadata = rule?.metadata ?? { commercial_status: "provisional" };
-      const data = {
-        mode: mode as PricingRule["mode"],
-        name,
-        baseFare: parseFloat(baseFare),
-        pricePerKm: parseFloat(pricePerKm),
-        pricePerMinute: parseFloat(pricePerMinute),
-        minimumFare: parseFloat(minimumFare),
-        maximumFare: maximumFare ? parseFloat(maximumFare) : undefined,
-        isActive,
-        metadata,
-      };
+      const data = buildPricingRulePayload(form, rule);
+      if (!data) {
+        toast.error("Informe o nome da regra");
+        return;
+      }
 
       if (rule) {
         await pricingService.updateRule(rule.id, data, userId);
@@ -134,7 +127,7 @@ export function PricingRuleDialog({
 
           <div className="space-y-2">
             <Label>Modalidade</Label>
-            <Select value={mode} onValueChange={(value) => setMode(value as typeof mode)} disabled={!!rule}>
+            <Select value={mode} onValueChange={(value) => setField("mode", value as typeof mode)} disabled={!!rule}>
               <SelectTrigger>
                 <SelectValue />
               </SelectTrigger>
@@ -151,7 +144,7 @@ export function PricingRuleDialog({
             <Label>Nome da Regra</Label>
             <Input
               value={name}
-              onChange={(event) => setName(event.target.value)}
+              onChange={(event) => setField("name", event.target.value)}
               placeholder="Ex: Corrida Padrao"
               required
             />
@@ -159,32 +152,32 @@ export function PricingRuleDialog({
 
           <div className="space-y-2">
             <Label>Tarifa Base (R$)</Label>
-            <Input type="number" step="0.01" min="0" value={baseFare} onChange={(event) => setBaseFare(event.target.value)} required />
+            <Input type="number" step="0.01" min="0" value={baseFare} onChange={(event) => setField("baseFare", event.target.value)} required />
           </div>
 
           <div className="space-y-2">
             <Label>Preco por Km (R$)</Label>
-            <Input type="number" step="0.01" min="0" value={pricePerKm} onChange={(event) => setPricePerKm(event.target.value)} required />
+            <Input type="number" step="0.01" min="0" value={pricePerKm} onChange={(event) => setField("pricePerKm", event.target.value)} required />
           </div>
 
           <div className="space-y-2">
             <Label>Preco por Minuto (R$)</Label>
-            <Input type="number" step="0.01" min="0" value={pricePerMinute} onChange={(event) => setPricePerMinute(event.target.value)} required />
+            <Input type="number" step="0.01" min="0" value={pricePerMinute} onChange={(event) => setField("pricePerMinute", event.target.value)} required />
           </div>
 
           <div className="space-y-2">
             <Label>Valor Minimo (R$)</Label>
-            <Input type="number" step="0.01" min="0" value={minimumFare} onChange={(event) => setMinimumFare(event.target.value)} required />
+            <Input type="number" step="0.01" min="0" value={minimumFare} onChange={(event) => setField("minimumFare", event.target.value)} required />
           </div>
 
           <div className="space-y-2">
             <Label>Valor Maximo (R$) - Opcional</Label>
-            <Input type="number" step="0.01" min="0" value={maximumFare} onChange={(event) => setMaximumFare(event.target.value)} />
+            <Input type="number" step="0.01" min="0" value={maximumFare} onChange={(event) => setField("maximumFare", event.target.value)} />
           </div>
 
           <div className="flex items-center justify-between">
             <Label>Regra Ativa</Label>
-            <Switch checked={isActive} onCheckedChange={setIsActive} />
+            <Switch checked={isActive} onCheckedChange={(checked) => setField("isActive", checked)} />
           </div>
 
           {isActive && (

@@ -76,8 +76,18 @@ describe("admin privacy request authority", () => {
     expect(broker).toContain("if (items.length === 0 && page > 1)");
     expect(broker).toContain("p_limit: 1");
     expect(broker).toContain("p_offset: 0");
-    expect(page).toContain("if (!listQuery.isFetching && page > totalPages)");
-    expect(page).toContain("setPage(totalPages)");
+    expect(page).toContain("privacyPageClamp({");
+    expect(page).toContain("isFetching: listQuery.isFetching");
+    expect(page).toContain("if (clamped !== null) setPage(clamped)");
+    const readState = read(
+      "src/modules/admin/pages/adminPrivacyRequestsReadState.ts",
+    );
+    expect(readState).toContain(
+      "if (!input.hasData || input.isFetching || input.isError) return null;",
+    );
+    expect(readState).toContain(
+      "return input.page > totalPages ? totalPages : null;",
+    );
   });
 
   it("enforces the request lifecycle atomically", () => {

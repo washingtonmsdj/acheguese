@@ -30,7 +30,12 @@ import {
 } from "@/core/admin/components";
 import { useLocationContext } from "@/core/location";
 import { mobilityRolloutService } from "@/core/mobility/services/runtime";
-import { RolloutSource, RolloutStatus } from "@/core/rollout/types";
+import { RolloutSource } from "@/core/rollout/types";
+import {
+  deriveMobilityControls,
+  summarizeOperationalTables,
+  type MobilityControlsState,
+} from "./AdminOperacoes.model";
 import { AdminAccessDenied } from "@/modules/admin/components/AdminAccessDenied";
 import { AdminPanelGate } from "@/modules/admin/components/AdminPanelGate";
 import { resolveAdminNavPath } from "@/modules/admin/config/adminNavigation.config";
@@ -181,6 +186,10 @@ export default function AdminOperacoes() {
 
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
+  const [mobility, setMobility] = useState<MobilityControlsState>({
+    kind: "unknown",
+    reason: "read-failed",
+  });
   const [moduleEnabled, setModuleEnabled] = useState(false);
   const [motoboyEnabled, setMotoboyEnabled] = useState(false);
   const [source, setSource] = useState<RolloutSource | null>(null);
@@ -197,18 +206,8 @@ export default function AdminOperacoes() {
     activeLocationId,
   );
 
-  const requiredTables = useMemo(
-    () => tableResults.filter((item) => item.required),
-    [tableResults],
-  );
-
-  const missingRequiredTables = useMemo(
-    () => requiredTables.filter((item) => item.state !== "ok"),
-    [requiredTables],
-  );
-
-  const optionalTables = useMemo(
-    () => tableResults.filter((item) => !item.required),
+  const tablesSummary = useMemo(
+    () => summarizeOperationalTables(tableResults, VISIBLE_CHECK_TABLES),
     [tableResults],
   );
 
@@ -223,35 +222,52 @@ export default function AdminOperacoes() {
       setMotoboyEnabled(false);
       setSource(null);
       setLoadedControls(null);
+      setMobility({ kind: "unknown", reason: "no-location" });
       return;
     }
 
     // Toggle exibe a INTENCAO configurada; o efetivo exige tambem
     // mobilidade ativa (status exibido ao lado, D24).
     let rollout;
-    let motoboy: boolean;
     try {
-      [rollout, motoboy] = await Promise.all([
-        mobilityRolloutService.getMobilityRolloutForLocation(activeLocationId),
-        mobilityRolloutService.isMotoboyConfiguredEnabled(activeLocationId),
-      ]);
+      rollout =
+        await mobilityRolloutService.getMobilityRolloutForLocation(
+          activeLocationId,
+        );
     } catch (error) {
       // Falha de leitura invalida o baseline: toggles exibidos nao sao
       // estado conhecido e salvar fica bloqueado ate recarregar (Onda 13).
       setLoadedControls(null);
       setSource(null);
+      setMobility({ kind: "unknown", reason: "read-failed" });
       throw error;
     }
 
+    const derived = deriveMobilityControls(rollout, true);
+    if (derived.kind !== "ready") {
+      setLoadedControls(null);
+      setSource(null);
+      setMobility(derived);
+      return;
+    }
+
+    // Mesma fonte do estado exibido (rollout efetivo): a segunda leitura
+    // de motoboy devolve padrao em erro e nao pode divergir do model.
     const loaded: LoadedMobilityControls = {
       locationId: activeLocationId,
-      moduleEnabled: rollout?.status === RolloutStatus.ACTIVE,
-      motoboyEnabled: motoboy,
+      moduleEnabled: derived.moduleEnabled,
+      motoboyEnabled: derived.motoboyEnabled,
     };
     setModuleEnabled(loaded.moduleEnabled);
     setMotoboyEnabled(loaded.motoboyEnabled);
     setLoadedControls(loaded);
     setSource(rollout?.source ?? null);
+    setMobility({
+      kind: "ready",
+      moduleEnabled: loaded.moduleEnabled,
+      motoboyEnabled: loaded.motoboyEnabled,
+      source: derived.source,
+    });
   }, [activeLocationId]);
 
   const checkOperationalTables = useCallback(async () => {
@@ -403,6 +419,9 @@ export default function AdminOperacoes() {
         "AdminOperacoes: erro ao salvar controles de mobilidade",
         error as Error,
       );
+      // Salvamento parcial é possível (módulo gravado, motoboy não):
+      // reler para a tela mostrar o estado real, não o tentado.
+      await loadMobilityState().catch(() => undefined);
       toast({
         title: "Falha ao salvar",
         description: "Não foi possível persistir os controles de mobilidade.",
@@ -455,18 +474,32 @@ export default function AdminOperacoes() {
         <AdminPanelGate panel="operacoes.mobility-rollout">
         <AdminStatsCard
           title="Rollout mobility"
-          value={moduleEnabled ? "Ativo" : "Desligado"}
-          subtitle={`Fonte: ${describeRolloutSource(source)}`}
+          value={
+            mobility.kind === "ready"
+              ? mobility.moduleEnabled
+                ? "Ativo"
+                : "Desligado"
+              : "—"
+          }
+          subtitle={
+            mobility.kind === "ready"
+              ? `Fonte: ${describeRolloutSource(source)}`
+              : mobility.reason === "no-location"
+                ? "Nenhuma localização ativa"
+                : "Leitura indisponível"
+          }
           icon={Car}
         />
         <AdminStatsCard
           title="Modo motoboy"
           value={
-            motoboyEnabled
-              ? moduleEnabled
-                ? "Ativo"
-                : "Pré-configurado"
-              : "Desligado"
+            mobility.kind !== "ready"
+              ? "—"
+              : motoboyEnabled
+                ? moduleEnabled
+                  ? "Ativo"
+                  : "Pré-configurado"
+                : "Desligado"
           }
           subtitle={activeLocation?.name ?? "Nenhuma localização ativa"}
           icon={Settings2}
@@ -475,17 +508,31 @@ export default function AdminOperacoes() {
         </AdminPanelGate>
         <AdminStatsCard
           title="Tabelas obrigatórias"
-          value={`${requiredTables.filter((item) => item.state === "ok").length}/${requiredTables.length || 0}`}
-          subtitle={`${missingRequiredTables.length} pendência(s) crítica(s)`}
+          value={
+            tablesSummary.checked
+              ? `${tablesSummary.okRequired}/${tablesSummary.expectedRequired}`
+              : "—"
+          }
+          subtitle={
+            tablesSummary.readiness === "blocked"
+              ? `${tablesSummary.failingRequired} pendência(s) crítica(s)`
+              : tablesSummary.complete
+                ? "Sem pendências críticas"
+                : `Diagnóstico incompleto (${tablesSummary.checked}/${tablesSummary.expectedTotal} verificadas)`
+          }
           icon={Database}
           iconColor={
-            missingRequiredTables.length ? "text-destructive" : "text-success"
+            tablesSummary.readiness === "blocked"
+              ? "text-destructive"
+              : tablesSummary.readiness === "ready"
+                ? "text-success"
+                : "text-muted-foreground"
           }
         />
         <AdminStatsCard
           title="Ferramentas operacionais"
           value={VISIBLE_QUICK_TOOLS.length}
-          subtitle={`${optionalTables.length} tabela(s) opcional(is) no diagnóstico`}
+          subtitle={`${tablesSummary.checkedOptional}/${tablesSummary.expectedOptional} tabela(s) opcional(is) verificada(s)`}
           icon={Shield}
           iconColor="text-primary"
         />
@@ -513,10 +560,22 @@ export default function AdminOperacoes() {
             }
           >
             <div className="space-y-4">
+              {mobility.kind === "unknown" &&
+              mobility.reason === "read-failed" ? (
+                <AdminErrorState
+                  title="Estado de mobilidade indisponível"
+                  description="Não foi possível ler o rollout atual; os controles ficam bloqueados para não salvar um estado inventado."
+                  onRetry={() => void refreshAll()}
+                />
+              ) : null}
               <ControlRow
                 id="mobility-module-enabled"
                 title="Módulo de mobilidade habilitado"
-                description={`Fonte atual do rollout: ${describeRolloutSource(source)}.`}
+                description={
+                  mobility.kind === "ready"
+                    ? `Fonte atual do rollout: ${describeRolloutSource(source)}.`
+                    : "Estado atual desconhecido; atualize para ler o rollout."
+                }
                 checked={moduleEnabled}
                 onCheckedChange={setModuleEnabled}
                 disabled={!controlsUsable || isSaving}
@@ -612,17 +671,23 @@ export default function AdminOperacoes() {
                     </TableBody>
                   </AdminTable>
 
-                  {missingRequiredTables.length > 0 ? (
+                  {tablesSummary.readiness === "blocked" ? (
                     <OperationalNotice
                       tone="destructive"
                       icon={AlertCircle}
                       text="Existem tabelas obrigatórias ausentes ou com erro. Corrija o schema antes de considerar o admin operacional em 100%."
                     />
-                  ) : (
+                  ) : tablesSummary.readiness === "ready" ? (
                     <OperationalNotice
                       tone="success"
                       icon={CheckCircle2}
                       text="Infraestrutura mínima de operação administrativa validada para as tabelas obrigatórias."
+                    />
+                  ) : (
+                    <OperationalNotice
+                      tone="destructive"
+                      icon={AlertCircle}
+                      text={`Diagnóstico incompleto (${tablesSummary.checked}/${tablesSummary.expectedTotal} tabelas verificadas); prontidão não validada.`}
                     />
                   )}
                 </div>

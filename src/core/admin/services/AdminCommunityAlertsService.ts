@@ -202,38 +202,84 @@ function mapAlertReportRow(
   };
 }
 
+
+const ALERT_CATEGORIES: ReadonlySet<string> = new Set([
+  "tiroteio_disparos", "assalto_em_andamento", "tentativa_de_invasao",
+  "incendio_explosao", "acidente_grave", "alagamento_deslizamento",
+  "risco_na_via", "pessoa_vulneravel_em_risco",
+]);
+const ALERT_STATUSES: ReadonlySet<string> = new Set(["ativo", "encerrado", "expirado", "removido"]);
+const REPORT_REASONS: ReadonlySet<string> = new Set([
+  "false_alert", "promotes_crime", "identifies_person", "monitors_operation",
+  "hate_speech", "spam", "other",
+]);
+
+function fail(ctx: string): never {
+  throw new Error(`AdminCommunityAlertsService.${ctx}: resposta invalida do servidor`);
+}
+function isRecord(v: unknown): v is Record<string, unknown> {
+  return typeof v === "object" && v !== null && !Array.isArray(v);
+}
+function requireCount(v: unknown, ctx: string): number {
+  if (typeof v !== "number" || !Number.isInteger(v) || v < 0) fail(ctx);
+  return v as number;
+}
+function requireRows<T>(data: unknown, ctx: string): T[] {
+  if (!Array.isArray(data)) fail(ctx);
+  const seen = new Set<string>();
+  for (const row of data as unknown[]) {
+    if (!isRecord(row) || typeof row.id !== "string" || row.id.length === 0) fail(ctx);
+    if (seen.has(row.id)) fail(ctx);
+    seen.add(row.id);
+  }
+  return data as T[];
+}
+function requireAlertRow(row: CommunityAlertWithRelationsRow, ctx: string): void {
+  if (!ALERT_CATEGORIES.has(row.type) || !ALERT_STATUSES.has(row.status)) fail(ctx);
+  if (typeof row.under_review !== "boolean") fail(ctx);
+  requireCount(row.report_count, ctx);
+  if (typeof row.created_at !== "string" || row.created_at.length === 0) fail(ctx);
+}
+function requireReportRow(row: CommunityAlertReportWithRelationsRow, ctx: string): void {
+  if (typeof row.alert_id !== "string" || row.alert_id.length === 0) fail(ctx);
+  if (!REPORT_REASONS.has(row.reason)) fail(ctx);
+  if (typeof row.created_at !== "string" || row.created_at.length === 0) fail(ctx);
+}
+function parseStatsAggregate(data: unknown, ctx: string): Required<Omit<CommunityAlertAdminStatsRpc, "categories">> & { categories: Record<string, number> } {
+  if (!isRecord(data)) fail(ctx);
+  const parsed = {
+    total: requireCount(data.total, ctx),
+    active: requireCount(data.active, ctx),
+    ended: requireCount(data.ended, ctx),
+    expired: requireCount(data.expired, ctx),
+    removed: requireCount(data.removed, ctx),
+    under_review: requireCount(data.under_review, ctx),
+    total_reports: requireCount(data.total_reports, ctx),
+    categories: {} as Record<string, number>,
+  };
+  if (parsed.under_review > parsed.active) fail(ctx);
+  if (!isRecord(data.categories)) fail(ctx);
+  for (const [key, value] of Object.entries(data.categories)) {
+    if (!ALERT_CATEGORIES.has(key)) fail(ctx);
+    parsed.categories[key] = requireCount(value, ctx);
+  }
+  return parsed;
+}
+
 class AdminCommunityAlertsServiceClass {
   private readonly tableName = "community_alerts";
   private readonly reportsTable = "community_alert_reports";
   private readonly blockedTermsTable = "alert_blocked_terms";
 
   async getStats(): Promise<AlertStats> {
-    try {
-      const { data, error } = await supabase.rpc("get_community_alert_admin_stats");
-
-      if (error) throw error;
-      const aggregate = (data ?? {}) as CommunityAlertAdminStatsRpc;
-      const total = aggregate.total ?? 0;
-      const totalReports = aggregate.total_reports ?? 0;
-      const stats: AlertStats = {
-        total,
-        active: aggregate.active ?? 0,
-        ended: aggregate.ended ?? 0,
-        expired: aggregate.expired ?? 0,
-        removed: aggregate.removed ?? 0,
-        underReview: aggregate.under_review ?? 0,
-        totalReports,
-        avgReportsPerAlert:
-          total > 0 ? Math.round((totalReports / total) * 10) / 10 : 0,
-      };
-
-      logger.info("AdminCommunityAlertsService.getStats", stats);
-      return stats;
-    } catch (error) {
-      logger.error("AdminCommunityAlertsService.getStats", error);
-      // Erro nao e estatistica zerada: propaga p/ pagina mostrar erro+retry.
-      throw error;
-    }
+    const { data, error } = await supabase.rpc("get_community_alert_admin_stats");
+    if (error) throw error;
+    const a = parseStatsAggregate(data, "getStats");
+    return {
+      total: a.total, active: a.active, ended: a.ended, expired: a.expired,
+      removed: a.removed, underReview: a.under_review, totalReports: a.total_reports,
+      avgReportsPerAlert: a.total > 0 ? Math.round((a.total_reports / a.total) * 10) / 10 : 0,
+    };
   }
 
   async getAllAlerts(filters: AlertFilters = {}): Promise<{
@@ -283,14 +329,23 @@ class AdminCommunityAlertsServiceClass {
 
       const { data, error, count } = await query.order("created_at", { ascending: false }).range(from, to);
       if (error) throw error;
-
-      const rows = data || [];
+      const rows = requireRows<CommunityAlertWithRelationsRow>(data, "getAllAlerts");
+      const total = requireCount(count, "getAllAlerts");
+      if (rows.length > safeLimit || total < from + rows.length) fail("getAllAlerts");
+      if (total > from && rows.length === 0) fail("getAllAlerts");
+      for (const row of rows) {
+        requireAlertRow(row, "getAllAlerts");
+        if (status && row.status !== status) fail("getAllAlerts");
+        if (category && row.type !== category) fail("getAllAlerts");
+        if (underReview !== undefined && row.under_review !== underReview) fail("getAllAlerts");
+        if (city && row.city !== city) fail("getAllAlerts");
+        if (neighborhood && row.neighborhood_display !== neighborhood) fail("getAllAlerts");
+      }
       const reportsByAlert = await this.getReportsForAlerts(rows.map((alert) => alert.id));
       const alertsWithReports = rows.map((alert) =>
         mapAlertWithDetailsRow(alert, reportsByAlert.get(alert.id) ?? []),
       );
 
-      const total = count || 0;
       return {
         data: alertsWithReports,
         total,
@@ -330,7 +385,11 @@ class AdminCommunityAlertsServiceClass {
 
       if (error) throw error;
 
-      const rows = data || [];
+      const rows = requireRows<CommunityAlertWithRelationsRow>(data, "getAlertsUnderReview");
+      for (const row of rows) {
+        requireAlertRow(row, "getAlertsUnderReview");
+        if (row.under_review !== true || row.status !== "ativo") fail("getAlertsUnderReview");
+      }
       const reportsByAlert = await this.getReportsForAlerts(rows.map((alert) => alert.id));
       return rows.map((alert) =>
         mapAlertWithDetailsRow(alert, reportsByAlert.get(alert.id) ?? []),
@@ -366,18 +425,17 @@ class AdminCommunityAlertsServiceClass {
   }
 
   async getAuditLog(alertId: string): Promise<CommunityAlertAuditRow[]> {
-    try {
-      const { data, error } = await supabase.rpc("list_community_alert_audit", {
-        p_alert_id: alertId,
-        p_limit: 200,
-      });
-
-      if (error) throw error;
-      return (data ?? []) as CommunityAlertAuditRow[];
-    } catch (error) {
-      logger.error("AdminCommunityAlertsService.getAuditLog", error);
-      throw error;
+    const { data, error } = await supabase.rpc("list_community_alert_audit", {
+      p_alert_id: alertId,
+      p_limit: 200,
+    });
+    if (error) throw error;
+    const rows = requireRows<CommunityAlertAuditRow>(data, "getAuditLog");
+    for (const row of rows) {
+      if (row.alert_id !== alertId || typeof row.action_type !== "string" || row.action_type.length === 0) fail("getAuditLog");
+      if (typeof row.created_at !== "string" || row.created_at.length === 0) fail("getAuditLog");
     }
+    return rows;
   }
 
   async getBlockedTerms(): Promise<BlockedTerm[]> {
@@ -395,7 +453,12 @@ class AdminCommunityAlertsServiceClass {
       );
 
       if (error) throw error;
-      return (data || []) as BlockedTerm[];
+      const rows = requireRows<BlockedTermRow>(data, "getBlockedTerms");
+      for (const row of rows) {
+        if (typeof row.term !== "string" || row.term.length === 0) fail("getBlockedTerms");
+        if (typeof row.is_active !== "boolean") fail("getBlockedTerms");
+      }
+      return rows as BlockedTerm[];
     } catch (error) {
       logger.error("AdminCommunityAlertsService.getBlockedTerms", error);
       throw error;
@@ -412,9 +475,18 @@ class AdminCommunityAlertsServiceClass {
       const { data, error } = await db
         .from<BlockedTermRow>(this.blockedTermsTable)
         .insert(payload)
-        .select("id");
+        .select("id, term, is_active");
       if (error) throw error;
-      return Array.isArray(data) && data.length > 0;
+      // Ack exato: exatamente a linha criada, do termo comandado e ativa.
+      const rows = (data ?? []) as Array<Partial<BlockedTerm>>;
+      return (
+        Array.isArray(data) &&
+        rows.length === 1 &&
+        typeof rows[0].id === "string" &&
+        rows[0].id.length > 0 &&
+        rows[0].term === payload.term &&
+        rows[0].is_active === true
+      );
     } catch (error) {
       logger.error("AdminCommunityAlertsService.addBlockedTerm", error);
       return false;
@@ -429,8 +501,9 @@ class AdminCommunityAlertsServiceClass {
         .eq("id", termId)
         .select("id");
       if (error) throw error;
-      // 0 linhas com error=null (id inexistente/RLS) nao e sucesso.
-      return Array.isArray(data) && data.length > 0;
+      // Ack exato: exatamente o termo comandado foi removido.
+      const rows = (data ?? []) as Array<Partial<BlockedTerm>>;
+      return Array.isArray(data) && rows.length === 1 && rows[0].id === termId;
     } catch (error) {
       logger.error("AdminCommunityAlertsService.removeBlockedTerm", error);
       return false;
@@ -443,10 +516,17 @@ class AdminCommunityAlertsServiceClass {
         .from<BlockedTermRow>(this.blockedTermsTable)
         .update({ is_active: isActive, updated_at: new Date().toISOString() })
         .eq("id", termId)
-        .select("id");
+        .select("id, is_active");
 
       if (error) throw error;
-      return Array.isArray(data) && data.length > 0;
+      // Ack exato: exatamente o termo comandado, no estado comandado.
+      const rows = (data ?? []) as Array<Partial<BlockedTerm>>;
+      return (
+        Array.isArray(data) &&
+        rows.length === 1 &&
+        rows[0].id === termId &&
+        rows[0].is_active === isActive
+      );
     } catch (error) {
       logger.error("AdminCommunityAlertsService.toggleBlockedTerm", error);
       return false;
@@ -454,47 +534,28 @@ class AdminCommunityAlertsServiceClass {
   }
 
   async getTopReportedAlerts(limit = 10): Promise<AlertWithDetails[]> {
-    try {
-      const safeLimit = Math.min(100, Math.max(1, Math.floor(limit)));
-      const { data, error } = await db
-        .from<CommunityAlertWithRelationsRow>(this.tableName)
-        .select(
-          `
-          *,
-          author_profile:profiles!community_alerts_profile_id_fkey(
-            display_name,
-            avatar_url
-          )
-          `,
-        )
-        .gt("report_count", 0)
-        .order("report_count", { ascending: false })
-        .limit(safeLimit);
-
-      if (error) throw error;
-
-      const rows = data || [];
-      const reportsByAlert = await this.getReportsForAlerts(rows.map((alert) => alert.id));
-      return rows.map((alert) =>
-        mapAlertWithDetailsRow(alert, reportsByAlert.get(alert.id) ?? []),
-      );
-    } catch (error) {
-      logger.error("AdminCommunityAlertsService.getTopReportedAlerts", error);
-      throw error;
+    const safeLimit = Math.min(100, Math.max(1, Math.floor(limit)));
+    const { data, error } = await db
+      .from<CommunityAlertWithRelationsRow>(this.tableName)
+      .select(`*, author_profile:profiles!community_alerts_profile_id_fkey(display_name, avatar_url)`)
+      .gt("report_count", 0)
+      .order("report_count", { ascending: false })
+      .limit(safeLimit);
+    if (error) throw error;
+    const rows = requireRows<CommunityAlertWithRelationsRow>(data, "getTopReportedAlerts");
+    if (rows.length > safeLimit) fail("getTopReportedAlerts");
+    for (const row of rows) {
+      requireAlertRow(row, "getTopReportedAlerts");
+      if (row.report_count <= 0) fail("getTopReportedAlerts");
     }
+    const reportsByAlert = await this.getReportsForAlerts(rows.map((a) => a.id));
+    return rows.map((a) => mapAlertWithDetailsRow(a, reportsByAlert.get(a.id) ?? []));
   }
 
   async getStatsByCategory(): Promise<Record<AlertCategory, number>> {
-    try {
-      const { data, error } = await supabase.rpc("get_community_alert_admin_stats");
-
-      if (error) throw error;
-      const aggregate = (data ?? {}) as CommunityAlertAdminStatsRpc;
-      return (aggregate.categories ?? {}) as Record<AlertCategory, number>;
-    } catch (error) {
-      logger.error("AdminCommunityAlertsService.getStatsByCategory", error);
-      throw error;
-    }
+    const { data, error } = await supabase.rpc("get_community_alert_admin_stats");
+    if (error) throw error;
+    return parseStatsAggregate(data, "getStatsByCategory").categories as Record<AlertCategory, number>;
   }
 
   private async getReportsForAlerts(
@@ -530,8 +591,14 @@ class AdminCommunityAlertsServiceClass {
     );
 
     if (error) throw error;
+    const rows = requireRows<CommunityAlertReportWithRelationsRow>(data, "getReportsForAlerts");
+    const allowed = new Set(uniqueAlertIds);
+    for (const row of rows) {
+      requireReportRow(row, "getReportsForAlerts");
+      if (!allowed.has(row.alert_id)) fail("getReportsForAlerts");
+    }
 
-    for (const row of data || []) {
+    for (const row of rows) {
       const reports = result.get(row.alert_id) ?? [];
       reports.push(mapAlertReportRow(row));
       result.set(row.alert_id, reports);

@@ -131,6 +131,7 @@ export default function AdminPontosEmbarque() {
   const { confirm, ConfirmDialog } = useConfirmActionDialog();
   const [points, setPoints] = useState<PickupPoint[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [showModal, setShowModal] = useState(false);
   const [editingPoint, setEditingPoint] = useState<PickupPoint | null>(null);
   const [formData, setFormData] = useState<PickupPointFormData>(() =>
@@ -138,15 +139,27 @@ export default function AdminPontosEmbarque() {
   );
 
   const fetchPoints = useCallback(async () => {
+    // Sem territorio nao ha denominador: buscar sem filtro somava
+    // pontos de todos os territorios nas metricas de um painel que
+    // se apresenta como "territorio selecionado".
+    if (!activeLocationId) {
+      setPoints([]);
+      setLoadError(null);
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     try {
       const data = await adminPickupPointsService.getAllPickupPoints(activeLocationId);
       setPoints(data);
+      setLoadError(null);
     } catch (error: unknown) {
-      toast.error("Erro ao carregar pontos", {
-        description:
-          getFriendlyErrorMessage(error, "Falha ao carregar pontos"),
-      });
+      // Erro nao e vazio: sem este estado a tela mostrava stats
+      // 0/0/0/0 e "Nenhum ponto cadastrado" como leitura real.
+      setPoints([]);
+      setLoadError(
+        getFriendlyErrorMessage(error, "Falha ao carregar pontos"),
+      );
     } finally {
       setLoading(false);
     }
@@ -186,6 +199,22 @@ export default function AdminPontosEmbarque() {
 
     if (!activeLocationId) {
       toast.error("Selecione um território antes de cadastrar pontos de embarque.");
+      return;
+    }
+
+    if (
+      !formData.name.trim() ||
+      !formData.address.trim() ||
+      !Number.isFinite(formData.latitude) ||
+      formData.latitude < -90 ||
+      formData.latitude > 90 ||
+      !Number.isFinite(formData.longitude) ||
+      formData.longitude < -180 ||
+      formData.longitude > 180 ||
+      !Number.isInteger(formData.capacity) ||
+      formData.capacity < 1
+    ) {
+      toast.error("Confira nome, endereço, coordenadas e capacidade (mínimo 1).");
       return;
     }
 
@@ -308,6 +337,24 @@ export default function AdminPontosEmbarque() {
         </Button>
       </div>
 
+      {!activeLocationId ? (
+        <div className="rounded-xl border border-border bg-card p-8 text-center text-card-foreground md:p-12" role="status">
+          <MapPin className="mx-auto mb-4 h-12 w-12 text-muted-foreground/60" aria-hidden="true" />
+          <p className="mb-2 text-muted-foreground">Selecione um território</p>
+          <p className="text-sm text-muted-foreground">
+            Os pontos e as métricas são do território ativo; sem seleção não há leitura para mostrar.
+          </p>
+        </div>
+      ) : loadError ? (
+        <div className="rounded-xl border border-destructive/40 bg-card p-8 text-center text-card-foreground md:p-12" role="alert">
+          <p className="mb-2 font-medium text-destructive">Erro ao carregar pontos de embarque</p>
+          <p className="mb-4 text-sm text-muted-foreground">{loadError}</p>
+          <Button variant="outline" onClick={() => void fetchPoints()}>
+            Tentar novamente
+          </Button>
+        </div>
+      ) : (
+        <>
       <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard
           icon={MapPin}
@@ -458,6 +505,8 @@ export default function AdminPontosEmbarque() {
             );
           })}
         </div>
+      )}
+        </>
       )}
 
       <Dialog

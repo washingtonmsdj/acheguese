@@ -193,7 +193,7 @@ export function CommunityRpcOperationsPanel() {
             })}
           </div>
 
-          {(snapshot?.sloStatuses.length ?? 0) === 0 ? (
+          {(snapshot?.sloStatuses.length ?? 0) === 0 && metrics.length === 0 ? (
             <div className="rounded-md border border-dashed p-5 text-center">
               <p className="font-medium">Ainda nao ha requisicoes auditadas nesta janela.</p>
               <p className="mt-1 text-sm text-muted-foreground">
@@ -203,7 +203,14 @@ export function CommunityRpcOperationsPanel() {
           ) : null}
 
           {metrics.length > 0 ? (
-            <div className="overflow-x-auto rounded-md border">
+            <div className="space-y-2">
+              {metrics.length > 30 ? (
+                <p className="text-xs text-muted-foreground">
+                  Mostrando os 30 minutos mais recentes de {metrics.length}{" "}
+                  registros da janela.
+                </p>
+              ) : null}
+              <div className="overflow-x-auto rounded-md border">
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -247,6 +254,7 @@ export function CommunityRpcOperationsPanel() {
                   ))}
                 </TableBody>
               </Table>
+              </div>
             </div>
           ) : null}
         </>

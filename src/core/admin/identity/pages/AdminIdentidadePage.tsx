@@ -39,13 +39,14 @@ export default function AdminIdentidadePage() {
     queryFn: () => adminProfileGovernanceService.getStats(),
   });
 
+  const trimmedSearch = search.trim();
   const profilesQuery = useQuery({
-    queryKey: ["admin-profile-identity-list", page, search, profileType, visibility],
+    queryKey: ["admin-profile-identity-list", page, trimmedSearch, profileType, visibility],
     queryFn: () =>
       adminProfileGovernanceService.getProfiles({
         page,
         limit: 20,
-        search: search || undefined,
+        search: trimmedSearch || undefined,
         profileType: profileType || undefined,
         visibility,
       }),
@@ -86,7 +87,8 @@ export default function AdminIdentidadePage() {
   };
 
   const handleVisibilityChange = (value: string) => {
-    setVisibility((value || "all") as "all" | "public" | "private");
+    // Valor fora do contrato não é forçado por cast: volta para "all".
+    setVisibility(value === "public" || value === "private" ? value : "all");
     setPage(1);
   };
 
@@ -124,7 +126,7 @@ export default function AdminIdentidadePage() {
       />
 
       {/* Stats Error */}
-      {statsQuery.isError && (
+      {statsQuery.isError && !statsQuery.data && (
         <AdminErrorState
           title="Falha ao carregar estatisticas de identidade"
           description="O agregado canonico de `profile` nao retornou o snapshot administrativo nesta tentativa."
@@ -148,12 +150,12 @@ export default function AdminIdentidadePage() {
       {/* Table */}
       <div className="grid gap-4 xl:grid-cols-[minmax(0,2fr),minmax(320px,1fr)]">
         <AdminIdentidadeTableSection
-          profiles={pageData?.data || []}
+          profiles={pageData?.data}
           loading={profilesQuery.isLoading}
           error={profilesQuery.isError}
           page={page}
-          totalPages={pageData?.totalPages || 1}
-          totalItems={pageData?.total || 0}
+          totalPages={pageData?.totalPages}
+          totalItems={pageData?.total}
           onPageChange={setPage}
           onSelectProfile={handleSelectProfile}
           onRetry={() => {

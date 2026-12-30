@@ -3,6 +3,7 @@ import { supabase } from "@/integrations/supabase";
 import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
 const PAGE_SIZE = 1000;
+const ID_CHUNK_SIZE = 500;
 
 interface RideLifecycleRow {
   id: string;
@@ -78,58 +79,65 @@ function assertPage<T extends { id: string; driver_profile_id: string }>(
   return data;
 }
 
-async function readRideRows(profileIds: readonly string[]): Promise<RideLifecycleRow[]> {
+async function readRideRows(allProfileIds: readonly string[]): Promise<RideLifecycleRow[]> {
   const rows: RideLifecycleRow[] = [];
-  const requested = new Set(profileIds);
+  const requested = new Set(allProfileIds);
   const seenIds = new Set<string>();
 
-  for (let from = 0; ; from += PAGE_SIZE) {
-    const { data, error } = await db
-      .from("ride_requests")
-      .select("id, driver_profile_id, status")
-      .in("driver_profile_id", profileIds)
-      .order("id", { ascending: true })
-      .range(from, from + PAGE_SIZE - 1);
+  // Lotes: lista longa de ids num unico `in` estoura o tamanho da URL.
+  for (let start = 0; start < allProfileIds.length; start += ID_CHUNK_SIZE) {
+    const profileIds = allProfileIds.slice(start, start + ID_CHUNK_SIZE);
+    for (let from = 0; ; from += PAGE_SIZE) {
+      const { data, error } = await db
+        .from("ride_requests")
+        .select("id, driver_profile_id, status")
+        .in("driver_profile_id", profileIds)
+        .order("id", { ascending: true })
+        .range(from, from + PAGE_SIZE - 1);
 
-    if (error) {
-      throw new Error(getFriendlyErrorMessage(error, RIDE_ERROR));
+      if (error) {
+        throw new Error(getFriendlyErrorMessage(error, RIDE_ERROR));
+      }
+
+      const page = assertPage(data, requested, seenIds, RIDE_ERROR, (row) =>
+        isNonEmptyString(row.status),
+      );
+      rows.push(...page);
+      if (page.length < PAGE_SIZE) break;
     }
-
-    const page = assertPage(data, requested, seenIds, RIDE_ERROR, (row) =>
-      isNonEmptyString(row.status),
-    );
-    rows.push(...page);
-    if (page.length < PAGE_SIZE) break;
   }
 
   return rows;
 }
 
 async function readSuspensionRows(
-  profileIds: readonly string[],
+  allProfileIds: readonly string[],
 ): Promise<DriverModerationSuspensionRow[]> {
   const rows: DriverModerationSuspensionRow[] = [];
-  const requested = new Set(profileIds);
+  const requested = new Set(allProfileIds);
   const seenIds = new Set<string>();
 
-  for (let from = 0; ; from += PAGE_SIZE) {
-    const { data, error } = await db
-      .from("driver_moderation_events")
-      .select("id, driver_profile_id, action")
-      .in("driver_profile_id", profileIds)
-      .eq("action", "suspended")
-      .order("id", { ascending: true })
-      .range(from, from + PAGE_SIZE - 1);
+  for (let start = 0; start < allProfileIds.length; start += ID_CHUNK_SIZE) {
+    const profileIds = allProfileIds.slice(start, start + ID_CHUNK_SIZE);
+    for (let from = 0; ; from += PAGE_SIZE) {
+      const { data, error } = await db
+        .from("driver_moderation_events")
+        .select("id, driver_profile_id, action")
+        .in("driver_profile_id", profileIds)
+        .eq("action", "suspended")
+        .order("id", { ascending: true })
+        .range(from, from + PAGE_SIZE - 1);
 
-    if (error) {
-      throw new Error(getFriendlyErrorMessage(error, SUSPENSION_ERROR));
+      if (error) {
+        throw new Error(getFriendlyErrorMessage(error, SUSPENSION_ERROR));
+      }
+
+      const page = assertPage(data, requested, seenIds, SUSPENSION_ERROR, (row) =>
+        row.action === "suspended",
+      );
+      rows.push(...page);
+      if (page.length < PAGE_SIZE) break;
     }
-
-    const page = assertPage(data, requested, seenIds, SUSPENSION_ERROR, (row) =>
-      row.action === "suspended",
-    );
-    rows.push(...page);
-    if (page.length < PAGE_SIZE) break;
   }
 
   return rows;

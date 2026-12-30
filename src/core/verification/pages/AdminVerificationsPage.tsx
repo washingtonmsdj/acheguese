@@ -156,11 +156,16 @@ export default function AdminVerificationsPage() {
     setChecklist(INITIAL_CHECKLIST);
   }
 
+  const isDeciding = isApproving || isRejecting || isRevoking;
+
   function handleDecision() {
-    if (!target) return;
+    if (!target || isDeciding) return;
 
     if (!allChecklistDone) return;
 
+    // O diálogo só fecha com o ack da decisão: fechar ao disparar a
+    // mutação destruía motivo/checklist quando o servidor recusava,
+    // obrigando o admin a refazer a revisão do zero.
     if (reviewMode === "approve") {
       approve(target.id, { onSuccess: closeReview });
       return;
@@ -355,8 +360,10 @@ export default function AdminVerificationsPage() {
       <Dialog
         open={reviewOpen}
         onOpenChange={(open) => {
-          if (!open) closeReview();
-          else setReviewOpen(true);
+          // Durante a decisão, fechar (Esc/X) perderia motivo/checklist
+          // antes do ack; só o onSuccess fecha.
+          if (!open && !isDeciding) closeReview();
+          else if (open) setReviewOpen(true);
         }}
       >
         <DialogContent className="sm:max-w-lg">
@@ -472,7 +479,12 @@ export default function AdminVerificationsPage() {
           ) : null}
 
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={closeReview}>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={isDeciding}
+              onClick={closeReview}
+            >
               Cancelar
             </Button>
             <Button
@@ -480,9 +492,7 @@ export default function AdminVerificationsPage() {
               variant={reviewMode === "approve" ? "default" : "destructive"}
               disabled={
                 !allChecklistDone ||
-                isApproving ||
-                isRejecting ||
-                isRevoking ||
+                isDeciding ||
                 (reviewMode !== "approve" && decisionReason.trim().length < 10)
               }
               onClick={handleDecision}

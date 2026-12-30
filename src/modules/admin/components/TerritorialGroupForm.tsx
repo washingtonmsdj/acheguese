@@ -16,6 +16,12 @@ import { toast } from 'sonner';
 import { Building2, FileText, Hash, Loader2, MapPin, Users } from 'lucide-react';
 import { DistrictSelector } from './DistrictSelector';
 import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
+import {
+  parseTerritorialGroupForm,
+  runTerritorialGroupUpdate,
+  TerritorialGroupMembersUpdateError,
+  type TerritorialGroupFormPayload,
+} from "./TerritorialGroupForm.model";
 
 interface TerritorialGroupFormProps {
   group?: {
@@ -34,13 +40,6 @@ interface TerritorialGroupFormProps {
   onCancel: () => void;
 }
 
-type GroupFormPayload = {
-  name: string;
-  slug: string;
-  description?: string;
-  anchor_city_id: string;
-  member_location_ids: string[];
-};
 
 const service = new TerritorialGroupService();
 
@@ -90,11 +89,11 @@ export function TerritorialGroupForm({ group, onSuccess, onCancel }: Territorial
   }, [group]);
 
   const createMutation = useMutation({
-    mutationFn: async (data: GroupFormPayload) => {
+    mutationFn: async (data: TerritorialGroupFormPayload) => {
       return service.createGroup({
         name: data.name,
         slug: data.slug,
-        description: data.description,
+        description: data.description ?? undefined,
         anchor_city_id: data.anchor_city_id,
         member_location_ids: data.member_location_ids,
       });
@@ -112,15 +111,19 @@ export function TerritorialGroupForm({ group, onSuccess, onCancel }: Territorial
   });
 
   const updateMutation = useMutation({
-    mutationFn: async (data: GroupFormPayload) => {
+    mutationFn: async (data: TerritorialGroupFormPayload) => {
       if (!group) throw new Error('Grupo territorial nao selecionado');
 
-      await service.updateGroup(group.id, {
-        name: data.name,
-        slug: data.slug,
-        description: data.description,
+      await runTerritorialGroupUpdate({
+        updateData: () =>
+          service.updateGroup(group.id, {
+            name: data.name,
+            slug: data.slug,
+            description: data.description,
+          }),
+        replaceMembers: () =>
+          service.replaceMembers(group.id, data.member_location_ids),
       });
-      await service.replaceMembers(group.id, data.member_location_ids);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['admin', 'territorial-groups'] });
@@ -129,6 +132,15 @@ export function TerritorialGroupForm({ group, onSuccess, onCancel }: Territorial
       onSuccess();
     },
     onError: (error: unknown) => {
+      if (error instanceof TerritorialGroupMembersUpdateError) {
+        // Dados ja confirmados: reler a lista e dizer o que foi salvo.
+        queryClient.invalidateQueries({ queryKey: ['admin', 'territorial-groups'] });
+        queryClient.invalidateQueries({ queryKey: ['admin', 'territory-management'] });
+        toast.error(
+          `Dados do grupo salvos, mas os bairros nao foram atualizados: ${getFriendlyErrorMessage(error, 'erro ao atualizar bairros')}`,
+        );
+        return;
+      }
       const message = getFriendlyErrorMessage(error, 'Erro ao atualizar grupo');
       toast.error(message);
     },
@@ -137,18 +149,16 @@ export function TerritorialGroupForm({ group, onSuccess, onCancel }: Territorial
   const handleSubmit = (event: React.FormEvent) => {
     event.preventDefault();
 
-    if (!name.trim()) return toast.error('Nome e obrigatorio');
-    if (!slug.trim()) return toast.error('Slug e obrigatorio');
-    if (!anchorCityId) return toast.error('Cidade ancora e obrigatoria');
-    if (selectedDistricts.length === 0) return toast.error('Selecione pelo menos um bairro');
-
-    const data: GroupFormPayload = {
-      name: name.trim(),
-      slug: slug.trim(),
-      description: description.trim() || undefined,
-      anchor_city_id: anchorCityId,
-      member_location_ids: selectedDistricts,
-    };
+    const parsed = parseTerritorialGroupForm({
+      name,
+      slug,
+      description,
+      anchorCityId,
+      selectedDistricts,
+      mode: group ? 'update' : 'create',
+    });
+    if (!parsed.ok) return toast.error(parsed.reason);
+    const data = parsed.payload;
 
     if (group) {
       updateMutation.mutate(data);

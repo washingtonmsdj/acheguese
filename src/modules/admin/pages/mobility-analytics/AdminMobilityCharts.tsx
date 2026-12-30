@@ -9,6 +9,7 @@ import {
   YAxis,
 } from "recharts";
 
+import { AdminErrorState } from "@/core/admin/components/AdminErrorState";
 import { Card, CardContent, CardHeader, CardTitle } from "@/shared/components/ui/card";
 import {
   ChartContainer,
@@ -21,8 +22,39 @@ import {
   rideStatusDataKeys,
 } from "./AdminMobilityAnalytics.types";
 import { formatAnalyticsDate } from "./AdminMobilityAnalytics.formatters";
+import { resolveDailyDataState } from "./AdminMobilityAnalytics.model";
 
 export function AdminMobilityCharts({ dailyData }: { dailyData: DailyData[] }) {
+  const state = resolveDailyDataState(dailyData);
+
+  if (state.status === "invalid") {
+    return (
+      <div className="lg:col-span-2">
+        <AdminErrorState title="Dados diários indisponíveis" description={state.reason} />
+      </div>
+    );
+  }
+
+  if (state.status === "empty") {
+    return (
+      <div className="space-y-6 lg:col-span-2">
+        {["Resoluções por Dia", "Valor de Corridas Concluídas por Dia (R$)"].map((title) => (
+          <Card key={title}>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm font-medium">{title}</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <p className="py-8 text-center text-sm text-muted-foreground">
+                Sem dados diários no período.
+              </p>
+            </CardContent>
+          </Card>
+        ))}
+      </div>
+    );
+  }
+
+  const chartData = state.data;
   return (
     <div className="space-y-6 lg:col-span-2">
       <Card>
@@ -34,7 +66,7 @@ export function AdminMobilityCharts({ dailyData }: { dailyData: DailyData[] }) {
         </CardHeader>
         <CardContent>
           <ChartContainer config={chartConfig} className="h-[260px] w-full">
-            <AreaChart data={dailyData} margin={{ top: 5, right: 10, left: -20, bottom: 0 }}>
+            <AreaChart data={chartData} margin={{ top: 5, right: 10, left: -20, bottom: 0 }}>
               <defs>
                 <linearGradient id="fillCompleted" x1="0" y1="0" x2="0" y2="1">
                   <stop offset="5%" stopColor="hsl(142 71% 45%)" stopOpacity={0.3} />
@@ -88,7 +120,7 @@ export function AdminMobilityCharts({ dailyData }: { dailyData: DailyData[] }) {
         </CardHeader>
         <CardContent>
           <ChartContainer config={chartConfig} className="h-[220px] w-full">
-            <BarChart data={dailyData} margin={{ top: 5, right: 10, left: -20, bottom: 0 }}>
+            <BarChart data={chartData} margin={{ top: 5, right: 10, left: -20, bottom: 0 }}>
               <CartesianGrid strokeDasharray="3 3" className="stroke-border/50" />
               <XAxis
                 dataKey="date"

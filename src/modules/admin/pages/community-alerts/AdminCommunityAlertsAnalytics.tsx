@@ -6,6 +6,10 @@ import {
   type AlertCategory,
 } from "@/core/community/alerts";
 import type { AlertAdminItem } from "./AdminCommunityAlerts.types";
+import {
+  resolveCategoryStatsState,
+  resolveTopReportedState,
+} from "./AdminCommunityAlertsMetrics.model";
 
 interface AdminCommunityAlertsAnalyticsProps {
   topReported?: AlertAdminItem[];
@@ -16,6 +20,9 @@ export function AdminCommunityAlertsAnalytics({
   topReported,
   categoryStats,
 }: AdminCommunityAlertsAnalyticsProps) {
+  const topState = resolveTopReportedState(topReported);
+  const categoryState = resolveCategoryStatsState(categoryStats);
+
   return (
     <div className="grid gap-4 md:grid-cols-2">
       <Card>
@@ -26,9 +33,9 @@ export function AdminCommunityAlertsAnalytics({
           </CardTitle>
         </CardHeader>
         <CardContent>
-          {topReported && topReported.length > 0 ? (
+          {topState.kind === "ready" ? (
             <div className="space-y-3">
-              {topReported.map((alert, index) => (
+              {topState.alerts.map((alert, index) => (
                 <div key={alert.id} className="flex items-center justify-between">
                   <div className="flex-1">
                     <p className="text-sm font-medium">
@@ -42,9 +49,17 @@ export function AdminCommunityAlertsAnalytics({
                 </div>
               ))}
             </div>
-          ) : (
+          ) : topState.kind === "empty" ? (
             <p className="py-4 text-center text-muted-foreground">
               Nenhum alerta reportado
+            </p>
+          ) : topState.kind === "invalid" ? (
+            <p className="py-4 text-center text-destructive">
+              Alertas reportados indisponiveis: {topState.reason}
+            </p>
+          ) : (
+            <p className="py-4 text-center text-muted-foreground">
+              Sem medicao disponivel
             </p>
           )}
         </CardContent>
@@ -58,21 +73,25 @@ export function AdminCommunityAlertsAnalytics({
           </CardTitle>
         </CardHeader>
         <CardContent>
-          {categoryStats && Object.keys(categoryStats).length > 0 ? (
+          {categoryState.kind === "ready" ? (
             <div className="space-y-3">
-              {Object.entries(categoryStats)
-                .sort(([, first], [, second]) => (second as number) - (first as number))
-                .map(([category, count]) => (
-                  <div key={category} className="flex items-center justify-between">
-                    <p className="text-sm">
-                      {getAlertCategoryLabel(category)}
-                    </p>
-                    <Badge variant="outline">{count as number}</Badge>
-                  </div>
-                ))}
+              {categoryState.entries.map((entry) => (
+                <div key={entry.category} className="flex items-center justify-between">
+                  <p className="text-sm">{entry.label}</p>
+                  <Badge variant="outline">{entry.count}</Badge>
+                </div>
+              ))}
             </div>
-          ) : (
+          ) : categoryState.kind === "empty" ? (
             <p className="py-4 text-center text-muted-foreground">Nenhum dado disponivel</p>
+          ) : categoryState.kind === "invalid" ? (
+            <p className="py-4 text-center text-destructive">
+              Alertas por categoria indisponiveis: {categoryState.reason}
+            </p>
+          ) : (
+            <p className="py-4 text-center text-muted-foreground">
+              Sem medicao disponivel
+            </p>
           )}
         </CardContent>
       </Card>

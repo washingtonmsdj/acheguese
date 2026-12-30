@@ -15,6 +15,7 @@ import {
   getCommunicationErrorMessage,
   type ChannelStatus,
 } from "@/core/communication-territorial";
+import { AdminErrorState } from "@/core/admin/components";
 import { PublicIdentityService } from "@/core/public-identity";
 import { getRecordValue } from "@/shared/utils/recordLookup";
 
@@ -141,6 +142,16 @@ export default function AdminComunicacao() {
           <TabsTrigger value="audit">Auditoria</TabsTrigger>
         </TabsList>
         <TabsContent value="requests" className="space-y-4">
+          {requests.isError ? (
+            <AdminErrorState
+              title="Falha ao carregar solicitacoes"
+              description="Nao foi possivel ler as solicitacoes de canal. Isso nao significa fila vazia."
+              onRetry={() => void requests.refetch()}
+            />
+          ) : null}
+          {requests.isLoading ? (
+            <p className="text-sm text-muted-foreground">Carregando solicitacoes...</p>
+          ) : null}
           {(requests.data ?? []).map((request) => (
             <Card key={request.id}>
               <CardHeader>
@@ -220,9 +231,22 @@ export default function AdminComunicacao() {
               </CardContent>
             </Card>
           ))}
-          {!requests.isLoading && !requests.data?.length ? <p className="text-sm text-muted-foreground">Nenhuma solicitacao pendente.</p> : null}
+          {!requests.isLoading && !requests.isError && requests.data?.length === 0 ? <p className="text-sm text-muted-foreground">Nenhuma solicitacao pendente.</p> : null}
         </TabsContent>
         <TabsContent value="channels" className="space-y-4">
+          {channels.isError ? (
+            <AdminErrorState
+              title="Falha ao carregar canais"
+              description="Nao foi possivel ler os canais de comunicacao. Isso nao significa nenhum canal cadastrado."
+              onRetry={() => void channels.refetch()}
+            />
+          ) : null}
+          {channels.isLoading ? (
+            <p className="text-sm text-muted-foreground">Carregando canais...</p>
+          ) : null}
+          {!channels.isLoading && !channels.isError && channels.data?.length === 0 ? (
+            <p className="text-sm text-muted-foreground">Nenhum canal cadastrado.</p>
+          ) : null}
           {(channels.data ?? []).map((channel) => (
             <Card key={channel.id}>
               <CardHeader>
@@ -251,6 +275,23 @@ export default function AdminComunicacao() {
               {selectedChannelId === channel.id ? (
                 <CardContent className="space-y-2 border-t">
                   <p className="text-xs text-muted-foreground">`can_alert` e `can_push` estao em preparacao no MVP.</p>
+                  {locations.isError ? (
+                    <AdminErrorState
+                      title="Falha ao carregar localidades"
+                      description="Nao foi possivel ler as localidades para vincular territorio."
+                      onRetry={() => void locations.refetch()}
+                    />
+                  ) : null}
+                  {territories.isError ? (
+                    <AdminErrorState
+                      title="Falha ao carregar territorios"
+                      description="Nao foi possivel ler os territorios deste canal. Isso nao significa canal sem territorios."
+                      onRetry={() => void territories.refetch()}
+                    />
+                  ) : null}
+                  {territories.isLoading ? (
+                    <p className="text-sm text-muted-foreground">Carregando territorios...</p>
+                  ) : null}
                   <div className="grid gap-2 rounded-lg border p-3 md:grid-cols-[1fr_180px_auto]">
                     <div className="space-y-1">
                       <Label htmlFor={`location-${channel.id}`}>Novo territorio</Label>
@@ -293,7 +334,7 @@ export default function AdminComunicacao() {
                             territoryRole: newTerritoryRole,
                           })
                         }
-                        disabled={!newTerritoryLocationId || addTerritory.isPending}
+                        disabled={!newTerritoryLocationId || addTerritory.isPending || locations.isError || locations.isLoading}
                       >
                         Adicionar territorio
                       </Button>
@@ -369,7 +410,7 @@ export default function AdminComunicacao() {
                       </div>
                     </div>
                   ))}
-                  {!territories.isLoading && !territories.data?.length ? (
+                  {!territories.isLoading && !territories.isError && territories.data?.length === 0 ? (
                     <p className="text-sm text-muted-foreground">Canal sem territorios vinculados.</p>
                   ) : null}
                 </CardContent>
@@ -385,6 +426,19 @@ export default function AdminComunicacao() {
           ))}
         </TabsContent>
         <TabsContent value="audit" className="space-y-2">
+          {audit.isError ? (
+            <AdminErrorState
+              title="Falha ao carregar auditoria"
+              description="Nao foi possivel ler a auditoria de comunicacao. Isso nao significa historico vazio."
+              onRetry={() => void audit.refetch()}
+            />
+          ) : null}
+          {audit.isLoading ? (
+            <p className="text-sm text-muted-foreground">Carregando auditoria...</p>
+          ) : null}
+          {!audit.isLoading && !audit.isError && audit.data?.length === 0 ? (
+            <p className="text-sm text-muted-foreground">Nenhum registro de auditoria.</p>
+          ) : null}
           {(audit.data ?? []).map((entry) => (
             <div key={entry.id} className="rounded-lg border bg-card px-4 py-3 text-sm">
               <div className="flex flex-wrap items-center justify-between gap-2">

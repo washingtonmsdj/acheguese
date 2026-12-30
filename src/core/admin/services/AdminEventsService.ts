@@ -59,12 +59,43 @@ async function fetchAllEventRows<TRow>(
       from + AGGREGATE_PAGE_SIZE - 1,
     );
     if (error) return null;
+    // Payload nulo sem erro nao e pagina vazia provada (onda 319A):
+    // tratar como falha de leitura, nao como fim do conjunto.
+    if (!Array.isArray(data)) return null;
 
-    const page = data ?? [];
+    const page = data;
     rows.push(...page);
     if (page.length < AGGREGATE_PAGE_SIZE) return rows;
     from += AGGREGATE_PAGE_SIZE;
   }
+}
+
+/**
+ * Status do evento no painel (onda 319A): a coluna e texto livre no
+ * banco e o mapper publico ja normaliza fora-do-contrato para
+ * "unknown" (fail-closed). O painel fazia cast cego — status
+ * desconhecido renderizava rotulo `undefined` e sumia com as acoes.
+ */
+export type AdminEventStatus =
+  | "upcoming"
+  | "ongoing"
+  | "completed"
+  | "cancelled"
+  | "unknown";
+
+const KNOWN_EVENT_STATUSES: ReadonlySet<string> = new Set([
+  "upcoming",
+  "ongoing",
+  "completed",
+  "cancelled",
+]);
+
+function toAdminEventStatus(value: unknown): AdminEventStatus {
+  const normalized =
+    typeof value === "string" ? value.trim().toLowerCase() : "";
+  return KNOWN_EVENT_STATUSES.has(normalized)
+    ? (normalized as AdminEventStatus)
+    : "unknown";
 }
 
 export interface AdminEventData {
@@ -80,7 +111,7 @@ export interface AdminEventData {
   image_url?: string;
   max_participants?: number;
   current_participants: number;
-  status: "upcoming" | "ongoing" | "completed" | "cancelled";
+  status: AdminEventStatus;
   created_at: string;
   updated_at: string;
   latitude?: number | null;
@@ -97,6 +128,8 @@ export interface EventsStats {
   ongoing: number;
   completed: number;
   cancelled: number;
+  /** Status fora do contrato: contado, nunca escondido do total. */
+  unknown: number;
 }
 
 export interface EventsListResult {
@@ -124,7 +157,31 @@ type EventParticipantViewRow = Pick<EventParticipantRow, "profile_id"> & {
   } | null;
 };
 
+function assertParticipantCount(value: unknown, field: string): number {
+  if (
+    typeof value !== "number" ||
+    !Number.isSafeInteger(value) ||
+    value < 0
+  ) {
+    throw new Error(
+      `AdminEventsService: ${field} impossivel na leitura (${String(value)})`,
+    );
+  }
+  return value;
+}
+
 function mapAdminEvent(row: EventRow, organizer?: OrganizerSummaryRow | null): AdminEventData {
+  if (!row || typeof row.id !== "string" || row.id.trim() === "") {
+    throw new Error("AdminEventsService: evento sem id na leitura");
+  }
+  const currentParticipants = assertParticipantCount(
+    row.current_participants,
+    "current_participants",
+  );
+  const maxParticipants =
+    row.max_participants === null || row.max_participants === undefined
+      ? undefined
+      : assertParticipantCount(row.max_participants, "max_participants");
   return {
     id: row.id,
     title: row.title,
@@ -135,9 +192,9 @@ function mapAdminEvent(row: EventRow, organizer?: OrganizerSummaryRow | null): A
     organizer_profile_id: row.organizer_profile_id,
     category: row.category ?? "",
     image_url: row.image_url ?? undefined,
-    max_participants: row.max_participants ?? undefined,
-    current_participants: row.current_participants,
-    status: row.status as AdminEventData["status"],
+    max_participants: maxParticipants,
+    current_participants: currentParticipants,
+    status: toAdminEventStatus(row.status),
     created_at: row.created_at,
     updated_at: row.updated_at,
     latitude: row.latitude ?? null,
@@ -162,12 +219,16 @@ class AdminEventsServiceClass {
       if (!rows) {
         throw new Error("AdminEventsService.getStats: falha ao ler os eventos");
       }
+      const countByStatus = (status: AdminEventStatus) =>
+        rows.filter((event) => toAdminEventStatus(event.status) === status)
+          .length;
       return {
         total: rows.length,
-        upcoming: rows.filter((event) => event.status === "upcoming").length,
-        ongoing: rows.filter((event) => event.status === "ongoing").length,
-        completed: rows.filter((event) => event.status === "completed").length,
-        cancelled: rows.filter((event) => event.status === "cancelled").length,
+        upcoming: countByStatus("upcoming"),
+        ongoing: countByStatus("ongoing"),
+        completed: countByStatus("completed"),
+        cancelled: countByStatus("cancelled"),
+        unknown: countByStatus("unknown"),
       };
     } catch (error) {
       logger.error("Error in getStats:", error);
@@ -190,10 +251,10 @@ class AdminEventsServiceClass {
       // limite pedido, escondendo linhas.
       const page = options.page ?? 1;
       const limit = options.limit ?? 20;
-      if (!Number.isInteger(page) || page < 1) {
+      if (!Number.isSafeInteger(page) || page < 1) {
         throw new Error("AdminEventsService.getAllEvents: pagina invalida");
       }
-      if (!Number.isInteger(limit) || limit < 1 || limit > 1000) {
+      if (!Number.isSafeInteger(limit) || limit < 1 || limit > 1000) {
         throw new Error("AdminEventsService.getAllEvents: limite invalido");
       }
       const offset = (page - 1) * limit;
@@ -254,15 +315,25 @@ class AdminEventsServiceClass {
         throw error;
       }
 
-      // count exato foi pedido: ausente nao e total zero — com
-      // linhas na pagina, `count || 0` afirmava "Total: 0".
-      if (count === null || count === undefined) {
+      // Sem erro nao basta (onda 319A): data nula virava lista vazia
+      // inventada e count nulo virava "Total: 0" mesmo com linhas na
+      // tela. Payload sem prova de total/lista e erro, nao zero.
+      if (!Array.isArray(data)) {
         throw new Error(
-          "AdminEventsService.getAllEvents: total nao retornado pelo servidor",
+          "AdminEventsService.getAllEvents: payload de eventos malformado",
+        );
+      }
+      if (
+        typeof count !== "number" ||
+        !Number.isSafeInteger(count) ||
+        count < data.length
+      ) {
+        throw new Error(
+          `AdminEventsService.getAllEvents: total nao provado (count=${String(count)}, linhas=${data.length})`,
         );
       }
 
-      const rows = (data || []) as EventListRow[];
+      const rows = data as EventListRow[];
       const events = rows.map((row) => mapAdminEvent(row, row.organizer));
 
       return {
@@ -323,6 +394,20 @@ class AdminEventsServiceClass {
       } = updates;
 
       const payload: Record<string, unknown> = { ...safeUpdates };
+      delete payload.id;
+      if (Object.keys(payload).length === 0) {
+        throw new Error(
+          "AdminEventsService.updateEvent: nenhuma alteracao comandada",
+        );
+      }
+      if (
+        "status" in payload &&
+        toAdminEventStatus(payload.status) === "unknown"
+      ) {
+        throw new Error(
+          `AdminEventsService.updateEvent: status invalido (${String(payload.status)})`,
+        );
+      }
       const { data: updated, error } = await this.db
         .from<EventRow>("events")
         .update(payload)
@@ -334,11 +419,44 @@ class AdminEventsServiceClass {
         logger.error("Error updating event:", error);
         throw error;
       }
+      if (!updated || updated.id !== id) {
+        throw new Error(
+          "AdminEventsService.updateEvent: ack nao prova o evento comandado",
+        );
+      }
 
       return mapAdminEvent(updated as EventRow);
     } catch (error) {
       logger.error("Error in updateEvent:", error);
       throw error;
+    }
+  }
+
+  /**
+   * Ack exato da mutacao (onda 319A): exatamente 1 linha, com o id
+   * comandado e, quando ha transicao, o status comandado. Linha de
+   * outro evento/status nao e sucesso deste comando.
+   */
+  private assertMutationAck(
+    data: Array<Pick<EventRow, "id" | "status">> | null,
+    id: string,
+    expectedStatus: AdminEventStatus | null,
+    action: string,
+  ): void {
+    if (!Array.isArray(data) || data.length === 0) {
+      throw new Error(
+        `Evento nao encontrado ou sem permissao para ${action}.`,
+      );
+    }
+    if (
+      data.length !== 1 ||
+      data[0]?.id !== id ||
+      (expectedStatus !== null &&
+        toAdminEventStatus(data[0]?.status) !== expectedStatus)
+    ) {
+      throw new Error(
+        `AdminEventsService: ack nao prova ${action} do evento comandado`,
+      );
     }
   }
 
@@ -350,7 +468,7 @@ class AdminEventsServiceClass {
         logger.error("Error deleting event:", error);
         throw error;
       }
-      if (!Array.isArray(data) || data.length === 0) throw new Error("Evento nao encontrado ou sem permissao para excluir.");
+      this.assertMutationAck(data, id, null, "excluir");
       return true;
     } catch (error) {
       logger.error("Error in deleteEvent:", error);
@@ -360,17 +478,20 @@ class AdminEventsServiceClass {
 
   async cancelEvent(id: string): Promise<boolean> {
     try {
-      // Sem .select(), RLS filtrando a linha devolve error=null e nada muda — sucesso falso.
+      // Pre-condicao = a transicao que a tela oferece (upcoming ->
+      // cancelled): lista velha nao cancela evento ja concluido/em
+      // andamento sobrescrevendo o estado real; sem linha = erro.
       const { data, error } = await this.db
         .from<EventRow>("events")
         .update({ status: "cancelled" })
         .eq("id", id)
-        .select("id");
+        .eq("status", "upcoming")
+        .select("id, status");
       if (error) {
         logger.error("Error cancelling event:", error);
         throw error;
       }
-      if (!Array.isArray(data) || data.length === 0) throw new Error("Evento nao encontrado ou sem permissao para cancelar.");
+      this.assertMutationAck(data, id, "cancelled", "cancelar");
       return true;
     } catch (error) {
       logger.error("Error in cancelEvent:", error);
@@ -380,17 +501,19 @@ class AdminEventsServiceClass {
 
   async markAsCompleted(id: string): Promise<boolean> {
     try {
-      // Sem .select(), RLS filtrando a linha devolve error=null e nada muda — sucesso falso.
+      // Idem: so ongoing -> completed; evento cancelado/futuro nao
+      // vira "concluido" por clique numa lista desatualizada.
       const { data, error } = await this.db
         .from<EventRow>("events")
         .update({ status: "completed" })
         .eq("id", id)
-        .select("id");
+        .eq("status", "ongoing")
+        .select("id, status");
       if (error) {
         logger.error("Error marking event as completed:", error);
         throw error;
       }
-      if (!Array.isArray(data) || data.length === 0) throw new Error("Evento nao encontrado ou sem permissao para concluir.");
+      this.assertMutationAck(data, id, "completed", "concluir");
       return true;
     } catch (error) {
       logger.error("Error in markAsCompleted:", error);
