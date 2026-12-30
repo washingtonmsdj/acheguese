@@ -146,6 +146,8 @@ jobs:
             tests/regression/auth/logout.test.ts `
             src/core/session/services/SessionService.initialization.spec.ts `
             src/core/session/services/SessionService.refresh-race.spec.ts `
+            src/core/routing/services/__tests__/duracao-arredondada.spec.ts `
+            src/core/professional/services/__tests__/seloProfissional.spec.ts `
             src/core/routing/components/__tests__/ProtectedRoute.spec.tsx `
             src/core/messaging/services/BusinessDirectMessagingService.test.ts `
             --pool=threads `
