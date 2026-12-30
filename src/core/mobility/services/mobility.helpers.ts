@@ -27,9 +27,11 @@ export function calculateDistanceKm(lat1: number, lng1: number, lat2: number, ln
 }
 
 export function formatDuration(minutes: number): string {
-  if (minutes < 60) return `${Math.round(minutes)} min`;
-  const hours = Math.floor(minutes / 60);
-  const remainingMinutes = Math.round(minutes % 60);
+  // Arredonda o total antes de separar: 119,6 min é "2h", nunca "1h 60min".
+  const total = Math.round(minutes);
+  if (total < 60) return `${total} min`;
+  const hours = Math.floor(total / 60);
+  const remainingMinutes = total % 60;
   return remainingMinutes > 0 ? `${hours}h ${remainingMinutes}min` : `${hours}h`;
 }
 

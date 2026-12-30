@@ -345,12 +345,13 @@ export function formatDuration(seconds: number): string {
   if (seconds < 60) {
     return `${Math.round(seconds)}s`;
   }
-  if (seconds < 3600) {
-    const minutes = Math.round(seconds / 60);
-    return `${minutes} min`;
+  // Arredonda o total antes de separar: nunca "60 min" nem "1h 60min".
+  const totalMinutes = Math.round(seconds / 60);
+  if (totalMinutes < 60) {
+    return `${totalMinutes} min`;
   }
-  const hours = Math.floor(seconds / 3600);
-  const minutes = Math.round((seconds % 3600) / 60);
+  const hours = Math.floor(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
   return minutes > 0 ? `${hours}h ${minutes}min` : `${hours}h`;
 }
 

@@ -148,7 +148,8 @@ export function mapProfessionalRow(row: ProfessionalRow): Professional {
     linkedin: optionalString(socialLinks.linkedin),
     website: optionalString(socialLinks.website),
     status: statusFromRow(row),
-    is_verified: Boolean(row.is_verified ?? profile?.verified),
+    // O selo é do cadastro profissional; a verificação da pessoa não vale como selo.
+    is_verified: row.is_verified === true,
     verified_at: row.verified_at ?? undefined,
     is_accepting_clients: row.is_accepting_clients ?? true,
     visibility: row.visibility as ProfessionalVisibility | undefined,
