@@ -194,3 +194,41 @@ export function resolveRideReportRow(row: RideReportRowLike): NormalizedRideRepo
     updated_at: updatedAt,
   };
 }
+
+/** Status que a moderacao pode comandar (nunca reabrir para `pending`). */
+export type RideReportModerationStatus = Exclude<ReportStatus, "pending">;
+
+export function normalizeRideReportModerationStatus(
+  value: unknown,
+): RideReportModerationStatus | null {
+  const status = normalizeReportStatus(value);
+  return status && status !== "pending" ? status : null;
+}
+
+export interface RideReportModerationCommand {
+  reportId: string;
+  status: RideReportModerationStatus;
+  /** Nota comandada ja normalizada: texto com trim ou `null` (limpar). */
+  resolutionNotes: string | null;
+  adminNotes: string | null;
+}
+
+/**
+ * Ack exato da RPC `moderate_ride_report` (retorna a linha `ride_reports`):
+ * sucesso so quando a linha devolvida e a do alvo comandado, com o status e
+ * as notas comandados. Ack ausente, de outro report, duplicado (array) ou
+ * com status/notas divergentes nao prova a moderacao (onda336a).
+ */
+export function isExactRideReportModerationAck(
+  data: unknown,
+  command: RideReportModerationCommand,
+): boolean {
+  if (!data || typeof data !== "object" || Array.isArray(data)) return false;
+  const row = data as Record<string, unknown>;
+  return (
+    row.id === command.reportId &&
+    normalizeReportStatus(row.status) === command.status &&
+    row.resolution_notes === command.resolutionNotes &&
+    row.admin_notes === command.adminNotes
+  );
+}

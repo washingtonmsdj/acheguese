@@ -45,12 +45,15 @@ const BUSINESS_CLAIMS_PAGE_SIZE = 1000;
  * esgotar o conjunto filtrado, com desempate por `id`. Sem isto,
  * a consulta unica era cortada pelo PostgREST em 1.000 linhas e
  * as reivindicacoes alem da janela sumiam da tela de moderacao
- * em silencio. Erro em qualquer pagina propaga: nenhuma lista
- * parcial disfarcada de completa e erro nunca vira lista vazia —
- * quem chama mostra erro + retry.
+ * em silencio. Onda 304A: erro em qualquer pagina PROPAGA —
+ * devolver [] afirmava "nenhuma reivindicacao" (fila limpa
+ * inventada) e escondia pendentes reais da moderacao. Linha
+ * malformada, duplicada ou de outro status que o filtrado
+ * tambem e erro, nunca exibida na fila errada.
  */
 export async function getBusinessClaims(filter?: string): Promise<unknown[]> {
   const rows: unknown[] = [];
+  const seenIds = new Set<string>();
   let from = 0;
 
   for (;;) {
@@ -70,9 +73,31 @@ export async function getBusinessClaims(filter?: string): Promise<unknown[]> {
     );
     if (error) throw error;
 
-    const page = data ?? [];
-    rows.push(...page);
-    if (page.length < BUSINESS_CLAIMS_PAGE_SIZE) return rows;
+    if (!Array.isArray(data)) {
+      throw new Error("Invalid business claims response");
+    }
+    for (const row of data) {
+      const claim = row as Record<string, unknown> | null;
+      if (
+        !claim ||
+        typeof claim !== "object" ||
+        typeof claim.id !== "string" ||
+        !claim.id ||
+        typeof claim.user_id !== "string" ||
+        !claim.user_id ||
+        typeof claim.business_id !== "string" ||
+        !claim.business_id ||
+        typeof claim.status !== "string" ||
+        !claim.status ||
+        seenIds.has(claim.id) ||
+        (filter && filter !== "todos" && claim.status !== filter)
+      ) {
+        throw new Error("Invalid business claims response");
+      }
+      seenIds.add(claim.id);
+    }
+    rows.push(...data);
+    if (data.length < BUSINESS_CLAIMS_PAGE_SIZE) return rows;
     from += BUSINESS_CLAIMS_PAGE_SIZE;
   }
 }
@@ -87,41 +112,34 @@ export async function getBusinessClaimDetails(
   profiles: { name: string };
   school_type: string | null;
 } | null> {
-  try {
-    const { data: business, error: businessError } = await supabase
-      .from("business_data")
-      .select("profile_id")
-      .eq("id", businessId)
-      .maybeSingle();
+  const { data: business, error: businessError } = await supabase
+    .from("business_data")
+    .select("profile_id")
+    .eq("id", businessId)
+    .maybeSingle();
 
-    if (businessError) throw businessError;
-    if (!business) return null;
+  if (businessError) throw businessError;
+  if (!business) return null;
 
-    const [profile, educationResult] = await Promise.all([
-      profileService.getProfileById(business.profile_id),
-      supabase
-        .from("education_profiles")
-        .select("school_type")
-        .eq("business_id", business.profile_id)
-        .maybeSingle(),
-    ]);
+  const [profile, educationResult] = await Promise.all([
+    profileService.getProfileById(business.profile_id),
+    supabase
+      .from("education_profiles")
+      .select("school_type")
+      .eq("business_id", business.profile_id)
+      .maybeSingle(),
+  ]);
 
-    if (educationResult.error) {
-      logger.warn(
-        "Failed to resolve Education claim metadata:",
-        educationResult.error,
-      );
-    }
+  // Onda 304A: sem saber se e escola publica, a tela liberava
+  // aprovacao sem evidencia/justificativa. Erro propaga e a
+  // fila mostra falha em vez de aprovar no escuro.
+  if (educationResult.error) throw educationResult.error;
 
-    return {
-      profile_id: business.profile_id,
-      profiles: { name: profile?.name ?? "Removida" },
-      school_type: educationResult.data?.school_type ?? null,
-    };
-  } catch (error) {
-    logger.error("Error fetching business claim details:", error);
-    return null;
-  }
+  return {
+    profile_id: business.profile_id,
+    profiles: { name: profile?.name ?? "Removida" },
+    school_type: educationResult.data?.school_type ?? null,
+  };
 }
 
 /**
@@ -388,16 +406,131 @@ export interface BusinessInstitutionScopeAdminModel {
   scopes: BusinessInstitutionScopeRecord[];
 }
 
+const INSTITUTION_AUTHORITY_KINDS: ReadonlySet<string> = new Set([
+  "maintainer",
+  "municipal_secretariat",
+  "state_secretariat",
+  "federal_authority",
+  "education_network",
+  "public_agency",
+]);
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isNonEmptyString(value: unknown): value is string {
+  return typeof value === "string" && value.trim().length > 0;
+}
+
+function isNullableNonEmptyString(value: unknown): boolean {
+  return value === null || isNonEmptyString(value);
+}
+
+function isHttpUrlString(value: unknown): value is string {
+  if (!isNonEmptyString(value) || value.trim().length > 2048) return false;
+  try {
+    const url = new URL(value.trim());
+    return url.protocol === "http:" || url.protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
+function isValidDateString(value: unknown): value is string {
+  return isNonEmptyString(value) && !Number.isNaN(Date.parse(value));
+}
+
+function assertInstitutionScopeAdminModel(
+  value: unknown,
+): BusinessInstitutionScopeAdminModel {
+  if (!isRecord(value)) throw new Error("Institution scope model malformed");
+  const { authorities, schools, scopes } = value;
+  if (!Array.isArray(authorities) || !Array.isArray(schools) || !Array.isArray(scopes)) {
+    throw new Error("Institution scope model malformed");
+  }
+  const authorityIds = new Set<string>();
+  for (const authority of authorities) {
+    if (
+      !isRecord(authority) ||
+      !isNonEmptyString(authority.profile_id) ||
+      !isNonEmptyString(authority.name) ||
+      authorityIds.has(authority.profile_id)
+    ) {
+      throw new Error("Institution scope authority malformed");
+    }
+    authorityIds.add(authority.profile_id);
+  }
+  const schoolIds = new Set<string>();
+  for (const school of schools) {
+    if (
+      !isRecord(school) ||
+      !isNonEmptyString(school.profile_id) ||
+      !isNonEmptyString(school.name) ||
+      !isNullableNonEmptyString(school.school_network) ||
+      !isNullableNonEmptyString(school.inep_code) ||
+      schoolIds.has(school.profile_id)
+    ) {
+      throw new Error("Institution scope school malformed");
+    }
+    schoolIds.add(school.profile_id);
+  }
+  const scopeIds = new Set<string>();
+  const activePairs = new Set<string>();
+  for (const scope of scopes) {
+    if (
+      !isRecord(scope) ||
+      !isNonEmptyString(scope.scope_id) ||
+      !isNonEmptyString(scope.authority_profile_id) ||
+      !isNonEmptyString(scope.authority_name) ||
+      !isNonEmptyString(scope.target_profile_id) ||
+      !isNonEmptyString(scope.target_name) ||
+      scope.authority_profile_id === scope.target_profile_id ||
+      !INSTITUTION_AUTHORITY_KINDS.has(scope.authority_kind as string) ||
+      !isNullableNonEmptyString(scope.school_network) ||
+      !isNullableNonEmptyString(scope.inep_code) ||
+      !isHttpUrlString(scope.evidence_url) ||
+      !isNonEmptyString(scope.grant_reason) ||
+      !isValidDateString(scope.granted_at) ||
+      typeof scope.is_active !== "boolean" ||
+      scopeIds.has(scope.scope_id)
+    ) {
+      throw new Error("Institution scope record malformed");
+    }
+    // Ativo/revogado tem de fechar com a prova de revogacao: um
+    // is_active mentiroso mostraria autoridade revogada como vigente
+    // (ou esconderia uma vigente no historico).
+    if (scope.is_active) {
+      if (scope.revoked_at !== null || scope.revocation_reason !== null) {
+        throw new Error("Institution scope active state inconsistent");
+      }
+      const pair = `${scope.authority_profile_id}:${scope.target_profile_id}`;
+      if (activePairs.has(pair)) {
+        throw new Error("Institution scope active pair duplicated");
+      }
+      activePairs.add(pair);
+    } else if (
+      !isValidDateString(scope.revoked_at) ||
+      !isNonEmptyString(scope.revocation_reason)
+    ) {
+      throw new Error("Institution scope revoked state inconsistent");
+    }
+    scopeIds.add(scope.scope_id);
+  }
+  return value as unknown as BusinessInstitutionScopeAdminModel;
+}
+
 /**
  * Le o modelo administrativo de autoridade institucional sem expor a tabela
- * private ao browser.
+ * private ao browser. Payload malformado vira null (erro na tela), nunca
+ * lista vazia/ativa inventada.
  */
 export async function getBusinessInstitutionScopeAdminModel(): Promise<
   BusinessInstitutionScopeAdminModel | null
 > {
   try {
-    return await invokeSupabaseBroker<
-      BusinessInstitutionScopeAdminModel,
+    const model = await invokeSupabaseBroker<
+      unknown,
       "getInstitutionScopeAdminModel"
     >({
       action: "getInstitutionScopeAdminModel",
@@ -405,6 +538,7 @@ export async function getBusinessInstitutionScopeAdminModel(): Promise<
       serviceName: "BusinessAdmin",
       noDataMessage: "Institution scope broker returned no admin model",
     });
+    return assertInstitutionScopeAdminModel(model);
   } catch (error) {
     logger.error("Error loading business institution scope admin model:", error);
     return null;
@@ -416,18 +550,42 @@ export async function getBusinessInstitutionScopeAdminModel(): Promise<
  *
  * A autorizacao real permanece no banco e no admin-business-rpc. Esta funcao
  * nao grava memberships nas escolas e nao transfere ownership estrutural.
+ * Entrada invalida nao chega ao broker e ack que nao seja um id
+ * nao-vazio nunca vira sucesso.
  */
 export async function grantBusinessInstitutionScope(
   input: GrantBusinessInstitutionScopeInput,
 ): Promise<string | null> {
+  const authorityProfileId = input?.authorityProfileId?.trim() ?? "";
+  const targetProfileId = input?.targetProfileId?.trim() ?? "";
+  const evidenceUrl = input?.evidenceUrl?.trim() ?? "";
+  const grantReason = input?.grantReason?.trim() ?? "";
+  if (
+    !authorityProfileId ||
+    !targetProfileId ||
+    authorityProfileId === targetProfileId ||
+    !INSTITUTION_AUTHORITY_KINDS.has(input?.authorityKind) ||
+    !isHttpUrlString(evidenceUrl) ||
+    grantReason.length < 10 ||
+    grantReason.length > 1000
+  ) {
+    return null;
+  }
   try {
-    return await invokeSupabaseBroker<string, "grantInstitutionScope">({
+    const scopeId = await invokeSupabaseBroker<unknown, "grantInstitutionScope">({
       action: "grantInstitutionScope",
       functionName: "admin-business-rpc",
-      params: input,
+      params: {
+        authorityProfileId,
+        targetProfileId,
+        authorityKind: input.authorityKind,
+        evidenceUrl,
+        grantReason,
+      },
       serviceName: "BusinessAdmin",
       noDataMessage: "Institution scope broker returned no scope id",
     });
+    return isNonEmptyString(scopeId) ? scopeId.trim() : null;
   } catch (error) {
     logger.error("Error granting business institution scope:", error);
     return null;
@@ -435,23 +593,34 @@ export async function grantBusinessInstitutionScope(
 }
 
 /**
- * Revoga imediatamente uma gestao institucional herdada.
+ * Revoga imediatamente uma gestao institucional herdada. A RPC devolve
+ * boolean: ack `false`/malformado e falha, nunca sucesso.
  */
 export async function revokeBusinessInstitutionScope(
   scopeId: string,
   revocationReason: string,
 ): Promise<boolean> {
+  const normalizedScopeId = scopeId?.trim() ?? "";
+  const normalizedReason = revocationReason?.trim() ?? "";
+  if (
+    !normalizedScopeId ||
+    normalizedReason.length < 10 ||
+    normalizedReason.length > 1000
+  ) {
+    return false;
+  }
   try {
-    await invokeSupabaseBrokerCommand({
+    const ack = await invokeSupabaseBroker<unknown, "revokeInstitutionScope">({
       action: "revokeInstitutionScope",
       functionName: "admin-business-rpc",
       params: {
-        scopeId,
-        revocationReason: revocationReason.trim(),
+        scopeId: normalizedScopeId,
+        revocationReason: normalizedReason,
       },
       serviceName: "BusinessAdmin",
+      noDataMessage: "Institution scope broker returned no revoke ack",
     });
-    return true;
+    return ack === true;
   } catch (error) {
     logger.error("Error revoking business institution scope:", error);
     return false;

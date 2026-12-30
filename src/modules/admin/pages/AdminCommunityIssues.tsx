@@ -4,7 +4,7 @@
  * SSOT: Usa adminCommunityIssuesService
  */
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { adminCommunityIssuesService } from "@/core/admin";
 import { Button } from "@/shared/components/ui/button";
@@ -43,6 +43,7 @@ import { AdminCommunityIssuesReviewList } from "./community-issues/AdminCommunit
 import { AdminCommunityIssuesStats } from "./community-issues/AdminCommunityIssuesStats";
 import { AdminCommunityIssuesTable } from "./community-issues/AdminCommunityIssuesTable";
 import type { IssueAdminItem } from "./community-issues/AdminCommunityIssues.types";
+import { clampIssuesPage } from "./community-issues/adminCommunityIssuesListState";
 
 function IssuesErrorState({ label, onRetry }: { label: string; onRetry: () => void }) {
   return (
@@ -57,6 +58,13 @@ function IssuesErrorState({ label, onRetry }: { label: string; onRetry: () => vo
     </div>
   );
 }
+import {
+  canCloseIssueModerationDialog,
+  canOpenIssueModerationDialog,
+  isIssueModerationPending,
+  shouldCloseIssueDialogOnAck,
+  type OpenIssueModerationDialog,
+} from "./community-issues/adminCommunityIssuesDialogState";
 
 export default function AdminCommunityIssues() {
   const queryClient = useQueryClient();
@@ -73,6 +81,8 @@ export default function AdminCommunityIssues() {
   const [removalReason, setRemovalReason] = useState("");
   const [showStatusDialog, setShowStatusDialog] = useState(false);
   const [newStatus, setNewStatus] = useState<IssueStatus | "">("");
+  // Diálogo aberto (tipo+alvo) para o ack só fechar o diálogo comandado.
+  const openDialogRef = useRef<OpenIssueModerationDialog | null>(null);
 
   // Buscar estatísticas
   const { data: stats, isError: statsError, refetch: refetchStats } = useQuery({
@@ -96,11 +106,19 @@ export default function AdminCommunityIssues() {
   });
 
   // Buscar issues sob revisão
-  const { data: reviewIssues, isError: reviewError, refetch: refetchReview } = useQuery({
+  const { data: reviewIssues, isLoading: reviewLoading, isError: reviewError, refetch: refetchReview } = useQuery({
     queryKey: ["admin-community-issues-review"],
     queryFn: () => adminCommunityIssuesService.getIssuesUnderReview(),
     enabled: activeTab === "review",
   });
+
+  // Filtro/busca que encolhe o resultado nao deixa a pagina alem do fim
+  // (tabela vazia falsa): volta para a ultima pagina provada.
+  useEffect(() => {
+    if (!issuesData) return;
+    const clamped = clampIssuesPage(page, issuesData.totalPages);
+    if (clamped !== page) setPage(clamped);
+  }, [issuesData, page]);
 
   // Buscar analytics
   const { data: topSupported, isError: topError, refetch: refetchTop } = useQuery({
@@ -124,13 +142,16 @@ export default function AdminCommunityIssues() {
       const removed = await adminCommunityIssuesService.removeIssue(id, reason);
       if (!removed) throw new Error("community_issue_remove_failed");
     },
-    onSuccess: () => {
+    onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({ queryKey: ["admin-community-issues"] });
       queryClient.invalidateQueries({ queryKey: ["admin-community-issues-stats"] });
       toast.success("Issue removido com sucesso");
-      setShowRemoveDialog(false);
-      setSelectedIssue(null);
-      setRemovalReason("");
+      if (shouldCloseIssueDialogOnAck(openDialogRef.current, "remove", variables.id)) {
+        openDialogRef.current = null;
+        setShowRemoveDialog(false);
+        setSelectedIssue(null);
+        setRemovalReason("");
+      }
     },
     onError: () => {
       toast.error("Erro ao remover issue");
@@ -142,13 +163,16 @@ export default function AdminCommunityIssues() {
       const updated = await adminCommunityIssuesService.updateStatus(id, status);
       if (!updated) throw new Error("community_issue_status_update_failed");
     },
-    onSuccess: () => {
+    onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({ queryKey: ["admin-community-issues"] });
       queryClient.invalidateQueries({ queryKey: ["admin-community-issues-stats"] });
       toast.success("Status atualizado");
-      setShowStatusDialog(false);
-      setSelectedIssue(null);
-      setNewStatus("");
+      if (shouldCloseIssueDialogOnAck(openDialogRef.current, "status", variables.id)) {
+        openDialogRef.current = null;
+        setShowStatusDialog(false);
+        setSelectedIssue(null);
+        setNewStatus("");
+      }
     },
     onError: () => {
       toast.error("Erro ao atualizar status");
@@ -171,6 +195,54 @@ export default function AdminCommunityIssues() {
     },
   });
 
+  const moderationPending = {
+    remove: removeMutation.isPending,
+    status: updateStatusMutation.isPending,
+    clearReview: clearReviewMutation.isPending,
+  };
+  const isModerationPending = isIssueModerationPending(moderationPending);
+
+  const openRemoveDialog = (issue: IssueAdminItem) => {
+    if (!canOpenIssueModerationDialog(moderationPending, issue.id)) return;
+    setSelectedIssue(issue);
+    setRemovalReason("");
+    setNewStatus("");
+    setShowStatusDialog(false);
+    openDialogRef.current = { kind: "remove", issueId: issue.id };
+    setShowRemoveDialog(true);
+  };
+
+  const openStatusDialog = (issue: IssueAdminItem) => {
+    if (!canOpenIssueModerationDialog(moderationPending, issue.id)) return;
+    setSelectedIssue(issue);
+    setNewStatus("");
+    setRemovalReason("");
+    setShowRemoveDialog(false);
+    openDialogRef.current = { kind: "status", issueId: issue.id };
+    setShowStatusDialog(true);
+  };
+
+  const closeRemoveDialog = () => {
+    if (!canCloseIssueModerationDialog(removeMutation.isPending)) return;
+    openDialogRef.current = null;
+    setShowRemoveDialog(false);
+    setSelectedIssue(null);
+    setRemovalReason("");
+  };
+
+  const closeStatusDialog = () => {
+    if (!canCloseIssueModerationDialog(updateStatusMutation.isPending)) return;
+    openDialogRef.current = null;
+    setShowStatusDialog(false);
+    setSelectedIssue(null);
+    setNewStatus("");
+  };
+
+  const handleClearReview = (issueId: string) => {
+    if (!canOpenIssueModerationDialog(moderationPending, issueId)) return;
+    clearReviewMutation.mutate(issueId);
+  };
+
   return (
     <div className="space-y-6">
       {/* Header */}
@@ -191,7 +263,13 @@ export default function AdminCommunityIssues() {
       )}
 
       {/* Tabs */}
-      <Tabs value={activeTab} onValueChange={setActiveTab}>
+      <Tabs
+        value={activeTab}
+        onValueChange={(tab) => {
+          setActiveTab(tab);
+          setPage(1);
+        }}
+      >
         <TabsList>
           <TabsTrigger value="all">Todos os Issues</TabsTrigger>
           <TabsTrigger value="review">
@@ -211,10 +289,22 @@ export default function AdminCommunityIssues() {
             statusFilter={statusFilter}
             categoryFilter={categoryFilter}
             priorityFilter={priorityFilter}
-            onSearchChange={setSearch}
-            onStatusFilterChange={setStatusFilter}
-            onCategoryFilterChange={setCategoryFilter}
-            onPriorityFilterChange={setPriorityFilter}
+            onSearchChange={(value) => {
+              setSearch(value);
+              setPage(1);
+            }}
+            onStatusFilterChange={(value) => {
+              setStatusFilter(value);
+              setPage(1);
+            }}
+            onCategoryFilterChange={(value) => {
+              setCategoryFilter(value);
+              setPage(1);
+            }}
+            onPriorityFilterChange={(value) => {
+              setPriorityFilter(value);
+              setPage(1);
+            }}
           />
           {issuesError ? (
             <IssuesErrorState label="os issues" onRetry={() => void refetchIssues()} />
@@ -223,17 +313,11 @@ export default function AdminCommunityIssues() {
             issuesData={issuesData}
             isLoading={isLoading}
             page={page}
-            isClearingReview={clearReviewMutation.isPending}
+            isModerationPending={isModerationPending}
             onPageChange={setPage}
-            onClearReview={(issueId) => clearReviewMutation.mutate(issueId)}
-            onOpenStatusDialog={(issue) => {
-              setSelectedIssue(issue);
-              setShowStatusDialog(true);
-            }}
-            onOpenRemoveDialog={(issue) => {
-              setSelectedIssue(issue);
-              setShowRemoveDialog(true);
-            }}
+            onClearReview={handleClearReview}
+            onOpenStatusDialog={openStatusDialog}
+            onOpenRemoveDialog={openRemoveDialog}
           />
           )}
         </TabsContent>
@@ -244,12 +328,10 @@ export default function AdminCommunityIssues() {
           ) : (
           <AdminCommunityIssuesReviewList
             reviewIssues={reviewIssues}
-            isClearingReview={clearReviewMutation.isPending}
-            onClearReview={(issueId) => clearReviewMutation.mutate(issueId)}
-            onOpenRemoveDialog={(issue) => {
-              setSelectedIssue(issue);
-              setShowRemoveDialog(true);
-            }}
+            isLoading={reviewLoading}
+            isModerationPending={isModerationPending}
+            onClearReview={handleClearReview}
+            onOpenRemoveDialog={openRemoveDialog}
           />
           )}
         </TabsContent>
@@ -274,7 +356,7 @@ export default function AdminCommunityIssues() {
       </Tabs>
 
       {/* Dialog de Remoção */}
-      <Dialog open={showRemoveDialog} onOpenChange={setShowRemoveDialog}>
+      <Dialog open={showRemoveDialog} onOpenChange={(open) => { if (!open) closeRemoveDialog(); }}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Remover Issue</DialogTitle>
@@ -288,22 +370,21 @@ export default function AdminCommunityIssues() {
               value={removalReason}
               onChange={(e) => setRemovalReason(e.target.value)}
               rows={4}
+              disabled={removeMutation.isPending}
             />
           </div>
           <DialogFooter>
             <Button
               variant="outline"
-              onClick={() => {
-                setShowRemoveDialog(false);
-                setSelectedIssue(null);
-                setRemovalReason("");
-              }}
+              onClick={closeRemoveDialog}
+              disabled={removeMutation.isPending}
             >
               Cancelar
             </Button>
             <Button
               variant="destructive"
               onClick={() => {
+                if (removeMutation.isPending) return;
                 if (selectedIssue && removalReason.trim().length >= 3) {
                   removeMutation.mutate({ id: selectedIssue.id, reason: removalReason });
                 } else {
@@ -319,7 +400,7 @@ export default function AdminCommunityIssues() {
       </Dialog>
 
       {/* Dialog de Atualização de Status */}
-      <Dialog open={showStatusDialog} onOpenChange={setShowStatusDialog}>
+      <Dialog open={showStatusDialog} onOpenChange={(open) => { if (!open) closeStatusDialog(); }}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Atualizar Status</DialogTitle>
@@ -328,7 +409,7 @@ export default function AdminCommunityIssues() {
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
-            <Select value={newStatus} onValueChange={(value) => setNewStatus(value as IssueStatus)}>
+            <Select value={newStatus} onValueChange={(value) => setNewStatus(value as IssueStatus)} disabled={updateStatusMutation.isPending}>
               <SelectTrigger>
                 <SelectValue placeholder="Selecione o status" />
               </SelectTrigger>
@@ -344,16 +425,14 @@ export default function AdminCommunityIssues() {
           <DialogFooter>
             <Button
               variant="outline"
-              onClick={() => {
-                setShowStatusDialog(false);
-                setSelectedIssue(null);
-                setNewStatus("");
-              }}
+              onClick={closeStatusDialog}
+              disabled={updateStatusMutation.isPending}
             >
               Cancelar
             </Button>
             <Button
               onClick={() => {
+                if (updateStatusMutation.isPending) return;
                 if (selectedIssue && newStatus) {
                   updateStatusMutation.mutate({ id: selectedIssue.id, status: newStatus as IssueStatus });
                 } else {

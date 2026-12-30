@@ -17,6 +17,7 @@ import type { GroupsViewProps } from '../../sections/types';
 
 export function GroupsView({
   groups,
+  searchQuery,
   allLocations,
   isToggling,
   onToggleGroup,
@@ -26,7 +27,11 @@ export function GroupsView({
     return (
       <div className="text-center py-12">
         <Users className="h-10 w-10 text-muted-foreground mx-auto mb-2 opacity-30" />
-        <p className="text-sm text-muted-foreground">Nenhum grupo territorial encontrado</p>
+        <p className="text-sm text-muted-foreground">
+          {searchQuery.trim()
+            ? `Nenhum resultado para a busca “${searchQuery.trim()}”`
+            : 'Nenhum grupo territorial encontrado'}
+        </p>
       </div>
     );
   }
@@ -34,8 +39,11 @@ export function GroupsView({
   return (
     <div className="space-y-3">
       {groups.map(group => {
-        const memberIds = group.member_ids || [];
+        const memberIds = [...new Set(group.member_ids || [])];
         const memberLocations = allLocations.filter(loc => memberIds.includes(loc.id));
+        // Membro cujo id não resolve na leitura continua sendo membro:
+        // contar só os resolvidos inventava "0 bairros" e escondia o grupo.
+        const unresolvedMembers = memberIds.length - memberLocations.length;
         const anchorCity = allLocations.find(loc => loc.id === group.parent_id);
         
         return (
@@ -68,7 +76,7 @@ export function GroupsView({
                     </>
                   )}
                   <span>•</span>
-                  <span className="shrink-0">{memberLocations.length} bairros</span>
+                  <span className="shrink-0">{memberIds.length} bairros</span>
                 </div>
               </div>
               
@@ -91,14 +99,14 @@ export function GroupsView({
             </div>
             
             {/* Grid compacto de bairros */}
-            {memberLocations.length > 0 && (
+            {memberIds.length > 0 && (
               <>
                 <div className="flex items-center justify-between pt-3 border-t border-purple-500/10 mb-2">
                   <p className="text-[11px] text-muted-foreground">
                     Bairros membros do grupo
                   </p>
                   <Badge variant="outline" className="text-[9px] px-1.5 py-0 border-purple-500/20">
-                    {memberLocations.length}
+                    {memberIds.length}
                   </Badge>
                 </div>
                 <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-1.5">
@@ -113,6 +121,11 @@ export function GroupsView({
                     </div>
                   ))}
                 </div>
+                {unresolvedMembers > 0 && (
+                  <p className="text-[11px] text-amber-600 mt-2">
+                    {unresolvedMembers} não localizado{unresolvedMembers > 1 ? 's' : ''} na leitura de localizações
+                  </p>
+                )}
               </>
             )}
           </div>

@@ -49,6 +49,7 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/shared/components/ui/tabs";
 import { toast } from "sonner";
 import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
+import { deriveAdminClassifiedsMetricCards } from "./AdminClassificadosStats.model";
 
 const PAGE_SIZE = 20;
 const SELLERS_LIMIT = 30;
@@ -187,7 +188,11 @@ export default function AdminClassificados() {
     );
   }
 
-  const stats = statsQuery.data;
+  const metricCards = deriveAdminClassifiedsMetricCards({
+    stats: statsQuery,
+    categories: categoriesQuery,
+    sellers: sellersQuery,
+  });
   const categoryCoverage = categoriesQuery.data;
   const policy = policyQuery.data;
   const catalog = classifiedsQuery.data;
@@ -204,32 +209,36 @@ export default function AdminClassificados() {
       <AdminStatsGrid>
         <AdminStatsCard
           title="Total de anúncios"
-          value={stats?.total || 0}
-          subtitle={`${stats?.active || 0} ativos · ${stats?.pending || 0} pendentes`}
+          value={metricCards.totalAds.value}
+          subtitle={metricCards.totalAds.subtitle}
           icon={ListTree}
-          loading={statsQuery.isLoading}
+          loading={metricCards.totalAds.loading}
         />
         <AdminStatsCard
           title="Categorias ativas"
-          value={
-            categoriesQuery.isLoading
-              ? 0
-              : `${categoryCoverage?.activeCategories || 0}/${categoryCoverage?.totalCategories || 0}`
-          }
-          subtitle={`${categoryCoverage?.totalSubcategories || 0} subcategorias`}
+          value={metricCards.categories.value}
+          subtitle={metricCards.categories.subtitle}
           icon={Tags}
           iconColor="text-sky-600"
-          loading={categoriesQuery.isLoading}
+          loading={metricCards.categories.loading}
         />
         <AdminStatsCard
           title="Vendedores com anúncios"
-          value={sellers?.totalSellers || 0}
-          subtitle={`${sellers?.sellersWithActiveAds || 0} com anúncios ativos`}
+          value={metricCards.sellers.value}
+          subtitle={metricCards.sellers.subtitle}
           icon={Store}
           iconColor="text-emerald-600"
-          loading={sellersQuery.isLoading && tab === "sellers"}
+          loading={metricCards.sellers.loading}
         />
       </AdminStatsGrid>
+
+      {statsQuery.isError && !statsQuery.data ? (
+        <AdminErrorState
+          title="Falha ao carregar estatísticas de classificados"
+          description="Os totais do catálogo não foram lidos nesta tentativa; nenhum número acima é uma medição."
+          onRetry={() => void statsQuery.refetch()}
+        />
+      ) : null}
 
       <Tabs value={tab} onValueChange={setTab}>
         <TabsList>

@@ -310,6 +310,8 @@ describe("AdminEventsService.getStats — esgotamento (onda 19)", () => {
       ongoing: 300,
       completed: 200,
       cancelled: 100,
+      // Onda 319A: status fora do contrato tem bucket proprio.
+      unknown: 0,
     });
   });
 

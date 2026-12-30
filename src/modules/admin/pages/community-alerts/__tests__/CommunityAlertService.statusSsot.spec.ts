@@ -148,7 +148,13 @@ describe("status de alerta — lista runtime única (SSOT domínio)", () => {
       "src/modules/admin/pages/community-alerts/AdminCommunityAlertsFilters.tsx",
       "utf8",
     );
-    expect(filters).toContain("ALERT_STATUS_VALUES");
+    expect(filters).toContain("ALERT_STATUS_FILTER_OPTIONS");
+    const filterModel = readFileSync(
+      "src/modules/admin/pages/moderationFilters.model.ts",
+      "utf8",
+    );
+    expect(filterModel).toContain("ALERT_STATUS_VALUES");
+    expect(filterModel).toContain("getAlertStatusLabel");
     expect(filters).not.toMatch(/SelectItem value="(ativo|encerrado|expirado|removido)"/);
 
     const badges = readFileSync(

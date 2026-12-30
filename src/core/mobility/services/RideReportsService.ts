@@ -2,7 +2,9 @@ import { extractErrorMessage } from "@/shared/utils/friendlyError";
 import { supabase, type Database } from "@/integrations/supabase";
 import { logger } from "@/shared/utils/logger";
 import {
+  isExactRideReportModerationAck,
   normalizeReportSeverity,
+  normalizeRideReportModerationStatus,
   normalizeReportStatus,
   normalizeReportType,
   resolveRideReportRow,
@@ -173,17 +175,26 @@ export class RideReportsService {
   }
 
   static async updateReport(reportId: string, updates: UpdateReportInput): Promise<void> {
+    // Alvo e comando provados antes da RPC: id vazio ou status fora do
+    // contrato de moderacao (incl. `pending`) nao vao ao banco (onda336a).
+    const targetId = typeof reportId === "string" ? reportId.trim() : "";
+    const status = normalizeRideReportModerationStatus(updates?.status);
+    if (!targetId || !status) {
+      throw new Error("Report ou status de moderacao invalido");
+    }
+    const resolutionNotes = updates.resolutionNotes?.trim() || null;
+    const adminNotes = updates.adminNotes?.trim() || null;
     try {
       logger.info("RideReportsService.updateReport", {
-        reportId,
-        status: updates.status,
+        reportId: targetId,
+        status,
       });
 
-      const { error } = await supabase.rpc("moderate_ride_report", {
-        p_report_id: reportId,
-        p_status: updates.status,
-        p_resolution_notes: updates.resolutionNotes?.trim() || undefined,
-        p_admin_notes: updates.adminNotes?.trim() || undefined,
+      const { data, error } = await supabase.rpc("moderate_ride_report", {
+        p_report_id: targetId,
+        p_status: status,
+        p_resolution_notes: resolutionNotes ?? undefined,
+        p_admin_notes: adminNotes ?? undefined,
       });
 
       if (error) {
@@ -191,7 +202,20 @@ export class RideReportsService {
         throw error;
       }
 
-      logger.info("RideReportsService.updateReport - success", { reportId });
+      // A RPC devolve a linha moderada: sem ack exato id+status+notas do
+      // alvo comandado, nao ha prova de que este report mudou.
+      if (
+        !isExactRideReportModerationAck(data, {
+          reportId: targetId,
+          status,
+          resolutionNotes,
+          adminNotes,
+        })
+      ) {
+        throw new Error("Moderacao do report sem confirmacao do servidor");
+      }
+
+      logger.info("RideReportsService.updateReport - success", { reportId: targetId });
     } catch (error) {
       logger.error("RideReportsService.updateReport - exception", error as Error);
       throw error;

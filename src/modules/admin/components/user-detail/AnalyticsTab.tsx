@@ -58,6 +58,11 @@ function getRiskLevel(score: number): { label: string; tone: RiskTone } {
   return { label: "Baixo", tone: "success" };
 }
 
+// Contagem ausente é desconhecida; só zero provado aparece como 0.
+function driverMetricLabel(value: number | null): string {
+  return value === null ? "N/A" : String(value);
+}
+
 export function AnalyticsTab({
   user,
   driverData,
@@ -89,7 +94,7 @@ export function AnalyticsTab({
 
   const riskLevel = getRiskLevel(riskScore);
   const riskTone = RISK_TONE_CLASSES[riskLevel.tone];
-  const driverCancellationCount = driverData?.total_rides_cancelled ?? 0;
+  const driverCancellationCount = driverData?.total_rides_cancelled ?? null;
   const driverAcceptanceRate = driverData?.acceptance_rate ?? null;
 
   const patterns: Array<{
@@ -112,7 +117,7 @@ export function AnalyticsTab({
       tone: "destructive",
     });
   }
-  if (driverData && driverCancellationCount > 5) {
+  if (driverData && driverCancellationCount !== null && driverCancellationCount > 5) {
     patterns.push({
       icon: AlertCircle,
       text: `${driverCancellationCount} corridas canceladas`,
@@ -225,25 +230,27 @@ export function AnalyticsTab({
                     {driverAcceptanceRate === null ? "N/A" : `${driverAcceptanceRate}%`}
                   </span>
                 </div>
-                <Progress value={driverAcceptanceRate ?? 0} className="h-2" />
+                {driverAcceptanceRate === null ? null : (
+                  <Progress value={driverAcceptanceRate} className="h-2" />
+                )}
               </div>
 
               <div className="mt-3 grid grid-cols-3 gap-2">
                 <MetricCard
                   compact
                   label="Registradas"
-                  value={String(driverData.total_rides ?? 0)}
+                  value={driverMetricLabel(driverData.total_rides)}
                 />
                 <MetricCard
                   compact
                   label="Concluídas"
-                  value={String(driverData.total_rides_completed ?? 0)}
+                  value={driverMetricLabel(driverData.total_rides_completed)}
                   tone="success"
                 />
                 <MetricCard
                   compact
                   label="Canceladas"
-                  value={String(driverCancellationCount)}
+                  value={driverMetricLabel(driverCancellationCount)}
                   tone="destructive"
                 />
               </div>

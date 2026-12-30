@@ -7,6 +7,9 @@ type AdminVagasStatsCardsProps = {
 };
 
 export function AdminVagasStatsCards({ stats }: AdminVagasStatsCardsProps) {
+  // Sem medicao confirmada (carregando/erro) nao existe numero:
+  // "—" em vez de zero inventado. Zero so com leitura confirmada.
+  const value = (n: number | undefined) => (stats ? (n ?? 0) : "—");
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
       <Card>
@@ -17,9 +20,9 @@ export function AdminVagasStatsCards({ stats }: AdminVagasStatsCardsProps) {
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="text-2xl font-bold">{stats?.total || 0}</div>
+          <div className="text-2xl font-bold">{value(stats?.total)}</div>
           <p className="text-xs text-muted-foreground mt-1">
-            {stats?.published || 0} publicadas
+            {value(stats?.published)} publicadas
           </p>
         </CardContent>
       </Card>
@@ -32,9 +35,9 @@ export function AdminVagasStatsCards({ stats }: AdminVagasStatsCardsProps) {
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="text-2xl font-bold text-green-600">{stats?.published || 0}</div>
+          <div className="text-2xl font-bold text-green-600">{value(stats?.published)}</div>
           <p className="text-xs text-muted-foreground mt-1">
-            {stats?.total ? Math.round((stats.published / stats.total) * 100) : 0}% do total
+            {stats && stats.total > 0 ? `${Math.round((stats.published / stats.total) * 100)}% do total` : "Sem denominador medido"}
           </p>
         </CardContent>
       </Card>
@@ -47,7 +50,7 @@ export function AdminVagasStatsCards({ stats }: AdminVagasStatsCardsProps) {
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="text-2xl font-bold text-yellow-600">{stats?.pendingReview || 0}</div>
+          <div className="text-2xl font-bold text-yellow-600">{value(stats?.pendingReview)}</div>
           <p className="text-xs text-muted-foreground mt-1">
             Aguardando moderação
           </p>
@@ -62,7 +65,7 @@ export function AdminVagasStatsCards({ stats }: AdminVagasStatsCardsProps) {
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="text-2xl font-bold text-gray-600">{stats?.closed || 0}</div>
+          <div className="text-2xl font-bold text-gray-600">{value(stats?.closed)}</div>
           <p className="text-xs text-muted-foreground mt-1">
             Finalizadas
           </p>
@@ -77,7 +80,7 @@ export function AdminVagasStatsCards({ stats }: AdminVagasStatsCardsProps) {
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="text-2xl font-bold text-blue-600">{stats?.destaques || 0}</div>
+          <div className="text-2xl font-bold text-blue-600">{value(stats?.destaques)}</div>
           <p className="text-xs text-muted-foreground mt-1">
             Vagas com destaque ativo
           </p>

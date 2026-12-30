@@ -24,7 +24,8 @@ export function ReputationSourcesCard({ sources }: ReputationSourcesCardProps) {
               <div className="space-y-1">
                 <div className="font-medium">{source.label}</div>
                 <div className="text-xs text-muted-foreground">
-                  Score {formatScore(source.score)} - volume {source.volume}
+                  Score {formatScore(source.score)} - volume{" "}
+                  {source.volume ?? "desconhecido"}
                 </div>
               </div>
               <div className="flex flex-wrap gap-2">

@@ -18,6 +18,11 @@ import type {
   HighlightTerritoryType,
   HighlightStatus,
 } from '@/core/territorial/highlights/types';
+import {
+  highlightIsoToLocalInput,
+  highlightLocalInputToIso,
+  parseHighlightPosition,
+} from './HighlightForm.model';
 
 const HIGHLIGHT_TYPES: Array<{ value: HighlightType; label: string }> = [
   { value: 'business',   label: 'Empresa' },
@@ -51,19 +56,11 @@ type FormState = {
   ends_at: string;
 };
 
-function toDatetimeLocal(iso?: string | null): string {
-  if (!iso) return '';
-  // datetime-local expects "YYYY-MM-DDTHH:MM"
-  return iso.slice(0, 16);
-}
+const INVALID_STORED_DATE_ERROR =
+  'Data gravada inválida: corrija ou limpe o campo de data antes de salvar.';
 
-function fromDatetimeLocal(val: string): string | undefined {
-  if (!val) return undefined;
-  return new Date(val).toISOString();
-}
-
-export function HighlightForm({ defaultTerritory, initial, onClose, onSave, isSaving, error }: Props) {
-  const [form, setForm] = useState<FormState>({
+function initialFormState(initial: TerritorialHighlight | null): FormState {
+  return {
     highlight_type: initial?.highlight_type ?? 'notice',
     entity_id:      initial?.entity_id ?? '',
     title:          initial?.title ?? '',
@@ -73,32 +70,45 @@ export function HighlightForm({ defaultTerritory, initial, onClose, onSave, isSa
     cta_url:        initial?.cta_url ?? '',
     position:       String(initial?.position ?? 0),
     status:         initial?.status ?? 'active',
-    starts_at:      toDatetimeLocal(initial?.starts_at),
-    ends_at:        toDatetimeLocal(initial?.ends_at),
-  });
+    starts_at:      highlightIsoToLocalInput(initial?.starts_at).value,
+    ends_at:        highlightIsoToLocalInput(initial?.ends_at).value,
+  };
+}
 
-  const [validationError, setValidationError] = useState<string | null>(null);
+function initialInvalidStoredDates(initial: TerritorialHighlight | null) {
+  return {
+    starts_at: highlightIsoToLocalInput(initial?.starts_at).invalid,
+    ends_at:   highlightIsoToLocalInput(initial?.ends_at).invalid,
+  };
+}
+
+export function HighlightForm({ defaultTerritory, initial, onClose, onSave, isSaving, error }: Props) {
+  const [form, setForm] = useState<FormState>(() => initialFormState(initial));
+  const [invalidStoredDates, setInvalidStoredDates] = useState(() =>
+    initialInvalidStoredDates(initial),
+  );
+
+  const [validationError, setValidationError] = useState<string | null>(() => {
+    const invalid = initialInvalidStoredDates(initial);
+    return invalid.starts_at || invalid.ends_at ? INVALID_STORED_DATE_ERROR : null;
+  });
 
   // Reset quando troca de initial
   useEffect(() => {
-    setForm({
-      highlight_type: initial?.highlight_type ?? 'notice',
-      entity_id:      initial?.entity_id ?? '',
-      title:          initial?.title ?? '',
-      subtitle:       initial?.subtitle ?? '',
-      image_url:      initial?.image_url ?? '',
-      cta_label:      initial?.cta_label ?? '',
-      cta_url:        initial?.cta_url ?? '',
-      position:       String(initial?.position ?? 0),
-      status:         initial?.status ?? 'active',
-      starts_at:      toDatetimeLocal(initial?.starts_at),
-      ends_at:        toDatetimeLocal(initial?.ends_at),
-    });
-    setValidationError(null);
+    setForm(initialFormState(initial));
+    const invalid = initialInvalidStoredDates(initial);
+    setInvalidStoredDates(invalid);
+    setValidationError(
+      invalid.starts_at || invalid.ends_at ? INVALID_STORED_DATE_ERROR : null,
+    );
   }, [initial]);
 
   function set(key: keyof FormState, value: string) {
     setForm((prev) => ({ ...prev, [key]: value }));
+    // Mexer no campo de data é a correção/limpeza consciente dela.
+    if (key === 'starts_at' || key === 'ends_at') {
+      setInvalidStoredDates((prev) => ({ ...prev, [key]: false }));
+    }
     setValidationError(null);
   }
 
@@ -106,6 +116,18 @@ export function HighlightForm({ defaultTerritory, initial, onClose, onSave, isSa
     if (!form.title.trim()) return 'Título é obrigatório';
     if ((form.cta_label && !form.cta_url) || (!form.cta_label && form.cta_url)) {
       return 'CTA requer label e URL juntos';
+    }
+    if (invalidStoredDates.starts_at || invalidStoredDates.ends_at) {
+      return INVALID_STORED_DATE_ERROR;
+    }
+    if (parseHighlightPosition(form.position) === null) {
+      return 'Posição deve ser um número inteiro maior ou igual a 0';
+    }
+    if (highlightLocalInputToIso(form.starts_at) === null) {
+      return 'Data de início inválida';
+    }
+    if (highlightLocalInputToIso(form.ends_at) === null) {
+      return 'Data de fim inválida';
     }
     if (form.starts_at && form.ends_at && new Date(form.starts_at) >= new Date(form.ends_at)) {
       return 'Data de início deve ser anterior à data de fim';
@@ -127,10 +149,11 @@ export function HighlightForm({ defaultTerritory, initial, onClose, onSave, isSa
       image_url:        form.image_url.trim() || undefined,
       cta_label:        form.cta_label.trim() || undefined,
       cta_url:          form.cta_url.trim() || undefined,
-      position:         parseInt(form.position) || 0,
+      // validate() já recusou posição/data inválidas: aqui só valores provados.
+      position:         parseHighlightPosition(form.position) ?? undefined,
       status:           form.status,
-      starts_at:        fromDatetimeLocal(form.starts_at),
-      ends_at:          fromDatetimeLocal(form.ends_at),
+      starts_at:        highlightLocalInputToIso(form.starts_at) ?? undefined,
+      ends_at:          highlightLocalInputToIso(form.ends_at) ?? undefined,
     };
     onSave(input);
   }
@@ -308,6 +331,27 @@ export function HighlightForm({ defaultTerritory, initial, onClose, onSave, isSa
               />
             </div>
           </div>
+
+          {(invalidStoredDates.starts_at || invalidStoredDates.ends_at) && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                // Limpeza consciente: o campo já aparece vazio, então sem
+                // este botão não haveria como confirmar o descarte.
+                setForm((prev) => ({
+                  ...prev,
+                  starts_at: invalidStoredDates.starts_at ? '' : prev.starts_at,
+                  ends_at: invalidStoredDates.ends_at ? '' : prev.ends_at,
+                }));
+                setInvalidStoredDates({ starts_at: false, ends_at: false });
+                setValidationError(null);
+              }}
+            >
+              Limpar data inválida
+            </Button>
+          )}
 
           {/* Error */}
           {displayError && (

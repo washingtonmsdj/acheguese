@@ -1,6 +1,10 @@
 import type { LucideIcon } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/shared/components/ui/card";
 import { cn } from "@/shared/utils/cn";
+import {
+  adminStatsTrendDisplay,
+  adminStatsValueDisplay,
+} from "./AdminStatsCard.model";
 
 interface AdminStatsCardProps {
   title: string;
@@ -40,6 +44,8 @@ export function AdminStatsCard({
     );
   }
 
+  const trendDisplay = adminStatsTrendDisplay(trend);
+
   return (
     <Card className="border-border/70 shadow-sm">
       <CardHeader className="pb-2">
@@ -52,16 +58,17 @@ export function AdminStatsCard({
       </CardHeader>
       <CardContent>
         <div className="flex items-baseline gap-2">
-          <div className="text-2xl font-bold">{value}</div>
-          {trend ? (
+          <div className="text-2xl font-bold">{adminStatsValueDisplay(value)}</div>
+          {trendDisplay ? (
             <span
               className={cn(
                 "text-xs font-medium",
-                trend.isPositive ? "text-green-600" : "text-red-600",
+                trendDisplay.tone === "positive" && "text-green-600",
+                trendDisplay.tone === "negative" && "text-red-600",
+                trendDisplay.tone === "neutral" && "text-muted-foreground",
               )}
             >
-              {trend.isPositive ? "+" : ""}
-              {trend.value}%
+              {trendDisplay.label}
             </span>
           ) : null}
         </div>

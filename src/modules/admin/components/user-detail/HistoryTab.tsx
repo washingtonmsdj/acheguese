@@ -62,11 +62,15 @@ export function HistoryTab({ suspensionHistory, user }: HistoryTabProps) {
       type: "suspension",
       icon: Ban,
       tone: "destructive" as const,
-      title: suspension.is_active ? "Suspenso" : "Suspensão removida",
+      title: suspension.is_active
+        ? "Suspenso"
+        : suspension.lifted_at
+          ? "Suspensão removida"
+          : "Suspensão anterior",
       description: suspension.reason || "Sem motivo especificado",
       timestamp: suspension.is_active
         ? suspension.suspended_at
-        : suspension.lifted_at,
+        : (suspension.lifted_at ?? suspension.suspended_at),
       details: suspension,
     })),
   ].sort((a, b) => {

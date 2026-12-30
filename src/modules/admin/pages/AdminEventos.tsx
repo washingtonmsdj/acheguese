@@ -38,17 +38,20 @@ import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
 
 const CATEGORY_OPTIONS = ["show", "feira", "festa", "esportivo", "educação", "promoção"] as const;
 const STATUS_OPTIONS = ["upcoming", "ongoing", "completed", "cancelled"] as const;
-const STATUS_LABELS: Record<(typeof STATUS_OPTIONS)[number], string> = {
+const STATUS_LABELS: Record<AdminEventData["status"], string> = {
   upcoming: "Próximo",
   ongoing: "Em andamento",
   completed: "Concluído",
   cancelled: "Cancelado",
+  // Status fora do contrato nao vira rotulo undefined (onda 319A).
+  unknown: "Desconhecido",
 };
 
 function getStatusBadgeClass(status: AdminEventData["status"]): string {
   if (status === "ongoing") return "bg-info text-info-foreground hover:bg-info/90";
   if (status === "completed") return "bg-success text-success-foreground hover:bg-success/90";
   if (status === "cancelled") return "bg-destructive text-destructive-foreground hover:bg-destructive/90";
+  if (status === "unknown") return "bg-muted text-muted-foreground hover:bg-muted/90";
   return "bg-primary text-primary-foreground hover:bg-primary/90";
 }
 
@@ -154,8 +157,12 @@ export default function AdminEventos() {
     deleteMutation.mutate(event.id);
   };
 
-  const formatDate = (dateString: string) =>
-    new Date(dateString).toLocaleDateString("pt-BR");
+  const formatDate = (dateString: string) => {
+    const date = new Date(dateString);
+    return Number.isFinite(date.getTime())
+      ? date.toLocaleDateString("pt-BR")
+      : "Data não informada";
+  };
 
   return (
     <div className="min-h-screen bg-background p-4 text-foreground md:p-6">
@@ -252,8 +259,12 @@ export default function AdminEventos() {
               </div>
             ) : error && !eventsData ? (
               <div className="space-y-3 p-8 text-center" role="alert">
-                <p className="text-destructive">Erro ao carregar eventos</p>
+                <p className="text-destructive">
+                  Erro ao carregar eventos. Nenhuma lista foi lida — isto
+                  não significa que não há eventos.
+                </p>
                 <Button
+                  size="sm"
                   variant="outline"
                   onClick={() => void refetch()}
                   disabled={isFetching}
@@ -375,7 +386,7 @@ export default function AdminEventos() {
                           Math.min(eventsData.totalPages, currentPage + 1),
                         )
                       }
-                      disabled={page === eventsData.totalPages}
+                      disabled={page >= eventsData.totalPages}
                     >
                       Próxima
                     </Button>

@@ -2,9 +2,11 @@ import { buildPublicProfileUrl } from "@/core/profiles/utils/publicProfileUrl";
 import {
   buildIdentityIssues,
   normalizeBoolean,
+  normalizeCount,
   normalizeNumber,
   normalizeText,
   requiredText,
+  resolveProfileActive,
   resolveProfileSuspended,
   resolveProfileVerified,
   resolveProfileVisibility,
@@ -96,7 +98,7 @@ export function buildPreferenceScopes(payload: {
   notificationSettings: Record<string, unknown> | null;
 }): AdminProfilePreferenceScopeSummary[] {
   const { profile, linkedEntities, notificationSettings } = payload;
-  const profileType = normalizeText(profile.profile_type) ?? "personal";
+  const profileType = normalizeText(profile.profile_type);
   const hasDriverContext =
     profileType === "driver" || linkedEntities.some((entity) => entity.kind === "driver");
   const supportsBusinessLinks = profileType === "business" || profileType === "professional";
@@ -226,7 +228,7 @@ export function buildResidenceSummary(row?: RawRecord | null): AdminProfileResid
     addressLine: formatResidenceAddress(address),
     postalCode: normalizeText(address?.postal_code),
     country: normalizeText(row.country),
-    isPrimary: row.is_primary !== false,
+    isPrimary: normalizeBoolean(row.is_primary),
     isVerified,
     verificationRequestedAt,
     status: isVerified ? "verified" : verificationRequestedAt ? "pending_verification" : "unverified",
@@ -261,9 +263,11 @@ export function buildReputationSources(payload: {
   } = payload;
 
   const hasDriverContext =
-    (normalizeText(profile.profile_type) ?? "personal") === "driver" ||
+    normalizeText(profile.profile_type) === "driver" ||
     linkedEntities.some((entity) => entity.kind === "driver");
-  const aggregateScore = effectiveContext?.reputation.score ?? Number(profile.reputation ?? 0);
+  const aggregateScore =
+    normalizeNumber(effectiveContext?.reputation.score) ??
+    normalizeNumber(profile.reputation);
   const aggregateNotes = [
     effectiveContext?.reputation.level ? `nivel ${effectiveContext.reputation.level}` : null,
     typeof effectiveContext?.reputation.rank === "number"
@@ -271,23 +275,26 @@ export function buildReputationSources(payload: {
       : null,
   ].filter(Boolean) as string[];
   const passengerScore = normalizeNumber(profile.passenger_rating);
-  const passengerCompletedRides = Number(profile.passenger_completed_rides ?? 0);
+  const passengerCompletedRides = normalizeCount(profile.passenger_completed_rides);
   const passengerTrustLevel = normalizeText(profile.passenger_trust_level);
   const hasPassengerSignal =
-    passengerScore !== null || passengerCompletedRides > 0 || passengerTrustLevel !== null;
+    passengerScore !== null ||
+    (passengerCompletedRides !== null && passengerCompletedRides > 0) ||
+    passengerTrustLevel !== null;
   const driverScore = normalizeNumber(driverReputation?.avg_rating);
-  const driverTotalRides = Number(driverReputation?.total_rides ?? 0);
-  const hasDriverSignal = driverScore !== null || driverTotalRides > 0;
-  const businessReviewCount = businessReviews?.count ?? 0;
-  const professionalReviewCount = professionalReviews?.count ?? 0;
+  const driverTotalRides = normalizeCount(driverReputation?.total_rides);
+  const hasDriverSignal =
+    driverScore !== null || (driverTotalRides !== null && driverTotalRides > 0);
+  const businessReviewCount = normalizeCount(businessReviews?.count);
+  const professionalReviewCount = normalizeCount(professionalReviews?.count);
 
   return [
     {
       origin: "profile_aggregate",
       label: "Agregado do profile",
       status: "canonical",
-      score: Number.isFinite(aggregateScore) ? aggregateScore : 0,
-      volume: 1,
+      score: aggregateScore,
+      volume: null,
       visibility: "internal",
       notes: aggregateNotes.length ? aggregateNotes : ["score agregado de identidade"],
     },
@@ -312,25 +319,38 @@ export function buildReputationSources(payload: {
       visibility: hasDriverContext
         ? resolveReputationVisibility(profile.show_driver_rating_public, "private")
         : "internal",
-      notes: hasDriverSignal ? [`${driverTotalRides} corrida(s)`] : [],
+      notes:
+        driverTotalRides !== null && driverTotalRides > 0
+          ? [`${driverTotalRides} corrida(s)`]
+          : [],
     },
     {
       origin: "business_reviews",
       label: "Reviews de business",
-      status: businessReviewCount > 0 ? "derived" : "missing",
-      score: businessReviews?.average ?? null,
+      status:
+        businessReviewCount !== null && businessReviewCount > 0 ? "derived" : "missing",
+      score: normalizeNumber(businessReviews?.average),
       volume: businessReviewCount,
       visibility: "public",
-      notes: businessReviewCount > 0 ? [`${businessReviewCount} review(s)`] : [],
+      notes:
+        businessReviewCount !== null && businessReviewCount > 0
+          ? [`${businessReviewCount} review(s)`]
+          : [],
     },
     {
       origin: "professional_reviews",
       label: "Reviews profissionais",
-      status: professionalReviewCount > 0 ? "derived" : "missing",
-      score: professionalReviews?.average ?? null,
+      status:
+        professionalReviewCount !== null && professionalReviewCount > 0
+          ? "derived"
+          : "missing",
+      score: normalizeNumber(professionalReviews?.average),
       volume: professionalReviewCount,
       visibility: "public",
-      notes: professionalReviewCount > 0 ? [`${professionalReviewCount} review(s)`] : [],
+      notes:
+        professionalReviewCount !== null && professionalReviewCount > 0
+          ? [`${professionalReviewCount} review(s)`]
+          : [],
     },
   ];
 }
@@ -378,20 +398,20 @@ export function buildIdentityRecord(payload: {
     name: normalizeText(profile.name) ?? "Perfil sem nome",
     displayName: normalizeText(profile.display_name),
     username,
-    publicUrl: isPublic && username ? buildPublicProfileUrl(username) : null,
-    profileType: normalizeText(profile.profile_type) ?? "personal",
+    publicUrl: isPublic === true && username ? buildPublicProfileUrl(username) : null,
+    profileType: normalizeText(profile.profile_type),
     city: normalizeText(profile.city),
     neighborhood: normalizeText(profile.neighborhood),
     isPublic,
-    isActive: profile.is_active !== false,
+    isActive: resolveProfileActive(profile),
     isSuspended: resolveProfileSuspended(profile),
     isVerified: resolveProfileVerified(profile),
-    reputation: Number(profile.reputation ?? 0),
+    reputation: normalizeNumber(profile.reputation),
     createdAt: normalizeText(profile.created_at),
     accountProfileCount,
     roles,
-    activePlan: normalizeText(subscription?.plan_type) ?? "basic",
-    subscriptionStatus: normalizeText(subscription?.status) ?? "implicit_basic",
+    activePlan: normalizeText(subscription?.plan_type),
+    subscriptionStatus: normalizeText(subscription?.status),
     linkedEntityKinds: linkedEntities.map((entity) => entity.kind),
     linkedEntityCount: linkedEntities.length,
     memberCount,

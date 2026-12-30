@@ -49,6 +49,7 @@ export function UserActionsCard({ user, onUpdate }: UserActionsCardProps) {
   const [loading, setLoading] = useState(false);
 
   const handleVerify = async () => {
+    if (loading) return;
     setLoading(true);
     try {
       await AdminUserService.verifyUser(user.id);
@@ -64,6 +65,7 @@ export function UserActionsCard({ user, onUpdate }: UserActionsCardProps) {
   };
 
   const handleUnsuspend = async () => {
+    if (loading) return;
     setLoading(true);
     try {
       await AdminUserService.unsuspendProfile(user.id);
@@ -139,6 +141,7 @@ export function UserActionsCard({ user, onUpdate }: UserActionsCardProps) {
               variant="outline"
               className="w-full border-destructive/30 text-destructive hover:bg-destructive/10 hover:text-destructive"
               onClick={() => setSuspendDialogOpen(true)}
+              disabled={loading}
             >
               <Ban className="mr-2 h-4 w-4" aria-hidden="true" />
               Suspender usuário

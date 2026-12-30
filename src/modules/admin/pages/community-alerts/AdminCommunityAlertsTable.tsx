@@ -15,19 +15,21 @@ import {
 import { getAlertCategoryLabel } from "@/core/community/alerts";
 import { getAlertStatusBadge } from "./AdminCommunityAlertBadges";
 import type { AlertAdminItem } from "./AdminCommunityAlerts.types";
-
-interface AlertsPageData {
-  data?: AlertAdminItem[];
-  page: number;
-  totalPages: number;
-}
+import {
+  alertCreatedAt,
+  alertDescriptionLabel,
+  alertLocationLabel,
+  alertReportCount,
+  deriveAlertsPagination,
+  deriveAlertsTableState,
+  type AlertsPageData,
+} from "./AdminCommunityAlertsTable.model";
 
 interface AdminCommunityAlertsTableProps {
   alertsData?: AlertsPageData;
   isLoading: boolean;
   page: number;
-  isClearingReview: boolean;
-  isEndingAlert: boolean;
+  isModerationPending: boolean;
   onPageChange: (page: number) => void;
   onClearReview: (alertId: string) => void;
   onEndAlert: (alertId: string) => void;
@@ -38,20 +40,31 @@ export function AdminCommunityAlertsTable({
   alertsData,
   isLoading,
   page,
-  isClearingReview,
-  isEndingAlert,
+  isModerationPending,
   onPageChange,
   onClearReview,
   onEndAlert,
   onOpenRemoveDialog,
 }: AdminCommunityAlertsTableProps) {
+  const state = deriveAlertsTableState(alertsData, isLoading);
+  const pagination = deriveAlertsPagination(alertsData, page);
+
   return (
     <Card>
       <CardContent className="pt-6">
-        {isLoading ? (
+        {state.kind === "loading" ? (
           <div className="py-8 text-center">
             <div className="mx-auto h-8 w-8 animate-spin rounded-full border-b-2 border-primary" />
           </div>
+        ) : state.kind === "no-reading" ? (
+          <p role="alert" className="py-8 text-center text-sm text-destructive">
+            Não foi possível carregar os alertas. Isso não significa que não
+            existam alertas — tente recarregar a leitura.
+          </p>
+        ) : state.kind === "empty" ? (
+          <p className="py-8 text-center text-sm text-muted-foreground">
+            Nenhum alerta encontrado nesta leitura.
+          </p>
         ) : (
           <>
             <Table>
@@ -67,93 +80,119 @@ export function AdminCommunityAlertsTable({
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {alertsData?.data?.map((alert) => (
-                  <TableRow key={alert.id}>
-                    <TableCell className="font-medium">
-                      {getAlertCategoryLabel(alert.category)}
-                    </TableCell>
-                    <TableCell>
-                      <div className="text-sm">
-                        <div>{alert.neighborhood_display}</div>
-                        <div className="text-muted-foreground">{alert.city}</div>
-                      </div>
-                    </TableCell>
-                    <TableCell className="max-w-xs truncate">{alert.description}</TableCell>
-                    <TableCell>
-                      {getAlertStatusBadge(alert.status)}
-                      {alert.under_review && (
-                        <Badge variant="outline" className="ml-2">
-                          Em Revisao
-                        </Badge>
-                      )}
-                    </TableCell>
-                    <TableCell>
-                      {alert.report_count > 0 ? (
-                        <Badge variant="destructive">{alert.report_count}</Badge>
-                      ) : (
-                        <span className="text-muted-foreground">0</span>
-                      )}
-                    </TableCell>
-                    <TableCell className="text-sm text-muted-foreground">
-                      {format(new Date(alert.created_at), "dd/MM/yyyy HH:mm", { locale: ptBR })}
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <div className="flex items-center justify-end gap-2">
-                        {alert.under_review && alert.status === "ativo" && (
+                {state.rows.map((alert) => {
+                  const category = getAlertCategoryLabel(alert.category);
+                  const location = alertLocationLabel(alert);
+                  const description = alertDescriptionLabel(alert);
+                  const reportCount = alertReportCount(alert.report_count);
+                  const createdAt = alertCreatedAt(alert.created_at);
+                  return (
+                    <TableRow key={alert.id}>
+                      <TableCell className="font-medium">{category}</TableCell>
+                      <TableCell>
+                        <div className="text-sm">
+                          <div>{location.primary}</div>
+                          {location.secondary && (
+                            <div className="text-muted-foreground">
+                              {location.secondary}
+                            </div>
+                          )}
+                        </div>
+                      </TableCell>
+                      <TableCell className="max-w-xs truncate">
+                        {description}
+                      </TableCell>
+                      <TableCell>
+                        {getAlertStatusBadge(alert.status)}
+                        {alert.under_review && (
+                          <Badge variant="outline" className="ml-2">
+                            Em Revisao
+                          </Badge>
+                        )}
+                      </TableCell>
+                      <TableCell>
+                        {reportCount === null ? (
+                          <span className="text-muted-foreground">—</span>
+                        ) : reportCount > 0 ? (
+                          <Badge variant="destructive">{reportCount}</Badge>
+                        ) : (
+                          <span className="text-muted-foreground">0</span>
+                        )}
+                      </TableCell>
+                      <TableCell className="text-sm text-muted-foreground">
+                        {createdAt
+                          ? format(createdAt, "dd/MM/yyyy HH:mm", {
+                              locale: ptBR,
+                            })
+                          : "Data desconhecida"}
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <div className="flex items-center justify-end gap-2">
+                          {alert.under_review && alert.status === "ativo" && (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              aria-label={`Aprovar alerta de ${category}: ${description}`}
+                              title="Aprovar alerta"
+                              onClick={() => onClearReview(alert.id)}
+                              disabled={isModerationPending}
+                            >
+                              <CheckCircle className="h-4 w-4" />
+                            </Button>
+                          )}
+
+                          {alert.status === "ativo" && (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              aria-label={`Encerrar alerta de ${category}: ${description}`}
+                              title="Encerrar alerta"
+                              onClick={() => onEndAlert(alert.id)}
+                              disabled={isModerationPending}
+                            >
+                              <XCircle className="h-4 w-4" />
+                            </Button>
+                          )}
+
                           <Button
                             size="sm"
-                            variant="outline"
-                            onClick={() => onClearReview(alert.id)}
-                            disabled={isClearingReview}
+                            variant="destructive"
+                            aria-label={`Remover alerta de ${category}: ${description}`}
+                            title="Remover alerta"
+                            onClick={() => onOpenRemoveDialog(alert)}
+                            disabled={isModerationPending}
                           >
-                            <CheckCircle className="h-4 w-4" />
+                            <Trash2 className="h-4 w-4" />
                           </Button>
-                        )}
-
-                        {alert.status === "ativo" && (
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => onEndAlert(alert.id)}
-                            disabled={isEndingAlert}
-                          >
-                            <XCircle className="h-4 w-4" />
-                          </Button>
-                        )}
-
-                        <Button
-                          size="sm"
-                          variant="destructive"
-                          onClick={() => onOpenRemoveDialog(alert)}
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                ))}
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
               </TableBody>
             </Table>
 
-            {alertsData && alertsData.totalPages > 1 && (
+            {pagination && (
               <div className="mt-4 flex items-center justify-between">
                 <p className="text-sm text-muted-foreground">
-                  Pagina {alertsData.page} de {alertsData.totalPages}
+                  Pagina {pagination.currentPage} de {pagination.totalPages}
                 </p>
                 <div className="flex gap-2">
                   <Button
                     size="sm"
                     variant="outline"
-                    disabled={page === 1}
-                    onClick={() => onPageChange(page - 1)}
+                    disabled={!pagination.canPrevious}
+                    onClick={() =>
+                      onPageChange(pagination.currentPage - 1)
+                    }
                   >
                     Anterior
                   </Button>
                   <Button
                     size="sm"
                     variant="outline"
-                    disabled={page === alertsData.totalPages}
-                    onClick={() => onPageChange(page + 1)}
+                    disabled={!pagination.canNext}
+                    onClick={() => onPageChange(pagination.currentPage + 1)}
                   >
                     Proxima
                   </Button>

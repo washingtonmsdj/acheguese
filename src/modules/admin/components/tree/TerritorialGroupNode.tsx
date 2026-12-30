@@ -12,6 +12,7 @@ import { Button } from "@/shared/components/ui/button";
 import { Badge } from "@/shared/components/ui/badge";
 import { Switch } from "@/shared/components/ui/switch";
 import type { TerritorialGroupNodeProps } from "../../sections/types";
+import { deriveTerritorialGroupNodeState } from "./TerritorialGroupNode.model";
 
 export function TerritorialGroupNode({
   group,
@@ -24,15 +25,20 @@ export function TerritorialGroupNode({
 }: TerritorialGroupNodeProps) {
   const [expanded, setExpanded] = useState(false);
 
-  // Resolver nomes dos membros
-  const memberNames = useMemo(() => {
-    if (!group.member_ids || group.member_ids.length === 0) return [];
-    const locMap = new Map(allLocations.map((l) => [l.id, l.name]));
-    return group.member_ids
-      .map((id) => locMap.get(id))
-      .filter(Boolean)
-      .sort() as string[];
-  }, [group.member_ids, allLocations]);
+  // Membros/status honestos: não resolvido não some, sem leitura não vira 0,
+  // pending não vira "Inativo" (ver TerritorialGroupNode.model).
+  const {
+    memberNames,
+    unresolvedCount,
+    memberCountLabel,
+    declaredCountDiverges,
+    statusLabel,
+    canToggle,
+  } = useMemo(
+    () => deriveTerritorialGroupNodeState(group, allLocations),
+    [group, allLocations],
+  );
+  const hasMemberDetail = memberNames.length > 0 || unresolvedCount > 0;
 
   return (
     <div>
@@ -48,7 +54,7 @@ export function TerritorialGroupNode({
         )}
       >
         {/* Expand para ver membros */}
-        {memberNames.length > 0 ? (
+        {hasMemberDetail ? (
           <button
             onClick={() => setExpanded(!expanded)}
             className="p-1 hover:bg-accent rounded-md transition-colors"
@@ -88,11 +94,21 @@ export function TerritorialGroupNode({
               Grupo
             </Badge>
             <Badge variant="secondary" className="text-[10px] px-2 py-0.5">
-              {group.member_count || memberNames.length || 0} bairros
+              {memberCountLabel}
             </Badge>
-            {group.status !== "active" && (
+            {unresolvedCount > 0 && (
+              <Badge variant="outline" className="text-[10px] px-2 py-0.5 border-amber-500/40 text-amber-600 dark:text-amber-400">
+                {unresolvedCount} não localizado{unresolvedCount === 1 ? "" : "s"}
+              </Badge>
+            )}
+            {declaredCountDiverges && (
+              <Badge variant="outline" className="text-[10px] px-2 py-0.5 border-amber-500/40 text-amber-600 dark:text-amber-400">
+                Contagem divergente
+              </Badge>
+            )}
+            {statusLabel && (
               <Badge variant="secondary" className="text-[10px] px-2 py-0.5">
-                Inativo
+                {statusLabel}
               </Badge>
             )}
             {group.is_selector_active && (
@@ -133,7 +149,7 @@ export function TerritorialGroupNode({
               onCheckedChange={() =>
                 onToggleGroup(group.id, group.is_selector_active)
               }
-              disabled={isToggling || group.status !== "active"}
+              disabled={isToggling || !canToggle}
               className="scale-90"
             />
           </div>
@@ -148,7 +164,7 @@ export function TerritorialGroupNode({
                   group.is_landing_enabled
                 )
               }
-              disabled={isToggling || group.status !== "active"}
+              disabled={isToggling || !canToggle}
               className="scale-90"
             />
           </div>
@@ -163,7 +179,7 @@ export function TerritorialGroupNode({
                   group.is_navigable
                 )
               }
-              disabled={isToggling || group.status !== "active"}
+              disabled={isToggling || !canToggle}
               className="scale-90"
             />
           </div>
@@ -171,7 +187,7 @@ export function TerritorialGroupNode({
       </div>
 
       {/* Lista de membros expandida */}
-      {expanded && memberNames.length > 0 && (
+      {expanded && hasMemberDetail && (
         <div
           className={cn(
             "ml-16 mb-2 px-4 py-3 rounded-lg",
@@ -181,6 +197,13 @@ export function TerritorialGroupNode({
           <p className="text-[11px] font-medium text-muted-foreground mb-2">
             Bairros do grupo:
           </p>
+          {unresolvedCount > 0 && (
+            <p className="text-[11px] text-amber-600 dark:text-amber-400 mb-2">
+              {unresolvedCount} membro{unresolvedCount === 1 ? "" : "s"} do grupo não
+              foi{unresolvedCount === 1 ? "" : "ram"} localizado
+              {unresolvedCount === 1 ? "" : "s"} na leitura atual.
+            </p>
+          )}
           <div className="flex flex-wrap gap-1.5">
             {memberNames.map((name, idx) => (
               <Badge

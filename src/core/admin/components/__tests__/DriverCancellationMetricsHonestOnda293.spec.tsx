@@ -58,7 +58,9 @@ function driver(overrides: Record<string, unknown> = {}) {
 describe("DriverCancellationMetrics: erro honesto, nao painel zerado (onda 293)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    h.getModerationRows.mockResolvedValue(new Map());
+    h.getModerationRows.mockResolvedValue(
+      new Map([["p1", { profile_id: "p1", is_suspended: false }]]),
+    );
   });
 
   it("falha de carga mostra erro + retry e nenhuma metrica zerada", async () => {
@@ -67,7 +69,7 @@ describe("DriverCancellationMetrics: erro honesto, nao painel zerado (onda 293)"
     render(<DriverCancellationMetrics />);
 
     expect(
-      await screen.findByText("Erro ao carregar dados dos motoristas"),
+      await screen.findByText("Falha ao carregar cancelamentos"),
     ).toBeTruthy();
     expect(screen.queryByText("0.0%")).toBeNull();
     expect(screen.queryByText("Suspensos agora")).toBeNull();
@@ -88,7 +90,7 @@ describe("DriverCancellationMetrics: erro honesto, nao painel zerado (onda 293)"
     expect(await screen.findByText("Motorista Um")).toBeTruthy();
     expect(screen.getAllByText("10.0%").length).toBeGreaterThan(0);
     expect(
-      screen.queryByText("Erro ao carregar dados dos motoristas"),
+      screen.queryByText("Falha ao carregar cancelamentos"),
     ).toBeNull();
   });
 
@@ -103,7 +105,8 @@ describe("DriverCancellationMetrics: erro honesto, nao painel zerado (onda 293)"
 
     render(<DriverCancellationMetrics />);
 
-    expect(await screen.findByText("N/A")).toBeTruthy();
+    expect((await screen.findAllByText("N/A")).length).toBeGreaterThan(0);
+    expect(screen.queryByText("0.0%")).toBeNull();
   });
 
   it("lista vazia confirmada e dita como vazia (distinta de erro)", async () => {
@@ -112,9 +115,9 @@ describe("DriverCancellationMetrics: erro honesto, nao painel zerado (onda 293)"
     render(<DriverCancellationMetrics />);
 
     expect(
-      await screen.findByText("Nenhum motorista no read model administrativo."),
+      await screen.findByText(/Nenhum motorista retornou na leitura confirmada/),
     ).toBeTruthy();
-    expect(screen.getByText("N/A")).toBeTruthy();
+    expect(screen.queryByText("0.0%")).toBeNull();
   });
 
   it("falha no evento apos remover suspensao recarrega o estado real", async () => {
@@ -133,7 +136,9 @@ describe("DriverCancellationMetrics: erro honesto, nao painel zerado (onda 293)"
           ],
         ]),
       )
-      .mockResolvedValue(new Map());
+      .mockResolvedValue(
+        new Map([["p1", { profile_id: "p1", is_suspended: false }]]),
+      );
     h.unsuspendProfile.mockResolvedValue(undefined);
     h.createDriverModerationEvent.mockRejectedValue(new Error("audit down"));
 

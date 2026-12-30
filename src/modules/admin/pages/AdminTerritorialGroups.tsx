@@ -19,6 +19,11 @@ import {
   DialogTitle,
 } from '@/shared/components/ui/dialog';
 import { getFriendlyErrorMessage } from "@/shared/utils/friendlyError";
+import {
+  formatTerritorialGroupMemberCount,
+  resolveTerritorialGroupsView,
+  territorialGroupStatusPresentation,
+} from "./AdminTerritorialGroups.model";
 
 type GroupItem = ReturnType<typeof useTerritorialGroups>['groups'][number];
 
@@ -49,7 +54,13 @@ export default function AdminTerritorialGroups() {
     setEditingGroup(null);
   };
 
-  if (isLoading) {
+  const view = resolveTerritorialGroupsView({
+    isLoading,
+    hasError: Boolean(error),
+    groupCount: groups.length,
+  });
+
+  if (view === "loading") {
     return (
       <div className="flex items-center justify-center py-20">
         <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" />
@@ -57,7 +68,7 @@ export default function AdminTerritorialGroups() {
     );
   }
 
-  if (error) {
+  if (view === "error" && error) {
     return (
       <div className="space-y-4">
         <div>
@@ -101,6 +112,20 @@ export default function AdminTerritorialGroups() {
         </Button>
       </div>
 
+      {view === "ready-stale" && error ? (
+        <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-4 flex items-center justify-between gap-4">
+          <p className="text-sm text-foreground">
+            Atualização falhou — exibindo a última leitura confirmada.{" "}
+            <span className="text-muted-foreground">
+              {getFriendlyErrorMessage(error, 'Falha temporaria. Tente novamente.')}
+            </span>
+          </p>
+          <Button variant="outline" size="sm" onClick={() => void refetch()}>
+            Tentar novamente
+          </Button>
+        </div>
+      ) : null}
+
       {/* Lista de grupos */}
       <div className="grid gap-4">
         {groups.length === 0 ? (
@@ -115,7 +140,9 @@ export default function AdminTerritorialGroups() {
             </Button>
           </div>
         ) : (
-          groups.map((group) => (
+          groups.map((group) => {
+            const statusPresentation = territorialGroupStatusPresentation(group.status);
+            return (
             <div
               key={group.id}
               className="bg-card border border-border rounded-xl p-4 hover:border-primary/50 transition-colors"
@@ -124,8 +151,8 @@ export default function AdminTerritorialGroups() {
                 <div className="flex-1">
                   <div className="flex items-center gap-2 mb-2">
                     <h3 className="font-semibold">{group.name}</h3>
-                    <Badge variant={group.status === 'active' ? 'default' : 'secondary'}>
-                      {group.status === 'active' ? 'Ativo' : 'Inativo'}
+                    <Badge variant={statusPresentation.badgeVariant}>
+                      {statusPresentation.label}
                     </Badge>
                   </div>
 
@@ -140,7 +167,7 @@ export default function AdminTerritorialGroups() {
                     </div>
                     <div className="flex items-center gap-1">
                       <Users className="h-3 w-3" />
-                      <span>{group.members?.length || 0} bairros</span>
+                      <span>{formatTerritorialGroupMemberCount(group.members)}</span>
                     </div>
                     {group.anchor_city_id ? (
                       <div className="flex items-center gap-1">
@@ -165,20 +192,19 @@ export default function AdminTerritorialGroups() {
                     variant={group.status === 'active' ? 'destructive' : 'default'}
                     size="sm"
                     onClick={() => toggleStatus(group.id, group.status)}
-                    disabled={togglingGroupId === group.id}
+                    disabled={togglingGroupId === group.id || !statusPresentation.toggleLabel}
                     className="gap-1"
                   >
                     <Power className="h-3 w-3" />
                     {togglingGroupId === group.id
                       ? 'Processando...'
-                      : group.status === 'active'
-                        ? 'Desativar'
-                        : 'Ativar'}
+                      : statusPresentation.toggleLabel ?? 'Status desconhecido'}
                   </Button>
                 </div>
               </div>
             </div>
-          ))
+            );
+          })
         )}
       </div>
 

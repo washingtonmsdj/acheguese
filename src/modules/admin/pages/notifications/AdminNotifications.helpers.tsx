@@ -42,3 +42,15 @@ export function getPriorityBadge(priority: string) {
       return <Badge variant="outline">Baixa</Badge>;
   }
 }
+
+/**
+ * Texto da mensagem da notificação para o painel: é conteúdo do registro,
+ * não erro — exibir como gravado. Só vazio/ausente vira "Sem mensagem".
+ * (Nunca passar por getFriendlyErrorMessage: ele descarta texto sem
+ * acento/palavra-chave de erro e reescreve "timeout" etc. como falha.)
+ */
+export function getNotificationMessageText(
+  message: string | null | undefined,
+): string {
+  return message?.trim() ? message : "Sem mensagem";
+}

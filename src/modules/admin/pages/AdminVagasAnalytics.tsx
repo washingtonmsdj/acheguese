@@ -13,10 +13,10 @@ export function AdminVagasAnalytics({ stats }: AdminVagasAnalyticsProps) {
           <CardTitle className="text-sm">Status operacional</CardTitle>
         </CardHeader>
         <CardContent className="space-y-2 text-sm">
-          <div className="flex justify-between"><span>Publicadas</span><strong>{stats?.published ?? 0}</strong></div>
-          <div className="flex justify-between"><span>Pausadas</span><strong>{stats?.paused ?? 0}</strong></div>
-          <div className="flex justify-between"><span>Expiradas</span><strong>{stats?.expired ?? 0}</strong></div>
-          <div className="flex justify-between"><span>Removidas</span><strong>{stats?.removed ?? 0}</strong></div>
+          <div className="flex justify-between"><span>Publicadas</span><strong>{stats ? stats.published : "—"}</strong></div>
+          <div className="flex justify-between"><span>Pausadas</span><strong>{stats ? stats.paused : "—"}</strong></div>
+          <div className="flex justify-between"><span>Expiradas</span><strong>{stats ? stats.expired : "—"}</strong></div>
+          <div className="flex justify-between"><span>Removidas</span><strong>{stats ? stats.removed : "—"}</strong></div>
         </CardContent>
       </Card>
 
@@ -31,7 +31,8 @@ export function AdminVagasAnalytics({ stats }: AdminVagasAnalyticsProps) {
               <strong>{value}</strong>
             </div>
           ))}
-          {Object.keys(stats?.byContrato ?? {}).length === 0 && (
+          {!stats && <p className="text-muted-foreground">Métricas indisponíveis</p>}
+          {stats && Object.keys(stats.byContrato).length === 0 && (
             <p className="text-muted-foreground">Sem dados de contrato</p>
           )}
         </CardContent>
@@ -48,7 +49,8 @@ export function AdminVagasAnalytics({ stats }: AdminVagasAnalyticsProps) {
               <strong>{value}</strong>
             </div>
           ))}
-          {Object.keys(stats?.byModalidade ?? {}).length === 0 && (
+          {!stats && <p className="text-muted-foreground">Métricas indisponíveis</p>}
+          {stats && Object.keys(stats.byModalidade).length === 0 && (
             <p className="text-muted-foreground">Sem dados de modalidade</p>
           )}
         </CardContent>
