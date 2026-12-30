@@ -13,6 +13,8 @@ const EXPECTED = new Map([
     "POLL-GET-ANON-20260812",
     {
       role: "anon",
+      function: "get_community_poll_for_post",
+      volatility: "STABLE",
       signature: "get_community_poll_for_post(p_post_id uuid)",
       advisorCacheKey:
         "anon_security_definer_function_executable_public_get_community_poll_for_post_p_post_id uuid",
@@ -28,6 +30,8 @@ const EXPECTED = new Map([
     "POLL-GET-AUTH-20260812",
     {
       role: "authenticated",
+      function: "get_community_poll_for_post",
+      volatility: "STABLE",
       signature: "get_community_poll_for_post(p_post_id uuid)",
       advisorCacheKey:
         "authenticated_security_definer_function_executable_public_get_community_poll_for_post_p_post_id uuid",
@@ -43,6 +47,8 @@ const EXPECTED = new Map([
     "POLL-CREATE-AUTH-20260812",
     {
       role: "authenticated",
+      function: "create_post_with_poll",
+      volatility: "VOLATILE",
       signature: "create_post_with_poll(payload jsonb)",
       advisorCacheKey:
         "authenticated_security_definer_function_executable_public_create_post_with_poll_payload jsonb",
@@ -58,6 +64,8 @@ const EXPECTED = new Map([
     "POLL-VOTE-AUTH-20260812",
     {
       role: "authenticated",
+      function: "cast_community_poll_vote",
+      volatility: "VOLATILE",
       signature:
         "cast_community_poll_vote(p_poll_id uuid, p_option_id uuid, p_profile_id uuid)",
       advisorCacheKey:
@@ -71,6 +79,40 @@ const EXPECTED = new Map([
     },
   ],
 ]);
+
+const MAPPING_FIELDS = new Set([
+  "id",
+  "role",
+  "function",
+  "signature",
+  "advisorCacheKey",
+  "exceptionId",
+  "owner",
+  "securityMode",
+  "volatility",
+  "searchPath",
+  "statementTimeout",
+  "grants",
+  "definitionMd5",
+  "policy",
+  "justification",
+  "evidence",
+  "triggers",
+]);
+
+const GRANT_ROLES = ["public", "anon", "authenticated", "postgres"];
+
+function isPlainObject(value) {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isNonEmptyStringList(value) {
+  return (
+    Array.isArray(value) &&
+    value.length > 0 &&
+    value.every((item) => typeof item === "string" && item.trim().length > 0)
+  );
+}
 
 export function validatePollRpcAdvisorMappings(register, now = new Date()) {
   const issues = [];
@@ -88,6 +130,11 @@ export function validatePollRpcAdvisorMappings(register, now = new Date()) {
     return issues;
   }
 
+  if (!register.mappings.every(isPlainObject)) {
+    issues.push("MAPPING_ENTRY_INVALID");
+    return issues;
+  }
+
   const ids = new Set(register.mappings.map((mapping) => mapping.id));
   if (ids.size !== register.mappings.length) issues.push("MAPPING_IDS_DUPLICATED");
 
@@ -102,8 +149,15 @@ export function validatePollRpcAdvisorMappings(register, now = new Date()) {
       issues.push(`MAPPING_MISSING:${id}`);
       continue;
     }
+    for (const field of Object.keys(mapping)) {
+      if (!MAPPING_FIELDS.has(field)) {
+        issues.push(`MAPPING_UNKNOWN_FIELD:${id}:${field}`);
+      }
+    }
     for (const field of [
       "role",
+      "function",
+      "volatility",
       "signature",
       "advisorCacheKey",
       "exceptionId",
@@ -119,20 +173,34 @@ export function validatePollRpcAdvisorMappings(register, now = new Date()) {
       issues.push(`MAPPING_SECURITY_MODE_INVALID:${id}`);
     if (mapping.searchPath !== 'search_path=""')
       issues.push(`MAPPING_SEARCH_PATH_INVALID:${id}`);
+    // Exact grant-role set: an extra role (e.g. service_role, revoked in
+    // 20260810151941) must not widen the exception register silently.
     if (
-      mapping.grants?.public !== expected.public ||
-      mapping.grants?.anon !== expected.anon ||
-      mapping.grants?.authenticated !== expected.authenticated ||
-      mapping.grants?.postgres !== true
+      !isPlainObject(mapping.grants) ||
+      Object.keys(mapping.grants).length !== GRANT_ROLES.length ||
+      !GRANT_ROLES.every((role) => Object.hasOwn(mapping.grants, role)) ||
+      mapping.grants.public !== expected.public ||
+      mapping.grants.anon !== expected.anon ||
+      mapping.grants.authenticated !== expected.authenticated ||
+      mapping.grants.postgres !== true
     ) {
       issues.push(`MAPPING_GRANTS_INVALID:${id}`);
     }
-    if (mapping.exceptionId.includes("POSTGREST-SECURITY-DEFINER-COMMANDS")) {
+    if (
+      typeof mapping.exceptionId === "string" &&
+      mapping.exceptionId.includes("POSTGREST-SECURITY-DEFINER-COMMANDS")
+    ) {
       issues.push(`MAPPING_GENERIC_EXCEPTION_FORBIDDEN:${id}`);
     }
-    if (!Array.isArray(mapping.evidence) || mapping.evidence.length === 0)
+    if (
+      typeof mapping.justification !== "string" ||
+      mapping.justification.trim().length === 0
+    ) {
+      issues.push(`MAPPING_JUSTIFICATION_MISSING:${id}`);
+    }
+    if (!isNonEmptyStringList(mapping.evidence))
       issues.push(`MAPPING_EVIDENCE_MISSING:${id}`);
-    if (!Array.isArray(mapping.triggers) || mapping.triggers.length === 0)
+    if (!isNonEmptyStringList(mapping.triggers))
       issues.push(`MAPPING_TRIGGERS_MISSING:${id}`);
   }
 

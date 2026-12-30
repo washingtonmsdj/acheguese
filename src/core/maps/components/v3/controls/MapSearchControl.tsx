@@ -263,7 +263,7 @@ export function MapSearchControl(props: MapSearchControlProps) {
         if (wantsGeocoding) void runSearch(value);
       }, debounceMs);
     },
-    [typeProven, wantsEntities, wantsGeocoding, debounceMs, onSearch, runSearch],
+    [typeProven, wantsEntities, wantsGeocoding, debounceMs, onSearch, runSearch, closePopup],
   );
 
   const handleSelect = useCallback(

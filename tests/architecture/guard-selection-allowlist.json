@@ -1,7 +1,7 @@
 {
  "ceilings": {
-  "tests/architecture": 200,
-  "tests/security": 260
+  "tests/architecture": 198,
+  "tests/security": 259
  },
  "entries": [
   {
@@ -302,10 +302,6 @@
   },
   {
    "path": "tests/architecture/design-typography-ssot.test.ts",
-   "reason": "diagnostics-only"
-  },
-  {
-   "path": "tests/architecture/doc-live-links-validator.test.ts",
    "reason": "diagnostics-only"
   },
   {
@@ -698,10 +694,6 @@
   },
   {
    "path": "tests/architecture/retired-orphan-app-pages.test.ts",
-   "reason": "diagnostics-only"
-  },
-  {
-   "path": "tests/architecture/retired-profile-favorites-g6.test.ts",
    "reason": "diagnostics-only"
   },
   {
@@ -1394,10 +1386,6 @@
   },
   {
    "path": "tests/security/platform-function-contracts-security.test.ts",
-   "reason": "diagnostics-only"
-  },
-  {
-   "path": "tests/security/poll-rpc-advisor-mappings.test.ts",
    "reason": "diagnostics-only"
   },
   {

@@ -83,4 +83,53 @@ describe("individual Poll Advisor mappings", () => {
       ]),
     );
   });
+
+  it("rejects an extra grant role widening the exception (onda 344B)", () => {
+    const register = structuredClone(canonical);
+    register.mappings[3].grants.service_role = true;
+    expect(validatePollRpcAdvisorMappings(register, validNow)).toContain(
+      "MAPPING_GRANTS_INVALID:POLL-VOTE-AUTH-20260812",
+    );
+  });
+
+  it("rejects empty evidence/triggers and missing justification (onda 344B)", () => {
+    const register = structuredClone(canonical);
+    register.mappings[0].evidence = [""];
+    register.mappings[0].triggers = [null];
+    delete register.mappings[0].justification;
+    expect(validatePollRpcAdvisorMappings(register, validNow)).toEqual(
+      expect.arrayContaining([
+        "MAPPING_EVIDENCE_MISSING:POLL-GET-ANON-20260812",
+        "MAPPING_TRIGGERS_MISSING:POLL-GET-ANON-20260812",
+        "MAPPING_JUSTIFICATION_MISSING:POLL-GET-ANON-20260812",
+      ]),
+    );
+  });
+
+  it("rejects divergent function/volatility and unknown fields (onda 344B)", () => {
+    const register = structuredClone(canonical);
+    register.mappings[0].function = "outra_funcao";
+    register.mappings[0].volatility = "VOLATILE";
+    register.mappings[0].extraGrant = "service_role";
+    expect(validatePollRpcAdvisorMappings(register, validNow)).toEqual(
+      expect.arrayContaining([
+        "MAPPING_FUNCTION_INVALID:POLL-GET-ANON-20260812",
+        "MAPPING_VOLATILITY_INVALID:POLL-GET-ANON-20260812",
+        "MAPPING_UNKNOWN_FIELD:POLL-GET-ANON-20260812:extraGrant",
+      ]),
+    );
+  });
+
+  it("fails closed without throwing on malformed entries (onda 344B)", () => {
+    const noException = structuredClone(canonical);
+    delete noException.mappings[0].exceptionId;
+    expect(validatePollRpcAdvisorMappings(noException, validNow)).toContain(
+      "MAPPING_EXCEPTIONID_INVALID:POLL-GET-ANON-20260812",
+    );
+    const nullEntry = structuredClone(canonical);
+    nullEntry.mappings[0] = null;
+    expect(validatePollRpcAdvisorMappings(nullEntry, validNow)).toContain(
+      "MAPPING_ENTRY_INVALID",
+    );
+  });
 });

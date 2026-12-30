@@ -20,6 +20,7 @@ import { Skeleton } from "@/shared/components/ui/skeleton";
 import { BusinessDashboardNavigation } from "../components/BusinessDashboardNavigation";
 import type { BusinessManagementNavigationItem } from "../businessManagementNavigation";
 import { BusinessManagementIdentity } from "../components/BusinessManagementIdentity";
+import { getProvenPublicUrlContext } from "../presentation/businessPublicUrlContext";
 
 export default function BusinessDashboardShellPage({ navigationItems }: {
   navigationItems: readonly BusinessManagementNavigationItem[];
@@ -45,31 +46,13 @@ export default function BusinessDashboardShellPage({ navigationItems }: {
   // premium) expõe link morto de empresa pending/suspended/inactive ou
   // de status desconhecido — cada página gatear por conta própria já
   // deixou resíduo (337A). Não-ativa nem resolve URL.
-  const publicUrlContext = useMemo(() => {
-    if (
-      business?.status !== "active" ||
-      !business.id ||
-      !business.slug ||
-      !business.geographic_path
-    )
-      return null;
-    return {
-      id: business.id,
-      slug: business.slug,
-      is_premium: business.is_premium,
-      geographic_path: business.geographic_path,
-    };
-  }, [
-    business?.geographic_path,
-    business?.id,
-    business?.is_premium,
-    business?.slug,
-    business?.status,
-  ]);
+  const publicUrlContext = useMemo(
+    () => getProvenPublicUrlContext(business),
+    [business],
+  );
   const { url: resolvedPublicUrl } =
     useResolvedBusinessPublicUrl(publicUrlContext);
-  const publicUrl =
-    business?.status === "active" ? resolvedPublicUrl : null;
+  const publicUrl = publicUrlContext ? resolvedPublicUrl : null;
 
   if (isLoading) {
     return (

@@ -134,6 +134,11 @@
     --territory-on-image: 0 0% 100%;
     --territory-action-on-image: 0 0% 100%;
     --territory-image-overlay: 222 40% 6%;
+    /* Sombra e véu: mesma tinta nos dois temas. */
+    --territory-shade: 222 28% 12%;
+    --territory-scrim: 222 28% 8%;
+    --house-tank: 213 100% 65%;
+    --house-light: 45 100% 68%;
 
     /* ==========================================================
      * Semantic content category tokens (SSOT visual do Achegue-se)

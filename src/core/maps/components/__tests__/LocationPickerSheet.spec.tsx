@@ -90,10 +90,8 @@ vi.mock("@/shared/hooks/useRobustGeolocation", () => ({
   },
 }));
 
-import {
-  isProvenPickerCoordinate,
-  LocationPickerSheet,
-} from "../LocationPickerSheet";
+import { LocationPickerSheet } from "../LocationPickerSheet";
+import { isProvenPickerCoordinate } from "../locationPickerCoordinate";
 
 async function flushMapLoad() {
   await act(async () => {

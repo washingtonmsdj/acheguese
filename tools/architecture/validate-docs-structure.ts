@@ -3,74 +3,92 @@
  * Validate documentation placement in repository root.
  *
  * Policy (docs/DECISIONS.md D-013):
- * - Allow only README.md and SECURITY.md in root.
+ * - The permanent root documentation is exactly README.md and SECURITY.md.
  * - All other markdown files must live under docs/ or module folders.
  *
- * Fail-closed (onda 290B): rodar fora da raiz do repo (cwd errado,
- * checkout parcial/vazio) aprovava sem validar nada — 0 markdown na
- * raiz era "valid" mesmo sem README/SECURITY/docs. Os canonicos sao
- * obrigatorios como arquivos regulares e docs/ como diretorio real;
- * symlink .md/.mdx na raiz tambem reprova (entry.isFile() e falso
- * para symlink, entao o bypass era invisivel para a varredura).
+ * Fail-closed: the root is derived from this file (never the cwd, so running
+ * from another folder cannot scan the wrong tree and pass), the two allowed
+ * files must exist as regular files (a missing/empty tree, a directory or a
+ * symlink named README.md is a violation, not a pass), and any other root
+ * entry whose name is markdown-like is a violation whatever its type
+ * (regular file, symlink, directory, broken symlink) and whatever markdown
+ * extension spelling it uses (.md/.mdx/.markdown/.mdown/.mkd/.mkdn/.mdwn,
+ * any case, with trailing dots/spaces that some filesystems strip).
  */
 
-import { readdirSync, type Dirent } from "fs";
+import { lstatSync, readdirSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 
-const rootDir = process.cwd();
+export const ALLOWED_ROOT_MARKDOWN = ["README.md", "SECURITY.md"] as const;
 
-const ALLOWED_ROOT_MARKDOWN = new Set([
-  "README.md",
-  "SECURITY.md",
-]);
-const MARKDOWN_EXTENSIONS = new Set([".md", ".mdx"]);
+const MARKDOWN_EXTENSIONS = [
+  ".md",
+  ".mdx",
+  ".markdown",
+  ".mdown",
+  ".mkd",
+  ".mkdn",
+  ".mdwn",
+];
 
-function hasMarkdownExtension(name: string): boolean {
-  const lower = name.toLowerCase();
-  return Array.from(MARKDOWN_EXTENSIONS).some((ext) => lower.endsWith(ext));
+export function hasMarkdownExtension(name: string): boolean {
+  // Trailing dots/spaces are stripped by some filesystems (Windows), so
+  // "NOTES.md." and "NOTES.md " are the same document there as "NOTES.md".
+  const normalized = name.replace(/[. ]+$/, "").toLowerCase();
+  return MARKDOWN_EXTENSIONS.some((ext) => normalized.endsWith(ext));
 }
 
-function isRegularFile(entry: Dirent | undefined): boolean {
-  return Boolean(entry?.isFile() && !entry.isSymbolicLink());
-}
-
-function isRealDirectory(entry: Dirent | undefined): boolean {
-  return Boolean(entry?.isDirectory() && !entry.isSymbolicLink());
-}
-
-function main(): void {
-  let entries: Dirent[];
+export function collectViolations(rootDir: string): string[] {
+  let names: string[];
   try {
-    entries = readdirSync(rootDir, { withFileTypes: true });
-  } catch (error) {
-    console.error(
-      `Root docs structure violation: cannot read repository root ${rootDir}: ${
-        error instanceof Error ? error.message : String(error)
-      }`,
-    );
-    process.exit(1);
+    names = readdirSync(rootDir);
+  } catch {
+    return [`root directory is missing or unreadable: ${rootDir}`];
   }
 
-  const byName = new Map(entries.map((entry) => [entry.name, entry]));
   const violations: string[] = [];
+  const allowed = new Set<string>(ALLOWED_ROOT_MARKDOWN);
 
-  // Canonicos obrigatorios: sem eles nao e a raiz do repo (ou o
-  // checkout esta parcial) e aprovar seria verde vacuo.
   for (const name of ALLOWED_ROOT_MARKDOWN) {
-    if (!isRegularFile(byName.get(name))) {
+    let isRegularFile = false;
+    try {
+      // lstat, not stat: a symlink named README.md is not the document.
+      isRegularFile = lstatSync(join(rootDir, name)).isFile();
+    } catch {
+      isRegularFile = false;
+    }
+    if (!isRegularFile) {
       violations.push(`${name} (canonico ausente ou nao e arquivo regular)`);
     }
   }
-  if (!isRealDirectory(byName.get("docs"))) {
+
+  let docsIsRealDirectory = false;
+  try {
+    docsIsRealDirectory = lstatSync(join(rootDir, "docs")).isDirectory();
+  } catch {
+    docsIsRealDirectory = false;
+  }
+  if (!docsIsRealDirectory) {
     violations.push("docs/ (diretorio canonico ausente ou nao e diretorio real)");
   }
 
-  for (const entry of entries) {
-    if (!hasMarkdownExtension(entry.name)) continue;
-    if (ALLOWED_ROOT_MARKDOWN.has(entry.name)) continue;
-    // Qualquer entrada markdown fora da allowlist reprova: arquivo,
-    // symlink (inclusive quebrado) ou diretorio com nome .md/.mdx.
-    violations.push(entry.name);
+  for (const name of names.sort()) {
+    if (allowed.has(name)) continue;
+    if (hasMarkdownExtension(name)) {
+      violations.push(name);
+    }
   }
+
+  return violations;
+}
+
+function main(): void {
+  // Arg opcional e so para fixture de teste; sem arg, raiz deste arquivo.
+  const rootDir = process.argv[2]
+    ? resolve(process.argv[2])
+    : resolve(dirname(fileURLToPath(import.meta.url)), "../..");
+  const violations = collectViolations(rootDir);
 
   if (violations.length === 0) {
     console.log(
@@ -80,15 +98,14 @@ function main(): void {
   }
 
   console.error("Root docs structure violation: markdown files found outside policy.");
-  for (const file of violations.sort()) {
-    console.error(`- ${file}`);
+  for (const violation of violations) {
+    console.error(`- ${violation}`);
   }
-
-  console.error(
-    "\nAllowed in root: README.md, SECURITY.md",
-  );
+  console.error("\nAllowed in root: README.md, SECURITY.md");
   console.error("Move active markdown files to docs/ or to the owning module folder.");
   process.exit(1);
 }
 
-main();
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  main();
+}

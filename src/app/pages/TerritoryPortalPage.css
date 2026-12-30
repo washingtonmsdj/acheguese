@@ -144,7 +144,7 @@ html:not(.light) .pt-page {
   border-radius: 1.25rem;
   background: hsl(var(--territory-surface));
   padding: 0.5rem;
-  box-shadow: 0 1rem 2.5rem hsl(222 28% 12% / 0.16);
+  box-shadow: 0 1rem 2.5rem hsl(var(--territory-shade) / 0.16);
 }
 .pt-mobile-menu nav :is(a, button) {
   display: flex;
@@ -468,7 +468,7 @@ html:not(.light) .pt-page {
   border: 0;
   border-radius: 1rem;
   padding: 0.375rem 0.75rem;
-  box-shadow: 0 0.125rem 0.5rem hsl(222 28% 12% / 0.14);
+  box-shadow: 0 0.125rem 0.5rem hsl(var(--territory-shade) / 0.14);
 }
 .pt-map-shell [role="status"].absolute:not(.inset-0) p {
   font-size: 0.875rem;
